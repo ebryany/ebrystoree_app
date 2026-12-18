@@ -5,6 +5,7 @@
 
 export async function cancelActiveGatewayQrForPayment(
   payment: {
+    id?: string | null;
     provider?: string | null;
     qr_reference?: string | null;
     external_transaction_id?: string | null;
@@ -13,7 +14,10 @@ export async function cancelActiveGatewayQrForPayment(
 ): Promise<void> {
   if (!payment?.provider) return;
   try {
-    if (payment.provider === "shopeepay" && payment.qr_reference) {
+    if (payment.provider === "shopeepay_qris" && payment.id) {
+      const sq = await import("./shopeepay-qris.server");
+      await sq.cancelShopeepayQrisReservation("order_payment", payment.id).catch(() => {});
+    } else if (payment.provider === "shopeepay" && payment.qr_reference) {
       const sp = await import("./shopeepay.server");
       const cfg = sp.shopeepayConfig();
       const stored = sp.parseStoredQr(payment.qr_reference);

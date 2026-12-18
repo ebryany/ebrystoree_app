@@ -72,6 +72,7 @@ function resolvePaymentMethodLabel(
   if ((creditUsed ?? 0) > 0 && (amountDue ?? 0) <= 0) return "Saldo Ebrystore";
   const m = (method ?? "").toLowerCase();
   const p = (provider ?? "").toLowerCase();
+  if (p === "shopeepay_qris") return "ShopeePay QRIS";
   if (p === "digitalpedia") return "QRIS Otomatis (DigitalPedia)";
   if (p === "sennpayy") return "QRIS Otomatis (SennPayy)";
   if (p === "shopeepay") return "ShopeePay QRIS";

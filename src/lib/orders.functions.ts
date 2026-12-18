@@ -514,6 +514,8 @@ export const getMyOrder = createServerFn({ method: "GET" })
         instruction: "",
         qrisAvailable: false,
         shopeepayAvailable: false,
+        shopeepayQrisAvailable: false,
+        shopeepayQrisMaxAmount: 500_000,
         sennpayyAvailable: false,
         digitalpediaAvailable: false,
         ppobJob: null as BuyerPpobJob | null,
@@ -571,22 +573,22 @@ export const getMyOrder = createServerFn({ method: "GET" })
       helpers.loadPaymentMethods(),
       order.order_type === "digital_product"
         ? (async () => {
-            try {
-              const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-              const { data: jobRow } = await (supabaseAdmin as any).rpc(
-                "digiflazz_get_buyer_order_job",
-                {
-                  _order_id: order.id,
-                  _user_id: (context as Ctx).userId,
-                },
-              );
-              return jobRow && typeof jobRow === "object" && typeof jobRow.ref_id === "string"
-                ? jobRow
-                : null;
-            } catch {
-              return null;
-            }
-          })()
+          try {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const { data: jobRow } = await (supabaseAdmin as any).rpc(
+              "digiflazz_get_buyer_order_job",
+              {
+                _order_id: order.id,
+                _user_id: (context as Ctx).userId,
+              },
+            );
+            return jobRow && typeof jobRow === "object" && typeof jobRow.ref_id === "string"
+              ? jobRow
+              : null;
+          } catch {
+            return null;
+          }
+        })()
         : Promise.resolve(null),
     ]);
 
@@ -626,6 +628,8 @@ export const getMyOrder = createServerFn({ method: "GET" })
       instruction: instruction.instruction,
       qrisAvailable: methods.qris,
       shopeepayAvailable: methods.shopeepay,
+      shopeepayQrisAvailable: methods.shopeepayQris,
+      shopeepayQrisMaxAmount: methods.shopeepayQrisMaxAmount,
       sennpayyAvailable: methods.sennpayy,
       digitalpediaAvailable: methods.digitalpedia,
       manualAvailable: methods.manual,

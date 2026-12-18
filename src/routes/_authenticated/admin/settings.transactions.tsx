@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { AdminError, AdminLoading, AdminPageHeader, EmptyRow, ForbiddenState, useCan } from "@/components/admin/admin-ui";
 import { DigitalpediaSettingsPanel } from "@/components/admin/digitalpedia-settings-panel";
 import { SennpayySettingsPanel } from "@/components/admin/sennpayy-settings-panel";
+import { ShopeepayQrisSettingsPanel } from "@/components/admin/shopeepay-qris-settings-panel";
 import { DetailCard, formatDateTime } from "@/components/admin/tx-ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -169,6 +170,7 @@ function AdminTransactionSettings() {
         </p>
       ) : null}
 
+      <ShopeepayQrisSettingsPanel />
       <DigitalpediaSettingsPanel />
       <SennpayySettingsPanel />
 

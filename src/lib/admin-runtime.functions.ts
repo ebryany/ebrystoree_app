@@ -67,6 +67,9 @@ export const getAdminRuntimeOverview = createServerFn({ method: "GET" })
         digitalpedia: false,
         digitalpediaTopup: false,
         shopeepay: false,
+        shopeepayQris: false,
+        shopeepayQrisTopup: false,
+        shopeepayQrisMaxAmount: 500_000,
         manual: false,
       })),
       sbAdmin
@@ -89,6 +92,7 @@ export const getAdminRuntimeOverview = createServerFn({ method: "GET" })
       string,
       { paid: number; pending: number; failed: number; total: number }
     > = {
+      shopeepay_qris: { paid: 0, pending: 0, failed: 0, total: 0 },
       digitalpedia: { paid: 0, pending: 0, failed: 0, total: 0 },
       sennpayy: { paid: 0, pending: 0, failed: 0, total: 0 },
       sumopod: { paid: 0, pending: 0, failed: 0, total: 0 },
@@ -97,6 +101,7 @@ export const getAdminRuntimeOverview = createServerFn({ method: "GET" })
 
     const normalizeProvider = (raw: unknown): string | null => {
       const p = String(raw ?? "").toLowerCase();
+      if (p === "shopeepay_qris") return "shopeepay_qris";
       if (p.includes("digitalpedia")) return "digitalpedia";
       if (p.includes("sennpayy")) return "sennpayy";
       if (p.includes("shopeepay")) return "shopeepay";
@@ -124,13 +129,15 @@ export const getAdminRuntimeOverview = createServerFn({ method: "GET" })
     const gateways = runtimeSamples.map((sample) => {
       const dbStats = gateway24h[sample.provider] ?? { paid: 0, pending: 0, failed: 0, total: 0 };
       const enabled =
-        sample.provider === "digitalpedia"
-          ? Boolean(methods.digitalpedia || methods.digitalpediaTopup)
-          : sample.provider === "sennpayy"
-            ? Boolean(methods.sennpayy || methods.sennpayyTopup)
-            : sample.provider === "sumopod"
-              ? Boolean(methods.qris)
-              : Boolean(methods.shopeepay);
+        sample.provider === "shopeepay_qris"
+          ? Boolean(methods.shopeepayQris || methods.shopeepayQrisTopup)
+          : sample.provider === "digitalpedia"
+            ? Boolean(methods.digitalpedia || methods.digitalpediaTopup)
+            : sample.provider === "sennpayy"
+              ? Boolean(methods.sennpayy || methods.sennpayyTopup)
+              : sample.provider === "sumopod"
+                ? Boolean(methods.qris)
+                : Boolean(methods.shopeepay);
       return {
         ...sample,
         enabled,

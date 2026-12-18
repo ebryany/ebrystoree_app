@@ -27,7 +27,7 @@ export type CreditTopupQris = {
   qrImageUrl?: string;
   uniqueCode?: number;
   isSandbox?: boolean;
-  provider?: "sumopod" | "sennpayy" | "digitalpedia";
+  provider?: "shopeepay_qris" | "sumopod" | "sennpayy" | "digitalpedia";
 };
 
 type StoredTopupQris = CreditTopupQris & { providerPaymentId: string };
@@ -45,7 +45,7 @@ export const createCreditTopup = createServerFn({ method: "POST" })
     z
       .object({
         amount: z.number().int().min(MIN_AMOUNT).max(MAX_AMOUNT),
-        provider: z.enum(["sumopod", "sennpayy", "digitalpedia"]).optional(),
+        provider: z.enum(["shopeepay_qris", "sumopod", "sennpayy", "digitalpedia"]).optional(),
       })
       .parse(data),
   )
@@ -61,10 +61,13 @@ export const createCreditTopup = createServerFn({ method: "POST" })
     const failoverOrder = buildTopupFailoverOrder({
       requested: data.provider,
       enabled: {
+        shopeepayQris: Boolean(methods.shopeepayQrisTopup),
         digitalpedia: Boolean(methods.digitalpediaTopup),
         sennpayy: Boolean(methods.sennpayyTopup),
         sumopod: Boolean(methods.qris),
       },
+      amount: data.amount,
+      shopeepayQrisMaxAmount: methods.shopeepayQrisMaxAmount,
     });
     if (failoverOrder.length === 0) {
       return {
@@ -90,6 +93,59 @@ export const createCreditTopup = createServerFn({ method: "POST" })
     let lastError = "QRIS sedang tidak dapat dibuat. Coba lagi sebentar lagi.";
 
     for (const provider of failoverOrder) {
+      if (provider === "shopeepay_qris") {
+        const sq = await import("./shopeepay-qris.server");
+        const cfg = await sq.loadShopeepayQrisConfig();
+        if (!cfg || !cfg.enabled || !cfg.topupEnabled) {
+          lastError = "Pembayaran isi saldo ShopeePay QRIS sedang tidak aktif.";
+          continue;
+        }
+        const issued = await sq.issueShopeepayQrisPayment({
+          cfg,
+          targetType: "credit_topup",
+          targetId: String(topup.id),
+          baseAmount: data.amount,
+          ttlSeconds: Math.min(cfg.expiryMinutes * 60, 3600),
+          verifyTokenBeforeIssue: true,
+        });
+        if (!issued.ok) {
+          lastError = issued.message;
+          continue;
+        }
+
+        const stored = issued.stored;
+        const { error: attachError } = await supabaseAdmin.rpc("attach_credit_topup_qris", {
+          _topup_id: topup.id,
+          _provider: "shopeepay_qris",
+          _provider_payment_id: stored.reservationId,
+          _payment_url: "",
+          _qr_reference: JSON.stringify(stored),
+        });
+        if (attachError) {
+          console.error("[topup] attach shopeepay_qris gagal:", attachError.message);
+          await sq.cancelShopeepayQrisReservation("credit_topup", String(topup.id));
+          return { ok: false as const, error: "QRIS dibuat namun gagal disimpan. Coba lagi." };
+        }
+
+        const clientQris: CreditTopupQris = {
+          payUrl: "",
+          amount: stored.amount,
+          fee: 0,
+          total: stored.totalPayment,
+          expiredAt: stored.expiredAt,
+          qrString: stored.qrString,
+          uniqueCode: stored.uniqueCode,
+          provider: "shopeepay_qris",
+        };
+        return {
+          ok: true as const,
+          topupNumber: String(topup.topup_number),
+          topupId: String(topup.id),
+          qris: clientQris,
+          error: null,
+        };
+      }
+
       if (provider === "digitalpedia") {
         const dp = await import("./digitalpedia.server");
         const cfg = await dp.loadDigitalpediaConfig();
@@ -328,6 +384,31 @@ export const checkCreditTopup = createServerFn({ method: "POST" })
     const limited = await enforceRateLimit(context.userId, "qris.check");
     if (limited) return { ok: true as const, status: "waiting_payment" as const };
 
+    if (topup.provider === "shopeepay_qris") {
+      const sq = await import("./shopeepay-qris.server");
+      const cfg = await sq.loadShopeepayQrisConfig();
+      if (!cfg) {
+        return { ok: false as const, error: "Pembayaran ShopeePay QRIS belum dikonfigurasi." };
+      }
+      const outcome = await sq.verifyAndSettleShopeepayQrisTopup(cfg, topup);
+      if (outcome.status === "paid") return { ok: true as const, status: "paid" as const };
+      if (outcome.status === "failed") {
+        return {
+          ok: false as const,
+          error: outcome.error,
+        };
+      }
+      if (outcome.status === "expired") return { ok: true as const, status: "expired" as const };
+      if (outcome.status === "under_review") {
+        return { ok: true as const, status: "under_review" as const };
+      }
+      return {
+        ok: true as const,
+        status: "waiting_payment" as const,
+        ...(outcome.cooldownSecondsLeft ? { cooldownSecondsLeft: outcome.cooldownSecondsLeft } : {}),
+      };
+    }
+
     if (topup.provider === "digitalpedia") {
       const dp = await import("./digitalpedia.server");
       const cfg = await dp.loadDigitalpediaConfig();
@@ -423,7 +504,12 @@ function parseTopupQr(value: string | null): StoredTopupQris | null {
   if (!value) return null;
   try {
     const parsed = JSON.parse(value);
-    if (parsed?.provider === "sennpayy" || parsed?.provider === "digitalpedia") return null;
+    if (
+      parsed?.provider === "sennpayy" ||
+      parsed?.provider === "digitalpedia" ||
+      parsed?.provider === "shopeepay_qris"
+    )
+      return null;
     if (parsed && typeof parsed.payUrl === "string" && typeof parsed.expiredAt === "string")
       return parsed as StoredTopupQris;
   } catch {

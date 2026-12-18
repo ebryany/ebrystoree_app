@@ -4,7 +4,14 @@
  */
 import { logStructured, scrubSensitiveString } from "./observability.server";
 
-export type QrisGatewayKey = "digitalpedia" | "sennpayy" | "sumopod" | "shopeepay";
+export type QrisGatewayKey =
+  | "shopeepay_qris"
+  | "digitalpedia"
+  | "sennpayy"
+  | "sumopod"
+  | "shopeepay";
+
+export type TopupGatewayKey = "shopeepay_qris" | "digitalpedia" | "sennpayy" | "sumopod";
 
 export type GatewayRuntimeSample = {
   provider: QrisGatewayKey;
@@ -85,20 +92,34 @@ export function isGatewayDegraded(provider: QrisGatewayKey): boolean {
 
 /**
  * Susun urutan prioritas provider top-up QRIS dengan auto-failover:
- * 1. Provider pilihan awal user/sistem diletakkan pertama (kecuali sedang degraded & ada cadangan sehat)
- * 2. Provider cadangan yang aktif ditambahkan di belakang untuk fallback otomatis bila provider utama gagal.
+ * 1. ShopeePay QRIS Mutasi (0% MDR UMI) diprioritaskan bila aktif & nominal <= batas (default Rp500.000)
+ * 2. Provider pilihan awal user/sistem diletakkan pertama (kecuali sedang degraded / di atas batas)
+ * 3. Provider cadangan yang aktif ditambahkan di belakang untuk fallback otomatis bila provider utama gagal.
  */
 export function buildTopupFailoverOrder(params: {
-  requested?: "digitalpedia" | "sennpayy" | "sumopod";
-  enabled: { digitalpedia: boolean; sennpayy: boolean; sumopod: boolean };
-}): Array<"digitalpedia" | "sennpayy" | "sumopod"> {
-  const allActive: Array<"digitalpedia" | "sennpayy" | "sumopod"> = [];
+  requested?: TopupGatewayKey;
+  enabled: {
+    shopeepayQris?: boolean;
+    digitalpedia: boolean;
+    sennpayy: boolean;
+    sumopod: boolean;
+  };
+  amount?: number;
+  shopeepayQrisMaxAmount?: number;
+}): Array<TopupGatewayKey> {
+  const maxSp = params.shopeepayQrisMaxAmount ?? 500_000;
+  const spEligible =
+    Boolean(params.enabled.shopeepayQris) &&
+    (params.amount === undefined || params.amount <= maxSp);
+
+  const allActive: Array<TopupGatewayKey> = [];
+  if (spEligible) allActive.push("shopeepay_qris");
   if (params.enabled.digitalpedia) allActive.push("digitalpedia");
   if (params.enabled.sennpayy) allActive.push("sennpayy");
   if (params.enabled.sumopod) allActive.push("sumopod");
   if (allActive.length === 0) return [];
 
-  const ordered: Array<"digitalpedia" | "sennpayy" | "sumopod"> = [];
+  const ordered: Array<TopupGatewayKey> = [];
   if (params.requested && allActive.includes(params.requested)) {
     ordered.push(params.requested);
   }
@@ -115,8 +136,58 @@ export function buildTopupFailoverOrder(params: {
   return ordered;
 }
 
+/**
+ * Susun urutan prioritas gateway QRIS checkout pesanan dengan auto-failover & batas UMI Rp500.000.
+ */
+export function buildOrderQrisFailoverOrder(params: {
+  requested?: QrisGatewayKey;
+  enabled: {
+    shopeepayQris?: boolean;
+    digitalpedia: boolean;
+    sennpayy: boolean;
+    sumopod: boolean;
+    shopeepay?: boolean;
+  };
+  amount?: number;
+  shopeepayQrisMaxAmount?: number;
+}): Array<QrisGatewayKey> {
+  const maxSp = params.shopeepayQrisMaxAmount ?? 500_000;
+  const spEligible =
+    Boolean(params.enabled.shopeepayQris) &&
+    (params.amount === undefined || params.amount <= maxSp);
+
+  const allActive: Array<QrisGatewayKey> = [];
+  if (spEligible) allActive.push("shopeepay_qris");
+  if (params.enabled.digitalpedia) allActive.push("digitalpedia");
+  if (params.enabled.sennpayy) allActive.push("sennpayy");
+  if (params.enabled.sumopod) allActive.push("sumopod");
+  if (params.enabled.shopeepay) allActive.push("shopeepay");
+  if (allActive.length === 0) return [];
+
+  const ordered: Array<QrisGatewayKey> = [];
+  if (params.requested && allActive.includes(params.requested)) {
+    ordered.push(params.requested);
+  }
+  for (const p of allActive) {
+    if (!ordered.includes(p)) ordered.push(p);
+  }
+
+  if (ordered.length > 1 && isGatewayDegraded(ordered[0])) {
+    const healthy = ordered.filter((p) => !isGatewayDegraded(p));
+    const degraded = ordered.filter((p) => isGatewayDegraded(p));
+    if (healthy.length > 0) return [...healthy, ...degraded];
+  }
+  return ordered;
+}
+
 export function getInMemoryGatewaySnapshots(): GatewayRuntimeSample[] {
-  const providers: QrisGatewayKey[] = ["digitalpedia", "sennpayy", "sumopod", "shopeepay"];
+  const providers: QrisGatewayKey[] = [
+    "shopeepay_qris",
+    "digitalpedia",
+    "sennpayy",
+    "sumopod",
+    "shopeepay",
+  ];
   return providers.map((provider) => {
     const b = buckets.get(provider);
     const degraded = isGatewayDegraded(provider);

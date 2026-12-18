@@ -8,7 +8,7 @@ export async function settleCreditTopup(
   topupId: string,
   providerRef: string,
   paidAmount: number,
-  provider: "sumopod" | "sennpayy" | "digitalpedia" = "sumopod",
+  provider: "shopeepay_qris" | "sumopod" | "sennpayy" | "digitalpedia" = "sumopod",
 ): Promise<{ ok: true; result: unknown } | { ok: false; error: string }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin.rpc("settle_credit_topup", {
@@ -40,7 +40,7 @@ export async function settleCreditTopup(
     if (!waQueued) {
       void import("./wa-dispatch.server")
         .then(({ dispatchWhatsAppOrders }) => dispatchWhatsAppOrders(5))
-        .catch(() => {});
+        .catch(() => { });
     }
   } catch (err) {
     console.error("[topup] queue dispatch error:", err instanceof Error ? err.message : String(err));

@@ -67,6 +67,7 @@ function resolvePaymentMethodText(
   if ((creditUsed ?? 0) > 0 && (amountDue ?? 0) <= 0) return "Saldo Ebrystore";
   const m = (method ?? "").toLowerCase();
   const p = (provider ?? "").toLowerCase();
+  if (p === "shopeepay_qris") return "ShopeePay QRIS";
   if (p === "digitalpedia") return "QRIS Otomatis (DigitalPedia)";
   if (p === "sennpayy") return "QRIS Otomatis (SennPayy)";
   if (p === "shopeepay") return "ShopeePay QRIS";
@@ -667,13 +668,15 @@ export function TopUpReceiptTicket({
   const brandLogo = resolveSafeBrandLogo(settings.site_logo_url);
 
   const methodLabel =
-    receipt.provider === "digitalpedia"
-      ? "QRIS Otomatis (DigitalPedia)"
-      : receipt.provider === "sennpayy"
-        ? "QRIS Otomatis (SennPayy)"
-        : receipt.provider === "manual"
-          ? "Transfer Manual"
-          : "QRIS Otomatis";
+    receipt.provider === "shopeepay_qris"
+      ? "ShopeePay QRIS"
+      : receipt.provider === "digitalpedia"
+        ? "QRIS Otomatis (DigitalPedia)"
+        : receipt.provider === "sennpayy"
+          ? "QRIS Otomatis (SennPayy)"
+          : receipt.provider === "manual"
+            ? "Transfer Manual"
+            : "QRIS Otomatis";
 
   function printTopupPdf() {
     if (typeof window === "undefined") return;

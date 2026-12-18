@@ -109,6 +109,7 @@ function formatDeadline(iso: string): string {
 }
 
 function providerDisplayName(provider?: string): string {
+  if (provider === "shopeepay_qris") return "ShopeePay QRIS (0% Fee)";
   if (provider === "digitalpedia") return "QRIS DigitalPedia";
   if (provider === "sennpayy") return "QRIS SennPayy";
   if (provider === "manual") return "Transfer Manual";
@@ -147,6 +148,8 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
   const [qrisAvailable, setQrisAvailable] = useState(false);
   const [sennpayyAvailable, setSennpayyAvailable] = useState(false);
   const [digitalpediaAvailable, setDigitalpediaAvailable] = useState(false);
+  const [shopeepayQrisAvailable, setShopeepayQrisAvailable] = useState(false);
+  const [shopeepayQrisMaxAmount, setShopeepayQrisMaxAmount] = useState(500_000);
   const [customMethods, setCustomMethods] = useState<CustomPaymentMethod[]>([]);
   const [methodId, setMethodId] = useState<string>("qris");
 
@@ -214,12 +217,21 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
         if (!active) return;
         const hasSennpayy = Boolean((methods as { sennpayy?: boolean }).sennpayy);
         const hasDigitalpedia = Boolean((methods as { digitalpedia?: boolean }).digitalpedia);
+        const hasShopeepayQris = Boolean(
+          (methods as { shopeepayQris?: boolean }).shopeepayQris,
+        );
+        const maxSpq = Number(
+          (methods as { shopeepayQrisMaxAmount?: number }).shopeepayQrisMaxAmount ?? 500_000,
+        );
         setQrisAvailable(methods.qris);
         setSennpayyAvailable(hasSennpayy);
         setDigitalpediaAvailable(hasDigitalpedia);
+        setShopeepayQrisAvailable(hasShopeepayQris);
+        setShopeepayQrisMaxAmount(maxSpq);
         setCustomMethods(methods.methods);
         setMethodId((prev) => {
           if (
+            (prev === "shopeepay_qris" && hasShopeepayQris) ||
             (prev === "digitalpedia" && hasDigitalpedia) ||
             (prev === "sennpayy" && hasSennpayy) ||
             (prev === "qris" && methods.qris) ||
@@ -227,13 +239,15 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
           ) {
             return prev;
           }
-          return hasDigitalpedia
-            ? "digitalpedia"
-            : hasSennpayy
-              ? "sennpayy"
-              : methods.qris
-                ? "qris"
-                : (methods.methods[0]?.id ?? "qris");
+          return hasShopeepayQris
+            ? "shopeepay_qris"
+            : hasDigitalpedia
+              ? "digitalpedia"
+              : hasSennpayy
+                ? "sennpayy"
+                : methods.qris
+                  ? "qris"
+                  : (methods.methods[0]?.id ?? "qris");
         });
         if (pending.topup && !qris && !receipt) {
           setManual(pending.topup as ManualTopup);
@@ -342,7 +356,13 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
   useEffect(() => {
     if (!open || !qris || !topupId || paidPhase !== "idle") return;
     const intervalMs =
-      qris.provider === "digitalpedia" ? 31_000 : qris.provider === "sennpayy" ? 12_000 : 8_000;
+      qris.provider === "digitalpedia"
+        ? 31_000
+        : qris.provider === "sennpayy"
+          ? 12_000
+          : qris.provider === "shopeepay_qris"
+            ? 10_000
+            : 8_000;
     const id = window.setInterval(() => void verifyQris(false), intervalMs);
     return () => window.clearInterval(id);
   }, [open, paidPhase, qris, topupId, verifyQris]);
@@ -384,11 +404,22 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
   const amountTooHigh = activeAmount > MAX_AMOUNT;
 
   const methodOptions = [
+    ...(shopeepayQrisAvailable
+      ? [
+          {
+            id: "shopeepay_qris",
+            name: "QRIS 0% Fee (ShopeePay)",
+            sub: `Bebas biaya s.d. ${formatRupiah(shopeepayQrisMaxAmount)}`,
+            badge: "Instan",
+            kind: "qris" as const,
+          },
+        ]
+      : []),
     ...(digitalpediaAvailable
       ? [
           {
             id: "digitalpedia",
-            name: sennpayyAvailable ? "QRIS DigitalPedia" : "QRIS Otomatis",
+            name: sennpayyAvailable || shopeepayQrisAvailable ? "QRIS DigitalPedia" : "QRIS Otomatis",
             sub: "Semua e-wallet & m-banking",
             badge: "Instan",
             kind: "qris" as const,
@@ -399,7 +430,7 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
       ? [
           {
             id: "sennpayy",
-            name: digitalpediaAvailable ? "QRIS SennPayy" : "QRIS Otomatis",
+            name: digitalpediaAvailable || shopeepayQrisAvailable ? "QRIS SennPayy" : "QRIS Otomatis",
             sub: "Semua e-wallet & m-banking",
             badge: "Instan",
             kind: "qris" as const,
@@ -410,7 +441,10 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
       ? [
           {
             id: "qris",
-            name: sennpayyAvailable || digitalpediaAvailable ? "QRIS Cadangan" : "QRIS Otomatis",
+            name:
+              sennpayyAvailable || digitalpediaAvailable || shopeepayQrisAvailable
+                ? "QRIS Cadangan"
+                : "QRIS Otomatis",
             sub: "Semua e-wallet & m-banking",
             badge: "Instan",
             kind: "qris" as const,
@@ -431,7 +465,12 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
     setCreating(true);
     setFailed(null);
     try {
-      if (methodId !== "qris" && methodId !== "sennpayy" && methodId !== "digitalpedia") {
+      if (
+        methodId !== "qris" &&
+        methodId !== "sennpayy" &&
+        methodId !== "digitalpedia" &&
+        methodId !== "shopeepay_qris"
+      ) {
         const res = await createManual({ data: { amount: activeAmount, methodId } });
         if (!res.ok) setFailed(res.error);
         else {
@@ -445,11 +484,13 @@ export function PpobTopupSheet({ open, balance, onOpenChange, onPaid }: PpobTopu
         data: {
           amount: activeAmount,
           provider:
-            methodId === "digitalpedia"
-              ? "digitalpedia"
-              : methodId === "sennpayy"
-                ? "sennpayy"
-                : "sumopod",
+            methodId === "shopeepay_qris"
+              ? "shopeepay_qris"
+              : methodId === "digitalpedia"
+                ? "digitalpedia"
+                : methodId === "sennpayy"
+                  ? "sennpayy"
+                  : "sumopod",
         },
       });
       if (!res.ok) {

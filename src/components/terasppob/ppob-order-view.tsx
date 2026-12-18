@@ -32,10 +32,12 @@ import {
   checkQrisPayment,
   checkSennpayyPayment,
   checkShopeepayPayment,
+  checkShopeepayQrisPayment,
   startDigitalpediaPayment,
   startQrisPayment,
   startSennpayyPayment,
   startShopeepayPayment,
+  startShopeepayQrisPayment,
 } from "@/lib/payments.functions";
 import {
   formatPpobTargetPreview,
@@ -46,7 +48,12 @@ import { cn, safeExternalHref, toSafeUiErrorMessage } from "@/lib/utils";
 import { OperatorBadge } from "./ppob-icons";
 import { PpobCopyButton } from "./ppob-motion";
 
-type QrisProvider = "digitalpedia" | "sennpayy" | "sumopod" | "shopeepay";
+type QrisProvider =
+  | "shopeepay_qris"
+  | "digitalpedia"
+  | "sennpayy"
+  | "sumopod"
+  | "shopeepay";
 
 type QrisData = {
   amount?: number;
@@ -122,6 +129,8 @@ export function PpobOrderView({
   const fetchOrder = useServerFn(getMyOrder);
   const runCancel = useServerFn(cancelMyOrder);
 
+  const startShopeepayQris = useServerFn(startShopeepayQrisPayment);
+  const checkShopeepayQris = useServerFn(checkShopeepayQrisPayment);
   const startDigitalpedia = useServerFn(startDigitalpediaPayment);
   const checkDigitalpedia = useServerFn(checkDigitalpediaPayment);
   const startSennpayy = useServerFn(startSennpayyPayment);
@@ -146,15 +155,25 @@ export function PpobOrderView({
     ["waiting_payment", "pending", "rejected"].includes(String(p.status ?? "")),
   );
 
-  const activeProvider: QrisProvider | null = data?.digitalpediaAvailable
-    ? "digitalpedia"
-    : data?.sennpayyAvailable
-      ? "sennpayy"
-      : data?.qrisAvailable
-        ? "sumopod"
-        : data?.shopeepayAvailable
-          ? "shopeepay"
-          : null;
+  const [failedProviders, setFailedProviders] = useState<QrisProvider[]>([]);
+
+  const shopeepayQrisMaxAmount = Number(data?.shopeepayQrisMaxAmount ?? 500_000);
+  const payableBaseAmount = Number(
+    pendingPayment?.expected_amount ?? order?.amount_due ?? order?.total ?? 0,
+  );
+  const availableProviders: QrisProvider[] = [
+    ...(data?.shopeepayQrisAvailable &&
+    (payableBaseAmount <= shopeepayQrisMaxAmount ||
+      pendingPayment?.provider === "shopeepay_qris")
+      ? (["shopeepay_qris"] as const)
+      : []),
+    ...(data?.digitalpediaAvailable ? (["digitalpedia"] as const) : []),
+    ...(data?.sennpayyAvailable ? (["sennpayy"] as const) : []),
+    ...(data?.qrisAvailable ? (["sumopod"] as const) : []),
+    ...(data?.shopeepayAvailable ? (["shopeepay"] as const) : []),
+  ];
+  const activeProvider: QrisProvider | null =
+    availableProviders.find((p) => !failedProviders.includes(p)) ?? availableProviders[0] ?? null;
 
   const [qris, setQris] = useState<QrisData | null>(null);
   const [qrImage, setQrImage] = useState<string | null>(null);
@@ -165,7 +184,7 @@ export function PpobOrderView({
   const [cancelling, setCancelling] = useState(false);
   const [holdingQrisAnim, setHoldingQrisAnim] = useState(false);
 
-  const startedPaymentIdRef = useRef<string | null>(null);
+  const startedGatewayKeyRef = useRef<string | null>(null);
 
   const rawAwaitingPayment = order?.status === "awaiting_payment";
   const isAwaitingPayment = Boolean(rawAwaitingPayment || holdingQrisAnim);
@@ -210,15 +229,21 @@ export function PpobOrderView({
       setRemoteQrFailed(false);
       try {
         const fn =
-          provider === "digitalpedia"
-            ? startDigitalpedia
-            : provider === "sennpayy"
-              ? startSennpayy
-              : provider === "shopeepay"
-                ? startShopee
-                : startSumopod;
+          provider === "shopeepay_qris"
+            ? startShopeepayQris
+            : provider === "digitalpedia"
+              ? startDigitalpedia
+              : provider === "sennpayy"
+                ? startSennpayy
+                : provider === "shopeepay"
+                  ? startShopee
+                  : startSumopod;
         const res: any = await (fn as any)({ data: { paymentId, refresh } });
         if (!res?.ok) {
+          if (res?.shouldFailover && availableProviders.some((p) => p !== provider)) {
+            setFailedProviders((prev) => (prev.includes(provider) ? prev : [...prev, provider]));
+            return;
+          }
           setQrisError(toSafeUiErrorMessage(res?.error, "Kode QRIS belum dapat dimuat."));
           return;
         }
@@ -229,14 +254,15 @@ export function PpobOrderView({
         setQrisLoading(false);
       }
     },
-    [startDigitalpedia, startSennpayy, startShopee, startSumopod],
+    [availableProviders, startDigitalpedia, startSennpayy, startShopee, startShopeepayQris, startSumopod],
   );
 
   // Auto-generate QRIS begitu halaman terbuka pada status awaiting_payment
   useEffect(() => {
     if (!isAwaitingPayment || !pendingPayment?.id || !activeProvider) return;
-    if (startedPaymentIdRef.current === pendingPayment.id) return;
-    startedPaymentIdRef.current = pendingPayment.id;
+    const key = `${pendingPayment.id}:${activeProvider}`;
+    if (startedGatewayKeyRef.current === key) return;
+    startedGatewayKeyRef.current = key;
     void startGateway(pendingPayment.id, activeProvider, false);
   }, [isAwaitingPayment, pendingPayment?.id, activeProvider, startGateway]);
 
@@ -263,13 +289,15 @@ export function PpobOrderView({
       setCheckingPay(true);
       try {
         const fn =
-          activeProvider === "digitalpedia"
-            ? checkDigitalpedia
-            : activeProvider === "sennpayy"
-              ? checkSennpayy
-              : activeProvider === "shopeepay"
-                ? checkShopee
-                : checkSumopod;
+          activeProvider === "shopeepay_qris"
+            ? checkShopeepayQris
+            : activeProvider === "digitalpedia"
+              ? checkDigitalpedia
+              : activeProvider === "sennpayy"
+                ? checkSennpayy
+                : activeProvider === "shopeepay"
+                  ? checkShopee
+                  : checkSumopod;
         const res: any = await (fn as any)({ data: { paymentId: pendingPayment.id } });
         if (!res?.ok) {
           if (manualCheck) {
@@ -298,6 +326,7 @@ export function PpobOrderView({
       checkDigitalpedia,
       checkSennpayy,
       checkShopee,
+      checkShopeepayQris,
       checkSumopod,
       triggerPaidSequence,
     ],
@@ -317,7 +346,14 @@ export function PpobOrderView({
     if (!rawAwaitingPayment || !qris || !pendingPayment?.id || !activeProvider || paidPhase !== "idle") {
       return;
     }
-    const ms = activeProvider === "digitalpedia" ? 31_000 : activeProvider === "sennpayy" ? 12_000 : 8_000;
+    const ms =
+      activeProvider === "digitalpedia"
+        ? 31_000
+        : activeProvider === "sennpayy"
+          ? 12_000
+          : activeProvider === "shopeepay_qris"
+            ? 10_000
+            : 8_000;
     const id = window.setInterval(() => void verifyPayment(false), ms);
     return () => window.clearInterval(id);
   }, [rawAwaitingPayment, qris, pendingPayment?.id, activeProvider, paidPhase, verifyPayment]);

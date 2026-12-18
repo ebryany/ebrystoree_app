@@ -54,7 +54,7 @@ type Qris = {
   qrImageUrl?: string;
   uniqueCode?: number;
   isSandbox?: boolean;
-  provider?: "sumopod" | "sennpayy" | "digitalpedia";
+  provider?: "shopeepay_qris" | "sumopod" | "sennpayy" | "digitalpedia";
 };
 
 function useCountdown(target: string | null) {
@@ -138,6 +138,8 @@ export function TopupPanel({
   const [qrisAvailable, setQrisAvailable] = useState(false);
   const [sennpayyAvailable, setSennpayyAvailable] = useState(false);
   const [digitalpediaAvailable, setDigitalpediaAvailable] = useState(false);
+  const [shopeepayQrisAvailable, setShopeepayQrisAvailable] = useState(false);
+  const [shopeepayQrisMaxAmount, setShopeepayQrisMaxAmount] = useState(500_000);
   const [customMethods, setCustomMethods] = useState<CustomPaymentMethod[]>([]);
   const [methodId, setMethodId] = useState<string>("qris");
   const [manual, setManual] = useState<ManualTopup | null>(null);
@@ -154,18 +156,28 @@ export function TopupPanel({
         if (!active) return;
         const hasSennpayy = Boolean((methods as { sennpayy?: boolean }).sennpayy);
         const hasDigitalpedia = Boolean((methods as { digitalpedia?: boolean }).digitalpedia);
+        const hasShopeepayQris = Boolean(
+          (methods as { shopeepayQris?: boolean }).shopeepayQris,
+        );
+        const maxSpq = Number(
+          (methods as { shopeepayQrisMaxAmount?: number }).shopeepayQrisMaxAmount ?? 500_000,
+        );
         setQrisAvailable(methods.qris);
         setSennpayyAvailable(hasSennpayy);
         setDigitalpediaAvailable(hasDigitalpedia);
+        setShopeepayQrisAvailable(hasShopeepayQris);
+        setShopeepayQrisMaxAmount(maxSpq);
         setCustomMethods(methods.methods);
         setMethodId(
-          hasDigitalpedia
-            ? "digitalpedia"
-            : hasSennpayy
-              ? "sennpayy"
-              : methods.qris
-                ? "qris"
-                : (methods.methods[0]?.id ?? "qris"),
+          hasShopeepayQris
+            ? "shopeepay_qris"
+            : hasDigitalpedia
+              ? "digitalpedia"
+              : hasSennpayy
+                ? "sennpayy"
+                : methods.qris
+                  ? "qris"
+                  : (methods.methods[0]?.id ?? "qris"),
         );
         if (pending.topup) setManual(pending.topup);
         setMethodStatus("ready");
@@ -236,7 +248,13 @@ export function TopupPanel({
   useEffect(() => {
     if (!qris || !topupId || paidPhase !== "idle") return;
     const intervalMs =
-      qris.provider === "digitalpedia" ? 31_000 : qris.provider === "sennpayy" ? 12_000 : 8_000;
+      qris.provider === "digitalpedia"
+        ? 31_000
+        : qris.provider === "sennpayy"
+          ? 12_000
+          : qris.provider === "shopeepay_qris"
+            ? 10_000
+            : 8_000;
     const id = setInterval(() => void verify(false), intervalMs);
     return () => clearInterval(id);
   }, [paidPhase, qris, topupId, verify]);
@@ -246,7 +264,12 @@ export function TopupPanel({
     setCreating(true);
     setFailed(null);
     try {
-      if (methodId !== "qris" && methodId !== "sennpayy" && methodId !== "digitalpedia") {
+      if (
+        methodId !== "qris" &&
+        methodId !== "sennpayy" &&
+        methodId !== "digitalpedia" &&
+        methodId !== "shopeepay_qris"
+      ) {
         const result = await createManual({ data: { amount, methodId } });
         if (!result.ok) setFailed(result.error);
         else setManual(result.topup);
@@ -256,11 +279,13 @@ export function TopupPanel({
         data: {
           amount,
           provider:
-            methodId === "digitalpedia"
-              ? "digitalpedia"
-              : methodId === "sennpayy"
-                ? "sennpayy"
-                : "sumopod",
+            methodId === "shopeepay_qris"
+              ? "shopeepay_qris"
+              : methodId === "digitalpedia"
+                ? "digitalpedia"
+                : methodId === "sennpayy"
+                  ? "sennpayy"
+                  : "sumopod",
         },
       });
       if (!result.ok) {
@@ -298,15 +323,33 @@ export function TopupPanel({
   }
 
   const noMethod =
-    !qrisAvailable && !sennpayyAvailable && !digitalpediaAvailable && customMethods.length === 0;
+    !qrisAvailable &&
+    !sennpayyAvailable &&
+    !digitalpediaAvailable &&
+    !shopeepayQrisAvailable &&
+    customMethods.length === 0;
 
   // Susun daftar metode pembayaran 1-kolom standar marketplace (tanpa grid kartu ganjil)
   const methodOptions = [
+    ...(shopeepayQrisAvailable
+      ? [
+          {
+            id: "shopeepay_qris",
+            name: "QRIS 0% Fee (ShopeePay)",
+            sub: `Bebas biaya s.d. ${formatRupiah(shopeepayQrisMaxAmount)}`,
+            badge: "Instan" as const,
+            kind: "qris" as const,
+          },
+        ]
+      : []),
     ...(digitalpediaAvailable
       ? [
           {
             id: "digitalpedia",
-            name: sennpayyAvailable ? "QRIS DigitalPedia" : "QRIS Otomatis",
+            name:
+              sennpayyAvailable || shopeepayQrisAvailable
+                ? "QRIS DigitalPedia"
+                : "QRIS Otomatis",
             sub: "Semua e-wallet & m-banking",
             badge: "Instan" as const,
             kind: "qris" as const,
@@ -317,7 +360,10 @@ export function TopupPanel({
       ? [
           {
             id: "sennpayy",
-            name: digitalpediaAvailable ? "QRIS SennPayy" : "QRIS Otomatis",
+            name:
+              digitalpediaAvailable || shopeepayQrisAvailable
+                ? "QRIS SennPayy"
+                : "QRIS Otomatis",
             sub: "Semua e-wallet & m-banking",
             badge: "Instan" as const,
             kind: "qris" as const,
@@ -328,7 +374,10 @@ export function TopupPanel({
       ? [
           {
             id: "qris",
-            name: sennpayyAvailable || digitalpediaAvailable ? "QRIS Cadangan" : "QRIS Otomatis",
+            name:
+              sennpayyAvailable || digitalpediaAvailable || shopeepayQrisAvailable
+                ? "QRIS Cadangan"
+                : "QRIS Otomatis",
             sub: "Semua e-wallet & m-banking",
             badge: "Instan" as const,
             kind: "qris" as const,

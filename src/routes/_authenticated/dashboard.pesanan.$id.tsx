@@ -113,6 +113,7 @@ function DetailPesanan() {
   const [switchingManual, setSwitchingManual] = useState(false);
   const [useQris, setUseQris] = useState(false);
   const [qrisChoice, setQrisChoice] = useState<QrisProvider | null>(null);
+  const [failedOverProviders, setFailedOverProviders] = useState<QrisProvider[]>([]);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [holdingQrisAnim, setHoldingQrisAnim] = useState(false);
   const wasShowingQrisRef = useRef(false);
@@ -173,7 +174,8 @@ function DetailPesanan() {
       ["waiting_payment", "pending", "rejected"].includes(livePayment.status),
   );
   const liveHasQrisMethod = Boolean(
-    data?.qrisAvailable ||
+    data?.shopeepayQrisAvailable ||
+      data?.qrisAvailable ||
       data?.shopeepayAvailable ||
       data?.sennpayyAvailable ||
       data?.digitalpediaAvailable,
@@ -219,7 +221,14 @@ function DetailPesanan() {
   const shopeepayEnabled = data.shopeepayAvailable === true;
   const sennpayyEnabled = data.sennpayyAvailable === true;
   const digitalpediaEnabled = data.digitalpediaAvailable === true;
+  const shopeepayQrisMaxAmount = Number(data.shopeepayQrisMaxAmount ?? 500_000);
+  const payableBaseAmount = Number(payment?.expected_amount ?? order.amount_due ?? order.total ?? 0);
+  const shopeepayQrisEnabled =
+    data.shopeepayQrisAvailable === true &&
+    !failedOverProviders.includes("shopeepay_qris") &&
+    (payableBaseAmount <= shopeepayQrisMaxAmount || payment?.provider === "shopeepay_qris");
   const enabledQrisProviders: readonly (readonly [QrisProvider, string])[] = [
+    ...(shopeepayQrisEnabled ? ([["shopeepay_qris", "QRIS 0% Fee"]] as const) : []),
     ...(digitalpediaEnabled ? ([["digitalpedia", "QRIS DigitalPedia"]] as const) : []),
     ...(sennpayyEnabled ? ([["sennpayy", "QRIS SennPayy"]] as const) : []),
     ...(sumopodEnabled ? ([["sumopod", "QRIS"]] as const) : []),
@@ -231,15 +240,17 @@ function DetailPesanan() {
   // Provider QRIS: pilihan pembeli, lalu provider yang sedang dipakai tagihan ini.
   const qrisProvider: QrisProvider = isProviderEnabled(qrisChoice)
     ? qrisChoice
-    : payment?.provider === "digitalpedia" && digitalpediaEnabled
-      ? "digitalpedia"
-      : payment?.provider === "sennpayy" && sennpayyEnabled
-        ? "sennpayy"
-        : payment?.provider === "shopeepay" && shopeepayEnabled
-          ? "shopeepay"
-          : payment?.provider === "sumopod" && sumopodEnabled
-            ? "sumopod"
-            : (enabledQrisProviders[0]?.[0] ?? "sumopod");
+    : payment?.provider === "shopeepay_qris" && shopeepayQrisEnabled
+      ? "shopeepay_qris"
+      : payment?.provider === "digitalpedia" && digitalpediaEnabled
+        ? "digitalpedia"
+        : payment?.provider === "sennpayy" && sennpayyEnabled
+          ? "sennpayy"
+          : payment?.provider === "shopeepay" && shopeepayEnabled
+            ? "shopeepay"
+            : payment?.provider === "sumopod" && sumopodEnabled
+              ? "sumopod"
+              : (enabledQrisProviders[0]?.[0] ?? "sumopod");
 
   const manualConfigured =
     manualEnabled &&
@@ -884,6 +895,22 @@ function DetailPesanan() {
                   provider={qrisProvider}
                   orderNumber={order.order_number}
                   externalPaid={Boolean(!rawCanPay && holdingQrisAnim)}
+                  onFailover={
+                    enabledQrisProviders.length > 1
+                      ? () => {
+                          const nextProvider = enabledQrisProviders.find(
+                            ([k]) => k !== qrisProvider,
+                          )?.[0];
+                          setFailedOverProviders((prev) =>
+                            prev.includes(qrisProvider) ? prev : [...prev, qrisProvider],
+                          );
+                          if (nextProvider) {
+                            setQrisChoice(nextProvider);
+                            toast.info("Dialihkan otomatis ke jalur QRIS cadangan yang aktif.");
+                          }
+                        }
+                      : undefined
+                  }
                   onPaidTransitionStart={() => setHoldingQrisAnim(true)}
                   onPaid={async () => {
                     setHoldingQrisAnim(false);

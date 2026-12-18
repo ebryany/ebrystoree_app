@@ -39,7 +39,7 @@ async function loadTopupMethods(): Promise<{ methods: CustomPaymentMethod[]; dea
   };
 }
 
-/** Daftar metode top up untuk pengguna login: QRIS otomatis (SumoPod / SennPayy / DigitalPedia) + metode custom. */
+/** Daftar metode top up untuk pengguna login: QRIS otomatis (ShopeePay QRIS 0% / DigitalPedia / SennPayy / SumoPod) + metode custom. */
 export const listTopupMethods = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async () => {
@@ -47,6 +47,8 @@ export const listTopupMethods = createServerFn({ method: "GET" })
     const [{ methods }, flags] = await Promise.all([loadTopupMethods(), loadPaymentMethods()]);
     return {
       qris: flags.qris,
+      shopeepayQris: flags.shopeepayQrisTopup,
+      shopeepayQrisMaxAmount: flags.shopeepayQrisMaxAmount,
       sennpayy: flags.sennpayyTopup,
       digitalpedia: flags.digitalpediaTopup,
       methods,

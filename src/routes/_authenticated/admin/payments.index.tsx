@@ -64,6 +64,7 @@ const METHOD_LABEL: Record<string, string> = {
   dana: "Transfer manual",
   manual_transfer: "Transfer manual",
   qris: "QRIS",
+  shopeepay_qris: "ShopeePay 0% Fee",
   shopeepay: "ShopeePay",
   sennpayy: "SennPayy",
   digitalpedia: "DigitalPedia",
@@ -72,6 +73,7 @@ const METHOD_LABEL: Record<string, string> = {
 };
 
 const PROVIDER_LABEL: Record<string, string> = {
+  shopeepay_qris: "ShopeePay 0% Fee",
   digitalpedia: "DigitalPedia",
   sennpayy: "SennPayy",
   shopeepay: "ShopeePay",
@@ -175,6 +177,7 @@ function AdminPayments() {
             <SelectItem value="all">Semua metode</SelectItem>
             <SelectItem value="manual">Transfer manual</SelectItem>
             <SelectItem value="qris">Semua QRIS</SelectItem>
+            <SelectItem value="shopeepay_qris">QRIS ShopeePay 0% Fee</SelectItem>
             <SelectItem value="digitalpedia">QRIS DigitalPedia</SelectItem>
             <SelectItem value="sennpayy">QRIS SennPayy</SelectItem>
             <SelectItem value="shopeepay">QRIS ShopeePay</SelectItem>

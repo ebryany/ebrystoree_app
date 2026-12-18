@@ -285,7 +285,11 @@ export const listPayments = createServerFn({ method: "GET" })
       if (data.method && data.method !== "all") {
         if (data.method === "manual" || data.method === "manual_transfer") {
           q = q.eq("provider", "manual");
-        } else if (["shopeepay", "sennpayy", "digitalpedia", "sumopod"].includes(data.method)) {
+        } else if (
+          ["shopeepay_qris", "shopeepay", "sennpayy", "digitalpedia", "sumopod"].includes(
+            data.method,
+          )
+        ) {
           q = q.eq("provider", data.method);
         } else {
           q = q.eq("method", data.method);

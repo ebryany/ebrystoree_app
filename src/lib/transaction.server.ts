@@ -162,6 +162,9 @@ export type PaymentMethods = {
   qris: boolean;
   manual: boolean;
   shopeepay: boolean;
+  shopeepayQris: boolean;
+  shopeepayQrisTopup: boolean;
+  shopeepayQrisMaxAmount: number;
   sennpayy: boolean;
   sennpayyTopup: boolean;
   digitalpedia: boolean;
@@ -191,6 +194,7 @@ export async function loadPaymentMethods(): Promise<PaymentMethods> {
         "manual_payment_active",
         "feature_manual_payment",
         "shopeepay_enabled",
+        "shopeepay_qris_enabled",
         "sennpayy_enabled",
         "digitalpedia_enabled",
       ]);
@@ -199,18 +203,28 @@ export async function loadPaymentMethods(): Promise<PaymentMethods> {
     const [
       { sumopodConfig },
       { shopeepayConfig },
+      { loadShopeepayQrisConfig, SHOPEEPAY_QRIS_DEFAULT_MAX_AMOUNT },
       { loadSennpayyConfig },
       { loadDigitalpediaConfig },
     ] = await Promise.all([
       import("./sumopod.server"),
       import("./shopeepay.server"),
+      import("./shopeepay-qris.server"),
       import("./sennpayy.server"),
       import("./digitalpedia.server"),
     ]);
-    const [sennpayyCfg, digitalpediaCfg] = await Promise.all([
+    const [shopeepayQrisCfg, sennpayyCfg, digitalpediaCfg] = await Promise.all([
+      loadShopeepayQrisConfig(),
       loadSennpayyConfig(),
       loadDigitalpediaConfig(),
     ]);
+    const shopeepayQrisActive =
+      Boolean(
+        shopeepayQrisCfg &&
+          shopeepayQrisCfg.apiKey &&
+          shopeepayQrisCfg.staticQris &&
+          shopeepayQrisCfg.enabled,
+      ) && map.get("shopeepay_qris_enabled") !== false;
     const sennpayyActive =
       Boolean(sennpayyCfg && sennpayyCfg.apiKey && sennpayyCfg.enabled) &&
       map.get("sennpayy_enabled") !== false;
@@ -227,6 +241,10 @@ export async function loadPaymentMethods(): Promise<PaymentMethods> {
       // ShopeePay resmi: wajib SHOPEEPAY_ENABLED=true + kredensial lengkap di server,
       // dan dapat dimatikan admin lewat setting shopeepay_enabled=false.
       shopeepay: Boolean(shopeepayConfig()) && map.get("shopeepay_enabled") !== false,
+      shopeepayQris: shopeepayQrisActive,
+      shopeepayQrisTopup: shopeepayQrisActive && Boolean(shopeepayQrisCfg?.topupEnabled),
+      shopeepayQrisMaxAmount:
+        shopeepayQrisCfg?.maxAmount ?? SHOPEEPAY_QRIS_DEFAULT_MAX_AMOUNT,
       sennpayy: sennpayyActive,
       sennpayyTopup: sennpayyActive && Boolean(sennpayyCfg?.topupEnabled),
       digitalpedia: digitalpediaActive,

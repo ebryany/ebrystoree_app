@@ -187,6 +187,7 @@ import { Route as ApiPublicJobsLhieFulfillmentRouteImport } from './routes/api/p
 import { Route as ApiPublicJobsPushDispatchRouteImport } from './routes/api/public/jobs/push-dispatch'
 import { Route as ApiPublicJobsRuntimeHealthRouteImport } from './routes/api/public/jobs/runtime-health'
 import { Route as ApiPublicJobsSennpayyReconcileRouteImport } from './routes/api/public/jobs/sennpayy-reconcile'
+import { Route as ApiPublicJobsShopeepayQrisReconcileRouteImport } from './routes/api/public/jobs/shopeepay-qris-reconcile'
 import { Route as ApiPublicJobsShopeepayReconcileRouteImport } from './routes/api/public/jobs/shopeepay-reconcile'
 import { Route as ApiPublicJobsSocialStoryCleanupRouteImport } from './routes/api/public/jobs/social-story-cleanup'
 import { Route as ApiPublicJobsTelegramDispatchRouteImport } from './routes/api/public/jobs/telegram-dispatch'
@@ -1224,6 +1225,12 @@ const ApiPublicJobsSennpayyReconcileRoute =
     path: '/api/public/jobs/sennpayy-reconcile',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicJobsShopeepayQrisReconcileRoute =
+  ApiPublicJobsShopeepayQrisReconcileRouteImport.update({
+    id: '/api/public/jobs/shopeepay-qris-reconcile',
+    path: '/api/public/jobs/shopeepay-qris-reconcile',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicJobsShopeepayReconcileRoute =
   ApiPublicJobsShopeepayReconcileRouteImport.update({
     id: '/api/public/jobs/shopeepay-reconcile',
@@ -1725,6 +1732,7 @@ export interface FileRoutesByFullPath {
   '/api/public/jobs/push-dispatch': typeof ApiPublicJobsPushDispatchRoute
   '/api/public/jobs/runtime-health': typeof ApiPublicJobsRuntimeHealthRoute
   '/api/public/jobs/sennpayy-reconcile': typeof ApiPublicJobsSennpayyReconcileRoute
+  '/api/public/jobs/shopeepay-qris-reconcile': typeof ApiPublicJobsShopeepayQrisReconcileRoute
   '/api/public/jobs/shopeepay-reconcile': typeof ApiPublicJobsShopeepayReconcileRoute
   '/api/public/jobs/social-story-cleanup': typeof ApiPublicJobsSocialStoryCleanupRoute
   '/api/public/jobs/telegram-dispatch': typeof ApiPublicJobsTelegramDispatchRoute
@@ -1951,6 +1959,7 @@ export interface FileRoutesByTo {
   '/api/public/jobs/push-dispatch': typeof ApiPublicJobsPushDispatchRoute
   '/api/public/jobs/runtime-health': typeof ApiPublicJobsRuntimeHealthRoute
   '/api/public/jobs/sennpayy-reconcile': typeof ApiPublicJobsSennpayyReconcileRoute
+  '/api/public/jobs/shopeepay-qris-reconcile': typeof ApiPublicJobsShopeepayQrisReconcileRoute
   '/api/public/jobs/shopeepay-reconcile': typeof ApiPublicJobsShopeepayReconcileRoute
   '/api/public/jobs/social-story-cleanup': typeof ApiPublicJobsSocialStoryCleanupRoute
   '/api/public/jobs/telegram-dispatch': typeof ApiPublicJobsTelegramDispatchRoute
@@ -2193,6 +2202,7 @@ export interface FileRoutesById {
   '/api/public/jobs/push-dispatch': typeof ApiPublicJobsPushDispatchRoute
   '/api/public/jobs/runtime-health': typeof ApiPublicJobsRuntimeHealthRoute
   '/api/public/jobs/sennpayy-reconcile': typeof ApiPublicJobsSennpayyReconcileRoute
+  '/api/public/jobs/shopeepay-qris-reconcile': typeof ApiPublicJobsShopeepayQrisReconcileRoute
   '/api/public/jobs/shopeepay-reconcile': typeof ApiPublicJobsShopeepayReconcileRoute
   '/api/public/jobs/social-story-cleanup': typeof ApiPublicJobsSocialStoryCleanupRoute
   '/api/public/jobs/telegram-dispatch': typeof ApiPublicJobsTelegramDispatchRoute
@@ -2435,6 +2445,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/push-dispatch'
     | '/api/public/jobs/runtime-health'
     | '/api/public/jobs/sennpayy-reconcile'
+    | '/api/public/jobs/shopeepay-qris-reconcile'
     | '/api/public/jobs/shopeepay-reconcile'
     | '/api/public/jobs/social-story-cleanup'
     | '/api/public/jobs/telegram-dispatch'
@@ -2661,6 +2672,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/push-dispatch'
     | '/api/public/jobs/runtime-health'
     | '/api/public/jobs/sennpayy-reconcile'
+    | '/api/public/jobs/shopeepay-qris-reconcile'
     | '/api/public/jobs/shopeepay-reconcile'
     | '/api/public/jobs/social-story-cleanup'
     | '/api/public/jobs/telegram-dispatch'
@@ -2902,6 +2914,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/push-dispatch'
     | '/api/public/jobs/runtime-health'
     | '/api/public/jobs/sennpayy-reconcile'
+    | '/api/public/jobs/shopeepay-qris-reconcile'
     | '/api/public/jobs/shopeepay-reconcile'
     | '/api/public/jobs/social-story-cleanup'
     | '/api/public/jobs/telegram-dispatch'
@@ -3029,6 +3042,7 @@ export interface RootRouteChildren {
   ApiPublicJobsPushDispatchRoute: typeof ApiPublicJobsPushDispatchRoute
   ApiPublicJobsRuntimeHealthRoute: typeof ApiPublicJobsRuntimeHealthRoute
   ApiPublicJobsSennpayyReconcileRoute: typeof ApiPublicJobsSennpayyReconcileRoute
+  ApiPublicJobsShopeepayQrisReconcileRoute: typeof ApiPublicJobsShopeepayQrisReconcileRoute
   ApiPublicJobsShopeepayReconcileRoute: typeof ApiPublicJobsShopeepayReconcileRoute
   ApiPublicJobsSocialStoryCleanupRoute: typeof ApiPublicJobsSocialStoryCleanupRoute
   ApiPublicJobsTelegramDispatchRoute: typeof ApiPublicJobsTelegramDispatchRoute
@@ -4296,6 +4310,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsSennpayyReconcileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/shopeepay-qris-reconcile': {
+      id: '/api/public/jobs/shopeepay-qris-reconcile'
+      path: '/api/public/jobs/shopeepay-qris-reconcile'
+      fullPath: '/api/public/jobs/shopeepay-qris-reconcile'
+      preLoaderRoute: typeof ApiPublicJobsShopeepayQrisReconcileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/shopeepay-reconcile': {
       id: '/api/public/jobs/shopeepay-reconcile'
       path: '/api/public/jobs/shopeepay-reconcile'
@@ -5307,6 +5328,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicJobsPushDispatchRoute: ApiPublicJobsPushDispatchRoute,
   ApiPublicJobsRuntimeHealthRoute: ApiPublicJobsRuntimeHealthRoute,
   ApiPublicJobsSennpayyReconcileRoute: ApiPublicJobsSennpayyReconcileRoute,
+  ApiPublicJobsShopeepayQrisReconcileRoute:
+    ApiPublicJobsShopeepayQrisReconcileRoute,
   ApiPublicJobsShopeepayReconcileRoute: ApiPublicJobsShopeepayReconcileRoute,
   ApiPublicJobsSocialStoryCleanupRoute: ApiPublicJobsSocialStoryCleanupRoute,
   ApiPublicJobsTelegramDispatchRoute: ApiPublicJobsTelegramDispatchRoute,

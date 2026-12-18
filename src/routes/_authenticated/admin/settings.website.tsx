@@ -23,6 +23,7 @@ import { NavEditor } from "@/components/admin/nav-editor";
 import { PaymentMethodsEditor } from "@/components/admin/payment-methods-editor";
 import { DigitalpediaSettingsPanel } from "@/components/admin/digitalpedia-settings-panel";
 import { SennpayySettingsPanel } from "@/components/admin/sennpayy-settings-panel";
+import { ShopeepayQrisSettingsPanel } from "@/components/admin/shopeepay-qris-settings-panel";
 import type { CustomPaymentMethod } from "@/lib/payment-methods";
 import { SettingsPreview } from "@/components/admin/settings-preview";
 import {
@@ -659,6 +660,7 @@ function WebsiteSettingsPage() {
             {/* Panel khusus: konfigurasi payment gateway QRIS (terenkripsi AES-256-GCM). */}
             {section.id === "transaksi" ? (
               <div className="mb-6 space-y-4">
+                <ShopeepayQrisSettingsPanel />
                 <DigitalpediaSettingsPanel />
                 <SennpayySettingsPanel />
               </div>

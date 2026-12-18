@@ -26,10 +26,12 @@ import {
   checkQrisPayment,
   checkSennpayyPayment,
   checkShopeepayPayment,
+  checkShopeepayQrisPayment,
   startDigitalpediaPayment,
   startQrisPayment,
   startSennpayyPayment,
   startShopeepayPayment,
+  startShopeepayQrisPayment,
 } from "@/lib/payments.functions";
 
 type Qris = {
@@ -45,7 +47,12 @@ type Qris = {
   isSandbox?: boolean;
 };
 
-export type QrisProvider = "sumopod" | "shopeepay" | "sennpayy" | "digitalpedia";
+export type QrisProvider =
+  | "shopeepay_qris"
+  | "sumopod"
+  | "shopeepay"
+  | "sennpayy"
+  | "digitalpedia";
 
 const STATUS_TEXT: Record<string, string> = {
   pending: "Menunggu pembayaran",
@@ -57,6 +64,7 @@ const STATUS_TEXT: Record<string, string> = {
 };
 
 const PROVIDER_SUBTITLE: Record<QrisProvider, string> = {
+  shopeepay_qris: "ShopeePay 0% Fee",
   digitalpedia: "DigitalPedia",
   sennpayy: "SennPayy",
   shopeepay: "ShopeePay",
@@ -135,6 +143,7 @@ export function QrisPayment({
   paymentId,
   onPaid,
   onPaidTransitionStart,
+  onFailover,
   externalPaid = false,
   provider = "sumopod",
   orderNumber,
@@ -142,10 +151,12 @@ export function QrisPayment({
   paymentId: string;
   onPaid: () => void | Promise<void>;
   onPaidTransitionStart?: () => void;
+  onFailover?: () => void;
   externalPaid?: boolean;
   provider?: QrisProvider;
   orderNumber?: string;
 }) {
+  const isShopeepayQris = provider === "shopeepay_qris";
   const isShopee = provider === "shopeepay";
   const isSennpayy = provider === "sennpayy";
   const isDigitalpedia = provider === "digitalpedia";
@@ -153,24 +164,30 @@ export function QrisPayment({
   const checkSumopod = useServerFn(checkQrisPayment);
   const startShopee = useServerFn(startShopeepayPayment);
   const checkShopee = useServerFn(checkShopeepayPayment);
+  const startShopeeQris = useServerFn(startShopeepayQrisPayment);
+  const checkShopeeQris = useServerFn(checkShopeepayQrisPayment);
   const startSennpayy = useServerFn(startSennpayyPayment);
   const checkSennpayy = useServerFn(checkSennpayyPayment);
   const startDigitalpedia = useServerFn(startDigitalpediaPayment);
   const checkDigitalpedia = useServerFn(checkDigitalpediaPayment);
-  const start = isDigitalpedia
-    ? startDigitalpedia
-    : isSennpayy
-      ? startSennpayy
-      : isShopee
-        ? startShopee
-        : startSumopod;
-  const check = isDigitalpedia
-    ? checkDigitalpedia
-    : isSennpayy
-      ? checkSennpayy
-      : isShopee
-        ? checkShopee
-        : checkSumopod;
+  const start = isShopeepayQris
+    ? startShopeeQris
+    : isDigitalpedia
+      ? startDigitalpedia
+      : isSennpayy
+        ? startSennpayy
+        : isShopee
+          ? startShopee
+          : startSumopod;
+  const check = isShopeepayQris
+    ? checkShopeeQris
+    : isDigitalpedia
+      ? checkDigitalpedia
+      : isSennpayy
+        ? checkSennpayy
+        : isShopee
+          ? checkShopee
+          : checkSumopod;
 
   const [qris, setQris] = useState<Qris | null>(null);
   const [qrImage, setQrImage] = useState<string | null>(null);
@@ -226,6 +243,10 @@ export function QrisPayment({
       const result: any = await (start as any)({ data: { paymentId, refresh } });
       setLoading(false);
       if (!result.ok) {
+        if (result.shouldFailover && onFailover) {
+          onFailover();
+          return;
+        }
         setUnavailable(result.unavailable === true);
         setFailed(toSafeUiErrorMessage(result.error, "Kode QRIS belum dapat dimuat."));
         return;
@@ -236,7 +257,7 @@ export function QrisPayment({
       resetPaidSequence();
       setQris(result.qris);
     },
-    [paymentId, resetPaidSequence, start],
+    [onFailover, paymentId, resetPaidSequence, start],
   );
 
   useEffect(() => {
@@ -305,11 +326,17 @@ export function QrisPayment({
 
   useEffect(() => {
     if (!qris || paidPhase !== "idle") return;
-    // DigitalPedia memiliki cooldown status 30 detik per deposit_id; SennPayy disarankan 10-30 detik.
-    const intervalMs = isDigitalpedia ? 31_000 : isSennpayy ? 12_000 : 8_000;
+    // DigitalPedia cooldown 30 detik per deposit_id; SennPayy 12 detik; ShopeePay QRIS Mutasi 10 detik.
+    const intervalMs = isDigitalpedia
+      ? 31_000
+      : isSennpayy
+        ? 12_000
+        : isShopeepayQris
+          ? 10_000
+          : 8_000;
     const id = setInterval(() => void verify(false), intervalMs);
     return () => clearInterval(id);
-  }, [isDigitalpedia, isSennpayy, paidPhase, qris, verify]);
+  }, [isDigitalpedia, isSennpayy, isShopeepayQris, paidPhase, qris, verify]);
 
   const expired = secondsLeft <= 0;
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
@@ -390,11 +417,13 @@ export function QrisPayment({
         <div className="flex flex-col items-center gap-4 pt-5">
           <div className="mx-auto aspect-square w-full max-w-[248px] animate-pulse rounded-xl bg-muted/80 motion-reduce:animate-none sm:max-w-[264px]" />
           <p className="text-sm text-muted-foreground">
-            {isDigitalpedia
-              ? "Menyiapkan kode QRIS DigitalPedia..."
-              : isSennpayy
-                ? "Menyiapkan kode QRIS SennPayy..."
-                : "Menyiapkan kode QRIS..."}
+            {isShopeepayQris
+              ? "Menyiapkan kode QRIS ShopeePay 0% Fee..."
+              : isDigitalpedia
+                ? "Menyiapkan kode QRIS DigitalPedia..."
+                : isSennpayy
+                  ? "Menyiapkan kode QRIS SennPayy..."
+                  : "Menyiapkan kode QRIS..."}
           </p>
         </div>
       </div>
@@ -426,7 +455,7 @@ export function QrisPayment({
     );
   }
 
-  const pollSeconds = isDigitalpedia ? 31 : isSennpayy ? 12 : 8;
+  const pollSeconds = isDigitalpedia ? 31 : isSennpayy ? 12 : isShopeepayQris ? 10 : 8;
 
   return (
     <div className="@container space-y-3.5">

@@ -194,6 +194,7 @@ function QuickCheckoutSheetBody({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [orderId, setOrderId] = useState<string | null>(null);
   const [qrisProvider, setQrisProvider] = useState<QrisProvider>("shopeepay");
+  const [failedOverProviders, setFailedOverProviders] = useState<QrisProvider[]>([]);
   const idempotencyKeyRef = useRef<string>(`qco-${crypto.randomUUID().slice(0, 24)}`);
 
   const isProduct = target.kind === "product";
@@ -304,13 +305,29 @@ function QuickCheckoutSheetBody({
     );
   }, [orderData?.payments]);
 
+  const shopeepayQrisMaxAmount = Number(orderData?.shopeepayQrisMaxAmount ?? 500_000);
+  const activePayableBase = Number(
+    activePayment?.expected_amount ?? activeOrder?.amount_due ?? activeOrder?.total ?? 0,
+  );
+  const shopeepayQrisEligible =
+    Boolean(orderData?.shopeepayQrisAvailable) &&
+    !failedOverProviders.includes("shopeepay_qris") &&
+    (activePayableBase <= shopeepayQrisMaxAmount ||
+      activePayment?.provider === "shopeepay_qris");
+
+  useEffect(() => {
+    setFailedOverProviders([]);
+  }, [orderId]);
+
   useEffect(() => {
     if (!orderData) return;
-    if (orderData.digitalpediaAvailable) setQrisProvider("digitalpedia");
+    if (shopeepayQrisEligible) setQrisProvider("shopeepay_qris");
+    else if (orderData.digitalpediaAvailable) setQrisProvider("digitalpedia");
     else if (orderData.sennpayyAvailable) setQrisProvider("sennpayy");
     else if (orderData.shopeepayAvailable) setQrisProvider("shopeepay");
     else if (orderData.qrisAvailable) setQrisProvider("sumopod");
   }, [
+    shopeepayQrisEligible,
     orderData?.digitalpediaAvailable,
     orderData?.sennpayyAvailable,
     orderData?.shopeepayAvailable,
@@ -710,13 +727,17 @@ function QuickCheckoutSheetBody({
               ) : null}
 
               {activePayment &&
-              (orderData?.digitalpediaAvailable ||
+              (shopeepayQrisEligible ||
+                orderData?.digitalpediaAvailable ||
                 orderData?.sennpayyAvailable ||
                 orderData?.shopeepayAvailable ||
                 orderData?.qrisAvailable) ? (
                 <div className="space-y-2.5">
                   {(() => {
                     const providers: readonly (readonly [QrisProvider, string])[] = [
+                      ...(shopeepayQrisEligible
+                        ? ([["shopeepay_qris", "QRIS 0% Fee"]] as const)
+                        : []),
                       ...(orderData?.digitalpediaAvailable
                         ? ([["digitalpedia", "QRIS DigitalPedia"]] as const)
                         : []),
@@ -728,38 +749,55 @@ function QuickCheckoutSheetBody({
                         : []),
                       ...(orderData?.qrisAvailable ? ([["sumopod", "QRIS"]] as const) : []),
                     ];
-                    if (providers.length <= 1) return null;
+                    const nextFallback = providers.find(([prov]) => prov !== qrisProvider)?.[0];
                     return (
-                      <div
-                        className="flex flex-wrap gap-1.5"
-                        role="group"
-                        aria-label="Pilih penyedia QRIS"
-                      >
-                        {providers.map(([prov, label]) => (
-                          <button
-                            key={prov}
-                            type="button"
-                            onClick={() => setQrisProvider(prov)}
-                            aria-pressed={qrisProvider === prov}
-                            className={cn(
-                              "min-h-10 flex-1 rounded-lg border px-2 text-xs font-semibold transition-colors",
-                              qrisProvider === prov
-                                ? "border-primary bg-primary text-primary-foreground"
-                                : "border-border bg-surface text-muted-foreground hover:text-foreground",
-                            )}
+                      <>
+                        {providers.length > 1 ? (
+                          <div
+                            className="flex flex-wrap gap-1.5"
+                            role="group"
+                            aria-label="Pilih penyedia QRIS"
                           >
-                            {label}
-                          </button>
-                        ))}
-                      </div>
+                            {providers.map(([prov, label]) => (
+                              <button
+                                key={prov}
+                                type="button"
+                                onClick={() => setQrisProvider(prov)}
+                                aria-pressed={qrisProvider === prov}
+                                className={cn(
+                                  "min-h-10 flex-1 rounded-lg border px-2 text-xs font-semibold transition-colors",
+                                  qrisProvider === prov
+                                    ? "border-primary bg-primary text-primary-foreground"
+                                    : "border-border bg-surface text-muted-foreground hover:text-foreground",
+                                )}
+                              >
+                                {label}
+                              </button>
+                            ))}
+                          </div>
+                        ) : null}
+                        <QrisPayment
+                          key={`${qrisProvider}:${activePayment.id}:${activePayment.expected_amount}`}
+                          paymentId={activePayment.id}
+                          provider={qrisProvider}
+                          onFailover={
+                            nextFallback
+                              ? () => {
+                                  setFailedOverProviders((prev) =>
+                                    prev.includes(qrisProvider) ? prev : [...prev, qrisProvider],
+                                  );
+                                  setQrisProvider(nextFallback);
+                                  toast.info(
+                                    "Dialihkan otomatis ke jalur QRIS cadangan yang aktif.",
+                                  );
+                                }
+                              : undefined
+                          }
+                          onPaid={refreshAfterPayment}
+                        />
+                      </>
                     );
                   })()}
-                  <QrisPayment
-                    key={`${qrisProvider}:${activePayment.id}:${activePayment.expected_amount}`}
-                    paymentId={activePayment.id}
-                    provider={qrisProvider}
-                    onPaid={refreshAfterPayment}
-                  />
                 </div>
               ) : null}
 
