@@ -192,6 +192,7 @@ import { Route as ApiPublicJobsSennpayyReconcileRouteImport } from './routes/api
 import { Route as ApiPublicJobsShopeepayQrisReconcileRouteImport } from './routes/api/public/jobs/shopeepay-qris-reconcile'
 import { Route as ApiPublicJobsShopeepayReconcileRouteImport } from './routes/api/public/jobs/shopeepay-reconcile'
 import { Route as ApiPublicJobsSocialStoryCleanupRouteImport } from './routes/api/public/jobs/social-story-cleanup'
+import { Route as ApiPublicJobsStudioOutreachDripRouteImport } from './routes/api/public/jobs/studio-outreach-drip'
 import { Route as ApiPublicJobsTelegramDispatchRouteImport } from './routes/api/public/jobs/telegram-dispatch'
 import { Route as ApiPublicJobsWaDispatchRouteImport } from './routes/api/public/jobs/wa-dispatch'
 import { Route as ApiPublicOgImageSplatRouteImport } from './routes/api/public/og-image.$'
@@ -222,6 +223,7 @@ import { Route as SeeDashboardStudioAnalitikRouteImport } from './routes/see/_da
 import { Route as SeeDashboardStudioAsetRouteImport } from './routes/see/_dashboard/studio.aset'
 import { Route as SeeDashboardStudioAudioRouteImport } from './routes/see/_dashboard/studio.audio'
 import { Route as SeeDashboardStudioBrandRouteImport } from './routes/see/_dashboard/studio.brand'
+import { Route as SeeDashboardStudioComposioRouteImport } from './routes/see/_dashboard/studio.composio'
 import { Route as SeeDashboardStudioEditorRouteImport } from './routes/see/_dashboard/studio.editor'
 import { Route as SeeDashboardStudioIdeRouteImport } from './routes/see/_dashboard/studio.ide'
 import { Route as SeeDashboardStudioInboxRouteImport } from './routes/see/_dashboard/studio.inbox'
@@ -1255,6 +1257,12 @@ const ApiPublicJobsSocialStoryCleanupRoute =
     path: '/api/public/jobs/social-story-cleanup',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicJobsStudioOutreachDripRoute =
+  ApiPublicJobsStudioOutreachDripRouteImport.update({
+    id: '/api/public/jobs/studio-outreach-drip',
+    path: '/api/public/jobs/studio-outreach-drip',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicJobsTelegramDispatchRoute =
   ApiPublicJobsTelegramDispatchRouteImport.update({
     id: '/api/public/jobs/telegram-dispatch',
@@ -1414,6 +1422,12 @@ const SeeDashboardStudioBrandRoute = SeeDashboardStudioBrandRouteImport.update({
   path: '/studio/brand',
   getParentRoute: () => SeeDashboardRouteRoute,
 } as any)
+const SeeDashboardStudioComposioRoute =
+  SeeDashboardStudioComposioRouteImport.update({
+    id: '/studio/composio',
+    path: '/studio/composio',
+    getParentRoute: () => SeeDashboardRouteRoute,
+  } as any)
 const SeeDashboardStudioEditorRoute =
   SeeDashboardStudioEditorRouteImport.update({
     id: '/studio/editor',
@@ -1749,6 +1763,7 @@ export interface FileRoutesByFullPath {
   '/api/public/jobs/shopeepay-qris-reconcile': typeof ApiPublicJobsShopeepayQrisReconcileRoute
   '/api/public/jobs/shopeepay-reconcile': typeof ApiPublicJobsShopeepayReconcileRoute
   '/api/public/jobs/social-story-cleanup': typeof ApiPublicJobsSocialStoryCleanupRoute
+  '/api/public/jobs/studio-outreach-drip': typeof ApiPublicJobsStudioOutreachDripRoute
   '/api/public/jobs/telegram-dispatch': typeof ApiPublicJobsTelegramDispatchRoute
   '/api/public/jobs/wa-dispatch': typeof ApiPublicJobsWaDispatchRoute
   '/api/public/og-image/$': typeof ApiPublicOgImageSplatRoute
@@ -1777,6 +1792,7 @@ export interface FileRoutesByFullPath {
   '/see/studio/aset': typeof SeeDashboardStudioAsetRoute
   '/see/studio/audio': typeof SeeDashboardStudioAudioRoute
   '/see/studio/brand': typeof SeeDashboardStudioBrandRoute
+  '/see/studio/composio': typeof SeeDashboardStudioComposioRoute
   '/see/studio/editor': typeof SeeDashboardStudioEditorRoute
   '/see/studio/ide': typeof SeeDashboardStudioIdeRoute
   '/see/studio/inbox': typeof SeeDashboardStudioInboxRoute
@@ -1978,6 +1994,7 @@ export interface FileRoutesByTo {
   '/api/public/jobs/shopeepay-qris-reconcile': typeof ApiPublicJobsShopeepayQrisReconcileRoute
   '/api/public/jobs/shopeepay-reconcile': typeof ApiPublicJobsShopeepayReconcileRoute
   '/api/public/jobs/social-story-cleanup': typeof ApiPublicJobsSocialStoryCleanupRoute
+  '/api/public/jobs/studio-outreach-drip': typeof ApiPublicJobsStudioOutreachDripRoute
   '/api/public/jobs/telegram-dispatch': typeof ApiPublicJobsTelegramDispatchRoute
   '/api/public/jobs/wa-dispatch': typeof ApiPublicJobsWaDispatchRoute
   '/api/public/og-image/$': typeof ApiPublicOgImageSplatRoute
@@ -2006,6 +2023,7 @@ export interface FileRoutesByTo {
   '/see/studio/aset': typeof SeeDashboardStudioAsetRoute
   '/see/studio/audio': typeof SeeDashboardStudioAudioRoute
   '/see/studio/brand': typeof SeeDashboardStudioBrandRoute
+  '/see/studio/composio': typeof SeeDashboardStudioComposioRoute
   '/see/studio/editor': typeof SeeDashboardStudioEditorRoute
   '/see/studio/ide': typeof SeeDashboardStudioIdeRoute
   '/see/studio/inbox': typeof SeeDashboardStudioInboxRoute
@@ -2223,6 +2241,7 @@ export interface FileRoutesById {
   '/api/public/jobs/shopeepay-qris-reconcile': typeof ApiPublicJobsShopeepayQrisReconcileRoute
   '/api/public/jobs/shopeepay-reconcile': typeof ApiPublicJobsShopeepayReconcileRoute
   '/api/public/jobs/social-story-cleanup': typeof ApiPublicJobsSocialStoryCleanupRoute
+  '/api/public/jobs/studio-outreach-drip': typeof ApiPublicJobsStudioOutreachDripRoute
   '/api/public/jobs/telegram-dispatch': typeof ApiPublicJobsTelegramDispatchRoute
   '/api/public/jobs/wa-dispatch': typeof ApiPublicJobsWaDispatchRoute
   '/api/public/og-image/$': typeof ApiPublicOgImageSplatRoute
@@ -2251,6 +2270,7 @@ export interface FileRoutesById {
   '/see/_dashboard/studio/aset': typeof SeeDashboardStudioAsetRoute
   '/see/_dashboard/studio/audio': typeof SeeDashboardStudioAudioRoute
   '/see/_dashboard/studio/brand': typeof SeeDashboardStudioBrandRoute
+  '/see/_dashboard/studio/composio': typeof SeeDashboardStudioComposioRoute
   '/see/_dashboard/studio/editor': typeof SeeDashboardStudioEditorRoute
   '/see/_dashboard/studio/ide': typeof SeeDashboardStudioIdeRoute
   '/see/_dashboard/studio/inbox': typeof SeeDashboardStudioInboxRoute
@@ -2468,6 +2488,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/shopeepay-qris-reconcile'
     | '/api/public/jobs/shopeepay-reconcile'
     | '/api/public/jobs/social-story-cleanup'
+    | '/api/public/jobs/studio-outreach-drip'
     | '/api/public/jobs/telegram-dispatch'
     | '/api/public/jobs/wa-dispatch'
     | '/api/public/og-image/$'
@@ -2496,6 +2517,7 @@ export interface FileRouteTypes {
     | '/see/studio/aset'
     | '/see/studio/audio'
     | '/see/studio/brand'
+    | '/see/studio/composio'
     | '/see/studio/editor'
     | '/see/studio/ide'
     | '/see/studio/inbox'
@@ -2697,6 +2719,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/shopeepay-qris-reconcile'
     | '/api/public/jobs/shopeepay-reconcile'
     | '/api/public/jobs/social-story-cleanup'
+    | '/api/public/jobs/studio-outreach-drip'
     | '/api/public/jobs/telegram-dispatch'
     | '/api/public/jobs/wa-dispatch'
     | '/api/public/og-image/$'
@@ -2725,6 +2748,7 @@ export interface FileRouteTypes {
     | '/see/studio/aset'
     | '/see/studio/audio'
     | '/see/studio/brand'
+    | '/see/studio/composio'
     | '/see/studio/editor'
     | '/see/studio/ide'
     | '/see/studio/inbox'
@@ -2941,6 +2965,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/shopeepay-qris-reconcile'
     | '/api/public/jobs/shopeepay-reconcile'
     | '/api/public/jobs/social-story-cleanup'
+    | '/api/public/jobs/studio-outreach-drip'
     | '/api/public/jobs/telegram-dispatch'
     | '/api/public/jobs/wa-dispatch'
     | '/api/public/og-image/$'
@@ -2969,6 +2994,7 @@ export interface FileRouteTypes {
     | '/see/_dashboard/studio/aset'
     | '/see/_dashboard/studio/audio'
     | '/see/_dashboard/studio/brand'
+    | '/see/_dashboard/studio/composio'
     | '/see/_dashboard/studio/editor'
     | '/see/_dashboard/studio/ide'
     | '/see/_dashboard/studio/inbox'
@@ -3071,6 +3097,7 @@ export interface RootRouteChildren {
   ApiPublicJobsShopeepayQrisReconcileRoute: typeof ApiPublicJobsShopeepayQrisReconcileRoute
   ApiPublicJobsShopeepayReconcileRoute: typeof ApiPublicJobsShopeepayReconcileRoute
   ApiPublicJobsSocialStoryCleanupRoute: typeof ApiPublicJobsSocialStoryCleanupRoute
+  ApiPublicJobsStudioOutreachDripRoute: typeof ApiPublicJobsStudioOutreachDripRoute
   ApiPublicJobsTelegramDispatchRoute: typeof ApiPublicJobsTelegramDispatchRoute
   ApiPublicJobsWaDispatchRoute: typeof ApiPublicJobsWaDispatchRoute
   ApiPublicOgImageSplatRoute: typeof ApiPublicOgImageSplatRoute
@@ -4371,6 +4398,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsSocialStoryCleanupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/studio-outreach-drip': {
+      id: '/api/public/jobs/studio-outreach-drip'
+      path: '/api/public/jobs/studio-outreach-drip'
+      fullPath: '/api/public/jobs/studio-outreach-drip'
+      preLoaderRoute: typeof ApiPublicJobsStudioOutreachDripRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/telegram-dispatch': {
       id: '/api/public/jobs/telegram-dispatch'
       path: '/api/public/jobs/telegram-dispatch'
@@ -4579,6 +4613,13 @@ declare module '@tanstack/react-router' {
       path: '/studio/brand'
       fullPath: '/see/studio/brand'
       preLoaderRoute: typeof SeeDashboardStudioBrandRouteImport
+      parentRoute: typeof SeeDashboardRouteRoute
+    }
+    '/see/_dashboard/studio/composio': {
+      id: '/see/_dashboard/studio/composio'
+      path: '/studio/composio'
+      fullPath: '/see/studio/composio'
+      preLoaderRoute: typeof SeeDashboardStudioComposioRouteImport
       parentRoute: typeof SeeDashboardRouteRoute
     }
     '/see/_dashboard/studio/editor': {
@@ -5196,6 +5237,7 @@ interface SeeDashboardRouteRouteChildren {
   SeeDashboardStudioAsetRoute: typeof SeeDashboardStudioAsetRoute
   SeeDashboardStudioAudioRoute: typeof SeeDashboardStudioAudioRoute
   SeeDashboardStudioBrandRoute: typeof SeeDashboardStudioBrandRoute
+  SeeDashboardStudioComposioRoute: typeof SeeDashboardStudioComposioRoute
   SeeDashboardStudioEditorRoute: typeof SeeDashboardStudioEditorRoute
   SeeDashboardStudioIdeRoute: typeof SeeDashboardStudioIdeRoute
   SeeDashboardStudioInboxRoute: typeof SeeDashboardStudioInboxRoute
@@ -5226,6 +5268,7 @@ const SeeDashboardRouteRouteChildren: SeeDashboardRouteRouteChildren = {
   SeeDashboardStudioAsetRoute: SeeDashboardStudioAsetRoute,
   SeeDashboardStudioAudioRoute: SeeDashboardStudioAudioRoute,
   SeeDashboardStudioBrandRoute: SeeDashboardStudioBrandRoute,
+  SeeDashboardStudioComposioRoute: SeeDashboardStudioComposioRoute,
   SeeDashboardStudioEditorRoute: SeeDashboardStudioEditorRoute,
   SeeDashboardStudioIdeRoute: SeeDashboardStudioIdeRoute,
   SeeDashboardStudioInboxRoute: SeeDashboardStudioInboxRoute,
@@ -5374,6 +5417,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicJobsShopeepayQrisReconcileRoute,
   ApiPublicJobsShopeepayReconcileRoute: ApiPublicJobsShopeepayReconcileRoute,
   ApiPublicJobsSocialStoryCleanupRoute: ApiPublicJobsSocialStoryCleanupRoute,
+  ApiPublicJobsStudioOutreachDripRoute: ApiPublicJobsStudioOutreachDripRoute,
   ApiPublicJobsTelegramDispatchRoute: ApiPublicJobsTelegramDispatchRoute,
   ApiPublicJobsWaDispatchRoute: ApiPublicJobsWaDispatchRoute,
   ApiPublicOgImageSplatRoute: ApiPublicOgImageSplatRoute,

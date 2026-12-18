@@ -7,6 +7,7 @@ import {
   ChevronRight,
   ExternalLink,
   FileText,
+  Link2,
   LogOut,
   Megaphone,
   Menu,
@@ -228,10 +229,19 @@ function GrowthLayout() {
     );
   }
 
+  const isFounderOsRoute =
+    pathname === "/see/studio/composio" || pathname.startsWith("/see/studio/composio/");
   const isStudioRoute = pathname === "/see/studio" || pathname.startsWith("/see/studio/");
-  const activePromo = ALL_PROMO_NAV_ITEMS.find((item) =>
-    item.exact ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`),
-  );
+  const activePromo = isFounderOsRoute
+    ? {
+        to: "/see/studio/composio",
+        label: "Founder OS · Composio",
+        description: "Skills Pipeline Marketing, Investor Email Outreach, dan OAuth Hub Composio.",
+        icon: Link2,
+      }
+    : ALL_PROMO_NAV_ITEMS.find((item) =>
+        item.exact ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`),
+      );
   const activeGrowth = GROWTH_NAV.find((item) =>
     item.exact ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`),
   );
@@ -291,6 +301,23 @@ function GrowthLayout() {
             <p className="text-[11px] font-semibold uppercase tracking-wider text-foreground">
               Studio Promosi
             </p>
+          </div>
+
+          <div className="px-0.5">
+            <Link
+              to={"/see/studio/composio" as never}
+              aria-current={isFounderOsRoute ? "page" : undefined}
+              onClick={onNavigate}
+              className={cn(
+                "flex min-h-10 items-center gap-2.5 rounded-lg border px-2.5 py-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                isFounderOsRoute
+                  ? "border-primary/40 bg-surface-selected font-semibold text-primary"
+                  : "border-border bg-card font-semibold text-foreground hover:bg-muted",
+              )}
+            >
+              <Link2 className="size-4 shrink-0 text-primary" aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">Founder OS · Composio</span>
+            </Link>
           </div>
 
           {PROMO_STUDIO_NAV_GROUPS.map((group) => (

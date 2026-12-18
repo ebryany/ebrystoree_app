@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, Link2, Plus, Unlink } from "lucide-react";
@@ -108,6 +108,20 @@ function StudioAccountsPage() {
           },
         ]}
       />
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3.5">
+        <div className="min-w-0">
+          <p className="font-display text-sm font-semibold text-foreground">
+            Butuh koneksi 1-klik Gmail, Google Drive, Sheets, LinkedIn, Instagram & X?
+          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Gunakan Composio OAuth Hub di Founder OS untuk menghubungkan akun pemasaran dan pipeline outreach investor tanpa mengelola token OAuth manual.
+          </p>
+        </div>
+        <Button asChild size="sm">
+          <Link to={"/see/studio/composio" as never}>Buka Founder OS & Composio</Link>
+        </Button>
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Form Tambah Profil Akun */}
