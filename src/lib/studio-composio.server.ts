@@ -1,20 +1,38 @@
 /**
- * Server-only Composio v3 REST API Client & Encrypted API Key Vault.
+ * Server-only Composio Dual-Mode Client & Encrypted API Key Vault.
+ *
+ * Mendukung otomatis kedua jenis kunci resmi Composio:
+ * 1. `ck_...` (Consumer / Connect API Key) -> Streamable HTTP MCP pada
+ *    `https://connect.composio.dev/mcp` (`x-consumer-api-key`), 1-klik OAuth
+ *    tanpa perlu membuat Auth Config manual.
+ * 2. `ak_...` (Project API Key) -> REST API v3 pada
+ *    `https://backend.composio.dev/api/v3/...` (`x-api-key`).
  *
  * Keamanan:
- * - Host tujuan dikunci mati ke `https://backend.composio.dev` (zero SSRF).
- * - API key Composio disimpan terenkripsi AES-256-GCM pada `system_settings`
- *   (`key = "studio_composio_config"`) dengan fallback ke env server
- *   (`COMPOSIO_API_KEY` / `COMPOSIO_CONSUMER_API_KEY`).
+ * - Host tujuan dikunci mati ke dua host resmi Composio di atas (zero SSRF).
+ * - API key disimpan terenkripsi AES-256-GCM pada `system_settings`
+ *   (`key = "studio_composio_config"`) dengan fallback env server.
  * - Plaintext API key TIDAK PERNAH dikirim ke browser atau dicetak ke log.
  */
+import { randomUUID } from "node:crypto";
 import { decryptSecret, encryptSecret } from "./crypto.server";
 import { safeExternalHref } from "./utils";
-import { ALLOWED_COMPOSIO_TOOLKIT_SLUGS } from "./studio-composio.shared";
+import {
+  ALLOWED_COMPOSIO_TOOLKIT_SLUGS,
+  COMPOSIO_TOOLKIT_CATALOG,
+} from "./studio-composio.shared";
 
 const COMPOSIO_API_BASE = "https://backend.composio.dev";
+const COMPOSIO_CONSUMER_MCP_URL = "https://connect.composio.dev/mcp";
 const COMPOSIO_TIMEOUT_MS = 25_000;
 const SETTINGS_KEY = "studio_composio_config";
+
+export type ComposioKeyMode = "consumer_mcp" | "project_v3";
+
+export function detectComposioKeyMode(apiKey: string | null | undefined): ComposioKeyMode {
+  const clean = (apiKey ?? "").trim();
+  return clean.startsWith("ck_") ? "consumer_mcp" : "project_v3";
+}
 
 export type StoredComposioConfig = {
   apiKeyCiphertext?: string | null;
@@ -26,6 +44,7 @@ export type StoredComposioConfig = {
 export type ComposioRuntimeConfig = {
   configured: boolean;
   source: "db" | "env" | "none";
+  keyMode: ComposioKeyMode;
   apiKey: string | null;
   keyMasked: string | null;
   entityId: string;
@@ -93,6 +112,7 @@ export async function loadComposioStudioConfig(): Promise<ComposioRuntimeConfig>
     return {
       configured: true,
       source: "db",
+      keyMode: detectComposioKeyMode(key),
       apiKey: key,
       keyMasked: maskApiKey(key),
       entityId,
@@ -109,6 +129,7 @@ export async function loadComposioStudioConfig(): Promise<ComposioRuntimeConfig>
     return {
       configured: true,
       source: "env",
+      keyMode: detectComposioKeyMode(envKey),
       apiKey: envKey,
       keyMasked: maskApiKey(envKey),
       entityId,
@@ -119,6 +140,7 @@ export async function loadComposioStudioConfig(): Promise<ComposioRuntimeConfig>
   return {
     configured: false,
     source: "none",
+    keyMode: "consumer_mcp",
     apiKey: null,
     keyMasked: null,
     entityId,
@@ -131,7 +153,10 @@ export async function saveComposioStudioConfig(input: {
   clearApiKey?: boolean;
   entityId?: string;
   authConfigIds?: Record<string, string>;
-}): Promise<{ ok: true; keyMasked: string | null; configured: boolean } | { ok: false; error: string }> {
+}): Promise<
+  | { ok: true; keyMasked: string | null; configured: boolean; keyMode: ComposioKeyMode }
+  | { ok: false; error: string }
+> {
   const current = await loadComposioStudioConfig();
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -191,10 +216,125 @@ export async function saveComposioStudioConfig(input: {
   }
 
   const reloaded = await loadComposioStudioConfig();
-  return { ok: true, keyMasked: reloaded.keyMasked, configured: reloaded.configured };
+  return {
+    ok: true,
+    keyMasked: reloaded.keyMasked,
+    configured: reloaded.configured,
+    keyMode: reloaded.keyMode,
+  };
 }
 
-async function composioFetch<T>(
+/* -------------------------------------------------------------------------- */
+/* Transport 1: Consumer Key (`ck_...`) -> Streamable HTTP MCP                */
+/* -------------------------------------------------------------------------- */
+
+async function callComposioConsumerMcpTool(
+  consumerApiKey: string,
+  toolName: string,
+  toolArgs: Record<string, unknown>,
+): Promise<{ ok: true; payload: Record<string, unknown> } | { ok: false; error: string }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), COMPOSIO_TIMEOUT_MS);
+
+  try {
+    const res = await fetch(COMPOSIO_CONSUMER_MCP_URL, {
+      method: "POST",
+      redirect: "error",
+      signal: controller.signal,
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        "x-consumer-api-key": consumerApiKey,
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: randomUUID(),
+        method: "tools/call",
+        params: {
+          name: toolName,
+          arguments: toolArgs,
+        },
+      }),
+    });
+
+    const rawText = await res.text();
+    if (!res.ok) {
+      if (res.status === 401 || res.status === 403) {
+        return { ok: false, error: "Consumer API Key Composio ditolak (401). Periksa kembali key Anda." };
+      }
+      return { ok: false, error: `Composio Consumer MCP HTTP ${res.status}` };
+    }
+
+    let rpcObj: Record<string, unknown> | null = null;
+    if (rawText.trim().startsWith("{")) {
+      rpcObj = JSON.parse(rawText) as Record<string, unknown>;
+    } else {
+      const dataLines = rawText
+        .split(/\r?\n/)
+        .filter((l) => l.startsWith("data:"))
+        .map((l) => l.slice(5).trim())
+        .filter((l) => l && l !== "[DONE]");
+      for (let i = dataLines.length - 1; i >= 0; i -= 1) {
+        try {
+          rpcObj = JSON.parse(dataLines[i]!) as Record<string, unknown>;
+          break;
+        } catch {
+          // Lanjut cek frame sebelumnya
+        }
+      }
+    }
+
+    if (!rpcObj) return { ok: false, error: "Respons Composio MCP tidak dapat dibaca." };
+    if (rpcObj.error && typeof rpcObj.error === "object") {
+      const msg = (rpcObj.error as { message?: string }).message ?? "Composio MCP error";
+      return { ok: false, error: String(msg).slice(0, 180) };
+    }
+
+    const resultObj = (rpcObj.result ?? {}) as {
+      isError?: boolean;
+      content?: Array<{ type?: string; text?: string }>;
+    };
+    const firstText = resultObj.content?.find((c) => typeof c.text === "string")?.text ?? "";
+    let parsedInner: Record<string, unknown> = {};
+    if (firstText.trim().startsWith("{")) {
+      try {
+        parsedInner = JSON.parse(firstText) as Record<string, unknown>;
+      } catch {
+        parsedInner = { raw: firstText };
+      }
+    } else if (firstText) {
+      parsedInner = { raw: firstText };
+    }
+
+    if (resultObj.isError || parsedInner.successful === false) {
+      const errMsg =
+        typeof parsedInner.error === "string"
+          ? parsedInner.error
+          : typeof parsedInner.raw === "string"
+            ? parsedInner.raw
+            : "Eksekusi Composio MCP gagal.";
+      return { ok: false, error: errMsg.slice(0, 180) };
+    }
+
+    return { ok: true, payload: parsedInner };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        (err as Error)?.name === "AbortError"
+          ? "Koneksi ke Composio MCP timeout."
+          : "Composio Consumer MCP tidak dapat dijangkau.",
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Transport 2: Project Key (`ak_...`) -> REST API v3                         */
+/* -------------------------------------------------------------------------- */
+
+async function composioV3Fetch<T>(
   apiKey: string,
   path: string,
   options?: { method?: "GET" | "POST" | "DELETE"; body?: unknown },
@@ -245,6 +385,10 @@ async function composioFetch<T>(
   }
 }
 
+/* -------------------------------------------------------------------------- */
+/* Unified High-Level Operations (Auto-Routing ck_ vs ak_)                    */
+/* -------------------------------------------------------------------------- */
+
 export async function listComposioConnectedAccounts(): Promise<{
   ok: boolean;
   configured: boolean;
@@ -256,7 +400,43 @@ export async function listComposioConnectedAccounts(): Promise<{
     return { ok: true, configured: false, accounts: [] };
   }
 
-  const res = await composioFetch<{ items?: Array<Record<string, unknown>> }>(
+  if (cfg.keyMode === "consumer_mcp") {
+    const mcpRes = await callComposioConsumerMcpTool(cfg.apiKey, "COMPOSIO_MANAGE_CONNECTIONS", {
+      toolkits: COMPOSIO_TOOLKIT_CATALOG.map((t) => ({ name: t.slug, action: "list" })),
+    });
+    if (!mcpRes.ok) {
+      return { ok: false, configured: true, accounts: [], error: mcpRes.error };
+    }
+
+    const results = (
+      (mcpRes.payload.data as { results?: Record<string, unknown> } | undefined)?.results ?? {}
+    ) as Record<
+      string,
+      {
+        toolkit?: string;
+        status?: string;
+        accounts?: Array<{ id?: string; status?: string; updated_at?: string; created_at?: string }>;
+      }
+    >;
+
+    const accounts: ComposioConnectedAccountDTO[] = [];
+    for (const [slugKey, entry] of Object.entries(results)) {
+      const slug = String(entry?.toolkit ?? slugKey).toLowerCase();
+      const entryAccounts = Array.isArray(entry?.accounts) ? entry.accounts : [];
+      for (const acc of entryAccounts) {
+        accounts.push({
+          id: String(acc.id ?? `${slug}_conn`),
+          toolkitSlug: slug,
+          status: String(acc.status ?? entry?.status ?? "INITIATED").toUpperCase(),
+          createdAt: typeof acc.created_at === "string" ? acc.created_at : null,
+          updatedAt: typeof acc.updated_at === "string" ? acc.updated_at : null,
+        });
+      }
+    }
+    return { ok: true, configured: true, accounts };
+  }
+
+  const res = await composioV3Fetch<{ items?: Array<Record<string, unknown>> }>(
     cfg.apiKey,
     `/api/v3/connected_accounts?user_ids=${encodeURIComponent(cfg.entityId)}&limit=50`,
   );
@@ -288,8 +468,12 @@ export async function listComposioAuthConfigs(): Promise<{
   if (!cfg.configured || !cfg.apiKey) {
     return { ok: false, configs: [], error: "COMPOSIO_API_KEY belum dikonfigurasi." };
   }
+  if (cfg.keyMode === "consumer_mcp") {
+    // Consumer MCP mengelola OAuth Auth Config secara otomatis tanpa setup manual.
+    return { ok: true, configs: [] };
+  }
 
-  const res = await composioFetch<{ items?: Array<Record<string, unknown>> }>(
+  const res = await composioV3Fetch<{ items?: Array<Record<string, unknown>> }>(
     cfg.apiKey,
     "/api/v3/auth_configs?limit=100",
   );
@@ -312,8 +496,8 @@ export async function listComposioAuthConfigs(): Promise<{
 }
 
 /**
- * Membuat hosted OAuth Connect Link asli dari Composio v3 (`/api/v3/connected_accounts/link`)
- * agar Founder bisa login Gmail, LinkedIn, Instagram, Google Drive, Sheets, Calendar, atau Notion dalam 1 klik.
+ * Membuat hosted OAuth Connect Link asli dari Composio (otomatis memakai
+ * `COMPOSIO_MANAGE_CONNECTIONS` untuk `ck_...` atau `/api/v3/connected_accounts/link` untuk `ak_...`).
  */
 export async function createComposioConnectLink(input: {
   toolkitSlug: string;
@@ -333,6 +517,29 @@ export async function createComposioConnectLink(input: {
     return { ok: false, error: "Simpan Composio API Key terlebih dahulu di tab Koneksi Composio." };
   }
 
+  if (cfg.keyMode === "consumer_mcp") {
+    const mcpRes = await callComposioConsumerMcpTool(cfg.apiKey, "COMPOSIO_MANAGE_CONNECTIONS", {
+      toolkits: [{ name: slug, action: "add" }],
+    });
+    if (!mcpRes.ok) return mcpRes;
+
+    const results = (
+      (mcpRes.payload.data as { results?: Record<string, Record<string, unknown>> } | undefined)?.results ?? {}
+    );
+    const entry = results[slug] ?? Object.values(results)[0];
+    const redirectUrl = safeExternalHref(typeof entry?.redirect_url === "string" ? entry.redirect_url : null);
+    if (!redirectUrl) {
+      return { ok: false, error: `Composio tidak mengembalikan tautan OAuth valid untuk '${slug}'.` };
+    }
+    const firstAcc = Array.isArray(entry?.accounts) ? (entry.accounts[0] as { id?: string } | undefined) : undefined;
+    return {
+      ok: true,
+      redirectUrl,
+      connectedAccountId: firstAcc?.id ?? null,
+      expiresAt: null,
+    };
+  }
+
   let authConfigId = input.authConfigId?.trim() || cfg.authConfigIds[slug] || "";
   if (!authConfigId) {
     const configsRes = await listComposioAuthConfigs();
@@ -345,12 +552,12 @@ export async function createComposioConnectLink(input: {
   if (!authConfigId) {
     return {
       ok: false,
-      error: `Auth Config untuk toolkit '${slug}' belum ditemukan di project Composio Anda. Aktifkan '${slug}' di dashboard.composio.dev (Auth Configs) lalu klik Sinkronkan.`,
+      error: `Auth Config untuk toolkit '${slug}' belum ditemukan di project Composio Anda. Aktifkan '${slug}' di app.composio.dev lalu klik Sinkronkan.`,
     };
   }
 
   const safeCallback = input.callbackUrl ? safeExternalHref(input.callbackUrl) : null;
-  const res = await composioFetch<{
+  const res = await composioV3Fetch<{
     redirect_url?: string;
     connected_account_id?: string;
     expires_at?: string;
@@ -380,7 +587,7 @@ export async function createComposioConnectLink(input: {
   };
 }
 
-/** Eksekusi action Composio v3 (`/api/v3/tools/execute/{tool_slug}`). */
+/** Eksekusi action Composio (otomatis via `COMPOSIO_MULTI_EXECUTE_TOOL` untuk `ck_` atau v3 REST untuk `ak_`). */
 export async function executeComposioTool(input: {
   toolSlug: string;
   arguments: Record<string, unknown>;
@@ -396,7 +603,43 @@ export async function executeComposioTool(input: {
     return { ok: false, error: "Composio API Key belum dikonfigurasi." };
   }
 
-  const res = await composioFetch<Record<string, unknown>>(
+  if (cfg.keyMode === "consumer_mcp") {
+    const mcpRes = await callComposioConsumerMcpTool(cfg.apiKey, "COMPOSIO_MULTI_EXECUTE_TOOL", {
+      tools: [
+        {
+          tool_slug: toolSlug,
+          arguments: input.arguments,
+          ...(input.connectedAccountId ? { account: input.connectedAccountId } : {}),
+        },
+      ],
+      sync_response_to_workbench: false,
+      thought: `Execute ${toolSlug} from Ebrystore Studio Founder OS`,
+    });
+    if (!mcpRes.ok) return mcpRes;
+
+    const dataObj = (mcpRes.payload.data ?? {}) as {
+      results?: Array<{
+        response?: { successful?: boolean; error?: string; data?: Record<string, unknown> };
+        error?: string;
+      }>;
+    };
+    const firstResult = Array.isArray(dataObj.results) ? dataObj.results[0] : undefined;
+    if (firstResult?.error) {
+      return { ok: false, error: String(firstResult.error).slice(0, 180) };
+    }
+    if (firstResult?.response?.successful === false) {
+      return {
+        ok: false,
+        error: String(firstResult.response.error ?? `Eksekusi ${toolSlug} gagal.`).slice(0, 180),
+      };
+    }
+    return {
+      ok: true,
+      data: (firstResult?.response?.data ?? firstResult?.response ?? mcpRes.payload) as Record<string, unknown>,
+    };
+  }
+
+  const res = await composioV3Fetch<Record<string, unknown>>(
     cfg.apiKey,
     `/api/v3/tools/execute/${encodeURIComponent(toolSlug)}`,
     {
@@ -428,6 +671,25 @@ export async function sendEmailViaComposioGmail(input: {
   body: string;
   threadId?: string | null;
 }): Promise<{ ok: true; messageId: string | null; threadId: string | null } | { ok: false; error: string }> {
+  // Bila membalas dalam thread follow-up, coba GMAIL_REPLY_TO_THREAD dulu agar tetap 1 thread rapi.
+  if (input.threadId) {
+    const replyRes = await executeComposioTool({
+      toolSlug: "GMAIL_REPLY_TO_THREAD",
+      arguments: {
+        thread_id: input.threadId,
+        recipient_email: input.to,
+        message_body: input.body,
+        is_html: false,
+      },
+    });
+    if (replyRes.ok) {
+      const blob = JSON.stringify(replyRes.data);
+      const messageId = blob.match(/"(?:id|messageId|message_id)"\s*:\s*"([^"]+)"/)?.[1] ?? null;
+      const threadId = blob.match(/"(?:threadId|thread_id)"\s*:\s*"([^"]+)"/)?.[1] ?? input.threadId;
+      return { ok: true, messageId, threadId };
+    }
+  }
+
   const res = await executeComposioTool({
     toolSlug: "GMAIL_SEND_EMAIL",
     arguments: {
@@ -435,7 +697,6 @@ export async function sendEmailViaComposioGmail(input: {
       subject: input.subject,
       body: input.body,
       is_html: false,
-      ...(input.threadId ? { thread_id: input.threadId } : {}),
     },
   });
   if (!res.ok) return res;

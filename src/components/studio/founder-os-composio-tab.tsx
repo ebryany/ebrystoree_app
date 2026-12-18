@@ -25,6 +25,7 @@ import { safeExternalHref } from "@/lib/utils";
 type ComposioOverview = {
   configured: boolean;
   source: "db" | "env" | "none";
+  keyMode?: "consumer_mcp" | "project_v3";
   keyMasked: string | null;
   entityId: string;
   authConfigIds: Record<string, string>;
@@ -126,7 +127,7 @@ export function FounderOsComposioTab({ composio }: { composio: ComposioOverview 
               </h2>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-              Hubungkan 1 API Key Composio dari{" "}
+              Mendukung otomatis <strong>Consumer Key (<code>ck_...</code>)</strong> maupun <strong>Project Key (<code>ak_...</code>)</strong> dari{" "}
               <a
                 href="https://app.composio.dev/settings"
                 target="_blank"
@@ -135,14 +136,14 @@ export function FounderOsComposioTab({ composio }: { composio: ComposioOverview 
               >
                 app.composio.dev/settings
               </a>{" "}
-              untuk mengaktifkan OAuth 1-klik Gmail, Google Drive, Sheets, Calendar, Notion, LinkedIn, Instagram, dan X.
+              untuk OAuth 1-klik Gmail, Google Drive, Sheets, Calendar, Notion, LinkedIn, Instagram, dan X.
             </p>
           </div>
           <div className="flex items-center gap-2">
             <StudioStatusBadge
               label={
                 composio.configured
-                  ? `Terhubung (${composio.keyMasked ?? "OK"} · ${composio.source.toUpperCase()})`
+                  ? `Terhubung (${composio.keyMasked ?? "OK"} · ${composio.keyMode === "consumer_mcp" ? "Consumer MCP" : "REST v3"})`
                   : "Belum Dikonfigurasi"
               }
               tone={composio.configured ? "success" : "warning"}
@@ -175,10 +176,10 @@ export function FounderOsComposioTab({ composio }: { composio: ComposioOverview 
         >
           <div className="sm:col-span-5">
             <label htmlFor="composio-api-key" className="block text-xs font-medium text-foreground">
-              Composio Project API Key
+              Composio API Key (ck_ atau ak_)
             </label>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
-              Kosongkan bila hanya ingin mengganti Entity ID. Key tidak pernah dikirim balik ke browser.
+              Kosongkan bila hanya ingin mengganti Entity ID. Key terenkripsi AES-256-GCM dan tidak dikirim balik ke browser.
             </p>
             <Input
               id="composio-api-key"
@@ -186,7 +187,7 @@ export function FounderOsComposioTab({ composio }: { composio: ComposioOverview 
               autoComplete="off"
               value={apiKeyInput}
               onChange={(e) => setApiKeyInput(e.target.value)}
-              placeholder={composio.configured ? "Tersimpan aman (isi untuk rotasi key)" : "Masukkan Composio API key..."}
+              placeholder={composio.configured ? "Tersimpan aman (isi untuk rotasi key)" : "Tempel ck_... atau ak_..."}
               className="mt-1 h-9 text-xs"
             />
           </div>
@@ -266,23 +267,25 @@ export function FounderOsComposioTab({ composio }: { composio: ComposioOverview 
                   </div>
                   <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{tk.description}</p>
 
-                  <div className="mt-3">
-                    <label
-                      htmlFor={`auth-cfg-${tk.slug}`}
-                      className="block text-[11px] font-medium text-muted-foreground"
-                    >
-                      Auth Config ID {detectedAuthId ? "(otomatis terdeteksi)" : "(opsional)"}
-                    </label>
-                    <Input
-                      id={`auth-cfg-${tk.slug}`}
-                      value={authOverrides[tk.slug] ?? ""}
-                      onChange={(e) =>
-                        setAuthOverrides((prev) => ({ ...prev, [tk.slug]: e.target.value }))
-                      }
-                      placeholder={detectedAuthId || "ac_... (otomatis dari project)"}
-                      className="mt-1 h-8 font-mono text-[11px]"
-                    />
-                  </div>
+                  {composio.keyMode === "project_v3" ? (
+                    <div className="mt-3">
+                      <label
+                        htmlFor={`auth-cfg-${tk.slug}`}
+                        className="block text-[11px] font-medium text-muted-foreground"
+                      >
+                        Auth Config ID {detectedAuthId ? "(otomatis terdeteksi)" : "(opsional)"}
+                      </label>
+                      <Input
+                        id={`auth-cfg-${tk.slug}`}
+                        value={authOverrides[tk.slug] ?? ""}
+                        onChange={(e) =>
+                          setAuthOverrides((prev) => ({ ...prev, [tk.slug]: e.target.value }))
+                        }
+                        placeholder={detectedAuthId || "ac_... (otomatis dari project)"}
+                        className="mt-1 h-8 font-mono text-[11px]"
+                      />
+                    </div>
+                  ) : null}
                 </div>
 
                 <div className="mt-4 flex items-center gap-2 border-t border-border pt-3">

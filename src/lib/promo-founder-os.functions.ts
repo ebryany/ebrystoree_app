@@ -161,6 +161,7 @@ export const getFounderOsOverview = createServerFn({ method: "GET" })
       composio: {
         configured: composioCfg.configured,
         source: composioCfg.source,
+        keyMode: composioCfg.keyMode,
         keyMasked: composioCfg.keyMasked,
         entityId: composioCfg.entityId,
         authConfigIds: composioCfg.authConfigIds,

@@ -2,6 +2,14 @@
 
 ## Belum dirilis
 
+### Dukungan Dual-Mode Composio (`ck_` Consumer MCP + `ak_` REST v3) pada Studio Founder OS (`ebrystore-20261218-05`)
+
+- **Auto-Routing Transport Composio ([studio-composio.server.ts](src/lib/studio-composio.server.ts), [promo-founder-os.functions.ts](src/lib/promo-founder-os.functions.ts), [founder-os-composio-tab.tsx](src/components/studio/founder-os-composio-tab.tsx))**:
+  - Mendeteksi otomatis prefix kunci Composio (`detectComposioKeyMode`): kunci Consumer/Connect (`ck_...`) kini otomatis diarahkan ke `https://connect.composio.dev/mcp` (`x-consumer-api-key`) menggunakan `COMPOSIO_MANAGE_CONNECTIONS` (daftar koneksi + 1-klik OAuth Connect Link tanpa perlu membuat Auth Config manual) dan `COMPOSIO_MULTI_EXECUTE_TOOL`, sedangkan kunci Project (`ak_...`) tetap memakai REST v3 `https://backend.composio.dev/api/v3/...`.
+  - Menggunakan `GMAIL_REPLY_TO_THREAD` untuk follow-up di thread Gmail yang sama (dengan fallback aman ke `GMAIL_SEND_EMAIL` tanpa field `thread_id` agar sesuai skema Composio), serta menampilkan status mode koneksi (`Consumer MCP` vs `REST v3`) di tab Koneksi Composio.
+- **Verifikasi & Status Rilis**:
+  - Vitest (`studio-founder-os.test.ts` `7/7`, `promo-studio-owasp.test.ts` `6/6`, total `13/13` lulus), pengecekan TypeScript (`0` error), dan Nitro production build (`exit code 0`). Push ke GitHub `main` lalu deploy rilis `ebrystore-20261218-05` ke VPS produksi `43.156.83.235`.
+
 ### Studio Founder OS: Composio v3 OAuth Hub, Marketing 5-Skill Pipeline & Automated Investor/Client Email Outreach (`ebrystore-20261218-04`)
 
 - **Migrasi Database Additive & RLS Default-Deny ([20261218020000_studio_composio_founder_os.sql](supabase/migrations/20261218020000_studio_composio_founder_os.sql))**:

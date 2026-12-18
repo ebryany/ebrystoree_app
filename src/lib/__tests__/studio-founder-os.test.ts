@@ -10,10 +10,11 @@ import {
   isWithinWibBusinessHours,
   parseOutreachCsvLeads,
 } from "@/lib/studio-composio.shared";
+import { detectComposioKeyMode } from "@/lib/studio-composio.server";
 import { renderLightStudioBannerJpeg } from "@/lib/studio-founder-pipelines.server";
 
 describe("Studio Founder OS: Composio, Marketing Pipeline & Investor Outreach", () => {
-  it("exposes 8 official Composio toolkits and 5 Founder Playbooks", () => {
+  it("exposes 8 official Composio toolkits, 5 Founder Playbooks, and auto-detects ck_ vs ak_ key modes", () => {
     expect(COMPOSIO_TOOLKIT_CATALOG.length).toBe(8);
     expect(ALLOWED_COMPOSIO_TOOLKIT_SLUGS.has("gmail")).toBe(true);
     expect(ALLOWED_COMPOSIO_TOOLKIT_SLUGS.has("googlesheets")).toBe(true);
@@ -22,6 +23,8 @@ describe("Studio Founder OS: Composio, Marketing Pipeline & Investor Outreach", 
     expect(ALLOWED_COMPOSIO_TOOLKIT_SLUGS.has("linkedin")).toBe(true);
     expect(ALLOWED_COMPOSIO_TOOLKIT_SLUGS.has("instagram")).toBe(true);
     expect(FOUNDER_PLAYBOOKS.length).toBe(5);
+    expect(detectComposioKeyMode("ck_sample_consumer_key")).toBe("consumer_mcp");
+    expect(detectComposioKeyMode("ak_sample_project_key")).toBe("project_v3");
   });
 
   it("enforces fail-closed Anti-Spam & Suppression Guard on outreach pitches", () => {
@@ -143,6 +146,7 @@ describe("Studio Founder OS: Composio, Marketing Pipeline & Investor Outreach", 
     expect(sql).toContain("daily_send_limit integer NOT NULL DEFAULT 15 CHECK (daily_send_limit BETWEEN 1 AND 30)");
 
     expect(composioSrv).toContain('const COMPOSIO_API_BASE = "https://backend.composio.dev"');
+    expect(composioSrv).toContain('const COMPOSIO_CONSUMER_MCP_URL = "https://connect.composio.dev/mcp"');
     expect(composioSrv).toContain("encryptSecret");
     expect(composioSrv).toContain("safeExternalHref");
 
