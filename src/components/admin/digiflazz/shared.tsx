@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 export const DIGIFLAZZ_TAB_KEYS = [
   "koneksi",
   "katalog",
+  "proteksi",
   "antrean",
   "reseller",
   "sandbox",

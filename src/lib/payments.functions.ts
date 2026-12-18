@@ -609,6 +609,32 @@ export const startSennpayyPayment = createServerFn({ method: "POST" })
       cfg.expiryMinutes,
     );
 
+    // Fallback MDR Guard (Anti-Boncos PPOB): bila pesanan TerasPPOB memakai SennPayy
+    // (fallback saat ShopeePay QRIS down atau nominal > Rp500rb), bebankan MDR ke pembeli.
+    let feeBearerOverride: import("./sennpayy.server").SennpayyFeeBearer | undefined;
+    if (cfg.feeBearer !== "customer") {
+      try {
+        const [{ data: ppobItem }, { readDigiflazzCredentials }] = await Promise.all([
+          supabaseAdmin
+            .from("order_items")
+            .select("id")
+            .eq("order_id", order.id)
+            .eq("store_name_snapshot", "TerasPPOB")
+            .limit(1)
+            .maybeSingle(),
+          import("./digiflazz-runtime.server"),
+        ]);
+        if (ppobItem) {
+          const dfCreds = await readDigiflazzCredentials();
+          if (dfCreds?.fallback_mdr_customer_bearer !== false) {
+            feeBearerOverride = "customer";
+          }
+        }
+      } catch {
+        // Jangan gagalkan pembuatan invoice bila cek opsional gagal
+      }
+    }
+
     const created = await sp.createSennpayyInvoice(cfg, {
       externalId,
       amount,
@@ -616,6 +642,7 @@ export const startSennpayyPayment = createServerFn({ method: "POST" })
         ? `Pesanan ${order.order_number}`
         : `Tagihan ${payment.payment_number}`,
       expiresInMinutes,
+      feeBearerOverride,
     });
     if (!created.ok) {
       await sp.updateSennpayyEvent(reserveId, { status: "failed", error: created.code });
@@ -1128,8 +1155,8 @@ export const checkShopeepayQrisPayment = createServerFn({ method: "POST" })
       status: outcome.status,
       ...(outcome.status === "waiting_payment" && outcome.cooldownSecondsLeft
         ? {
-            cooldownSecondsLeft: outcome.cooldownSecondsLeft,
-          }
+          cooldownSecondsLeft: outcome.cooldownSecondsLeft,
+        }
         : {}),
     };
   });

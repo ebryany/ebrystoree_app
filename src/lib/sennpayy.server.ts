@@ -534,6 +534,7 @@ export async function createSennpayyInvoice(
     amount: number;
     title: string;
     expiresInMinutes?: number;
+    feeBearerOverride?: SennpayyFeeBearer;
   },
 ): Promise<SennpayyCreateResult> {
   if (
@@ -553,7 +554,7 @@ export async function createSennpayyInvoice(
     external_id: input.externalId.trim().slice(0, 100),
     amount: input.amount,
     title: input.title.trim().slice(0, 120) || "Pembayaran Ebrystore",
-    fee_bearer: cfg.feeBearer,
+    fee_bearer: input.feeBearerOverride ?? cfg.feeBearer,
     expires_in_minutes: clampExpiryMinutes(input.expiresInMinutes ?? cfg.expiryMinutes, 60),
   };
   if (cfg.provider) body.provider = cfg.provider;

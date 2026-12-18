@@ -28,6 +28,12 @@ const credentialsRowSchema = z.object({
   auto_refund_on_permanent_fail: z.boolean(),
   storefront_path: z.string(),
   last_catalog_synced_at: z.string().nullable(),
+  last_deposit_idr: z.coerce.number().nullable().optional(),
+  last_deposit_checked_at: z.string().nullable().optional(),
+  auto_sync_enabled: z.boolean().optional(),
+  fallback_mdr_customer_bearer: z.boolean().optional(),
+  deposit_alert_threshold_idr: z.coerce.number().optional(),
+  deposit_critical_floor_idr: z.coerce.number().optional(),
 });
 
 export type DigiflazzCredentialsRow = z.infer<typeof credentialsRowSchema>;
@@ -122,11 +128,128 @@ export async function allowDigiflazzRateLimit(
   return Boolean((data as { allowed?: boolean } | null)?.allowed);
 }
 
+/**
+ * Kirim notifikasi operasional ke Owner/Super Admin (Notifikasi in-app + WhatsApp OpenWA bila aktif).
+ * Non-blocking dan fail-safe: kegagalan WA tidak pernah menggagalkan sinkronisasi atau transaksi.
+ */
+export async function sendDigiflazzOwnerOperationalAlert(title: string, message: string): Promise<void> {
+  if (process.env.VITEST) return;
+  try {
+    const sb = adminDb();
+    const { data: roleRows } = await sb
+      .from("user_roles")
+      .select("user_id")
+      .eq("role", "super_admin")
+      .limit(5);
+    const adminIds: string[] = Array.from(
+      new Set((Array.isArray(roleRows) ? roleRows : []).map((r: any) => String(r.user_id)).filter(Boolean)),
+    );
+    if (adminIds.length === 0) return;
+
+    // 1. Notifikasi in-app admin
+    const notifRows = adminIds.map((uid) => ({
+      recipient_id: uid,
+      type: "system",
+      title: title.slice(0, 120),
+      message: message.slice(0, 500),
+      related_type: "system",
+      related_id: null,
+      action_url: "/admin/settings/digiflazz",
+      metadata: {
+        recipient_role: "admin",
+        target_url: "/admin/settings/digiflazz",
+        source: "digiflazz_anti_boncos",
+      },
+    }));
+    await sb.from("notifications").insert(notifRows);
+
+    // 2. WhatsApp ke nomor super_admin bila OpenWA aktif
+    const { data: profiles } = await sb
+      .from("profiles")
+      .select("id, phone")
+      .in("id", adminIds);
+    const phones = (Array.isArray(profiles) ? profiles : [])
+      .map((p: any) => (typeof p.phone === "string" ? p.phone.trim() : ""))
+      .filter(Boolean);
+    if (phones.length === 0) return;
+
+    const [{ loadWaGatewayConfig }, { readOpenWaRuntimeEnv, sendOpenWaText }, { normalizeWhatsAppDigits, toOpenWaChatId }] =
+      await Promise.all([
+        import("./wa-dispatch.server"),
+        import("./openwa.server"),
+        import("./whatsapp-openwa.shared"),
+      ]);
+    const waCfg = await loadWaGatewayConfig();
+    if (!waCfg?.enabled) return;
+    const envCfg = readOpenWaRuntimeEnv();
+    if (!envCfg) return;
+
+    const waText = `[EBRYSTORE · DIGIFLAZZ ALERT]\n*${title}*\n\n${message}\n\nKelola: https://${PORTAL_HOSTS.admin}/admin/settings/digiflazz?tab=proteksi`;
+    for (const rawPhone of phones.slice(0, 3)) {
+      const digits = normalizeWhatsAppDigits(rawPhone);
+      if (!digits) continue;
+      await sendOpenWaText(envCfg, {
+        chatId: toOpenWaChatId(digits),
+        text: waText,
+      }).catch(() => {});
+    }
+  } catch {
+    // Alert bersifat best-effort, jangan lempar ke pemanggil
+  }
+}
+
+/** Cek ambang deposit Digiflazz dan kirim alert WA/Admin maksimal 1x per 2 jam bila menipis. */
+export async function maybeNotifyDigiflazzLowDeposit(): Promise<void> {
+  if (process.env.VITEST) return;
+  try {
+    const { data, error } = await adminDb().rpc("digiflazz_check_and_mark_deposit_alert", {
+      _cooldown_minutes: 120,
+    });
+    if (error || !data || typeof data !== "object") return;
+    const row = data as {
+      should_alert?: boolean;
+      deposit_idr?: number | string;
+      threshold_idr?: number | string;
+      critical_floor_idr?: number | string;
+      is_critical?: boolean;
+    };
+    if (!row.should_alert) return;
+
+    const deposit = Number(row.deposit_idr ?? 0);
+    const threshold = Number(row.threshold_idr ?? 0);
+    const criticalFloor = Number(row.critical_floor_idr ?? 0);
+    const title = row.is_critical
+      ? "KRITIS: Saldo Deposit Digiflazz di Bawah Batas Aman"
+      : "Peringatan: Saldo Deposit Digiflazz Menipis";
+    const body = row.is_critical
+      ? `Saldo Digiflazz tersisa Rp${deposit.toLocaleString("id-ID")} (di bawah batas kritis Rp${criticalFloor.toLocaleString("id-ID")}). Checkout /terasppob otomatis dilindungi oleh Pre-Checkout Deposit Guard sampai Anda mengisi deposit.`
+      : `Saldo Digiflazz tersisa Rp${deposit.toLocaleString("id-ID")} (ambang peringatan Rp${threshold.toLocaleString("id-ID")}). Segera top-up deposit sebelum pencairan H+1 ShopeePay agar transaksi tetap lancar.`;
+    await sendDigiflazzOwnerOperationalAlert(title, body);
+  } catch {
+    // Abaikan kegagalan alert
+  }
+}
+
 /** Sinkronisasi penuh daftar harga Prabayar dengan proteksi cooldown 5 menit (`rc: 83`). */
-export async function syncDigiflazzPrepaidCatalog(actorId: string | null) {
+export async function syncDigiflazzPrepaidCatalog(
+  actorId: string | null,
+  opts?: { source?: "manual" | "cron" },
+) {
   const conn = await configuredDigiflazzClient();
   if (!conn) {
     return { ok: false as const, error: "Koneksi Digiflazz belum aktif atau API key belum valid." };
+  }
+  if (opts?.source === "cron" && conn.creds.auto_sync_enabled === false) {
+    return {
+      ok: true as const,
+      skipped: true as const,
+      syncedCount: 0,
+      repricedCount: 0,
+      prunedCount: 0,
+      prunedOfferingsCount: 0,
+      deactivatedCount: 0,
+      spikeHeldCount: 0,
+    };
   }
   const cooldown = getPriceListCooldownRemainingSeconds(conn.creds.last_catalog_synced_at);
   if (cooldown > 0) {
@@ -208,16 +331,67 @@ export async function syncDigiflazzPrepaidCatalog(actorId: string | null) {
       pruned_count: z.number().int().nonnegative().optional(),
       pruned_offerings_count: z.number().int().nonnegative().optional(),
       deactivated_count: z.number().int().nonnegative().optional(),
+      spike_held_count: z.number().int().nonnegative().optional(),
+      spike_skus: z
+        .array(
+          z.object({
+            sku: z.string(),
+            name: z.string(),
+            prev: z.coerce.number(),
+            curr: z.coerce.number(),
+            pct: z.coerce.number(),
+          }),
+        )
+        .optional(),
     })
     .safeParse(data);
 
+  const spikeHeldCount = summary.data?.spike_held_count ?? 0;
+  const spikeSkus = summary.data?.spike_skus ?? [];
+
+  if (spikeHeldCount > 0 && !process.env.VITEST) {
+    const sampleLines = spikeSkus
+      .slice(0, 5)
+      .map(
+        (s) =>
+          `- ${s.sku} (${s.name}): Rp${Math.round(s.prev).toLocaleString("id-ID")} -> Rp${Math.round(s.curr).toLocaleString("id-ID")} (+${s.pct}%)`,
+      )
+      .join("\n");
+    void sendDigiflazzOwnerOperationalAlert(
+      `Price Spike Guard: ${spikeHeldCount} SKU Ditahan Sementara`,
+      `Terdeteksi lonjakan modal Digiflazz mendadak saat sinkronisasi. SKU berikut ditahan otomatis agar tidak boncos:\n${sampleLines}\n\nTinjau & lepas tahanan di Tab Proteksi Anti-Boncos.`,
+    );
+  }
+
+  // Pada cron auto-sync, ikut perbarui cek saldo bila > 18 menit agar Pre-Checkout Deposit Guard akurat
+  if (opts?.source === "cron" && !process.env.VITEST) {
+    const lastCheckMs = conn.creds.last_deposit_checked_at
+      ? Date.parse(conn.creds.last_deposit_checked_at)
+      : 0;
+    if (!Number.isFinite(lastCheckMs) || Date.now() - lastCheckMs > 18 * 60_000) {
+      try {
+        const { depositIdr } = await conn.client.checkBalance();
+        await adminDb().rpc("digiflazz_record_deposit", {
+          _actor_id: null,
+          _deposit_idr: depositIdr,
+        });
+        clearServerCache("terasppob");
+      } catch {
+        // Jangan gagalkan cron sync bila cek saldo sementara gagal
+      }
+    }
+    void maybeNotifyDigiflazzLowDeposit();
+  }
+
   return {
     ok: true as const,
+    skipped: false as const,
     syncedCount: summary.data?.synced_count ?? normalized.length,
     repricedCount: summary.data?.repriced_count ?? 0,
     prunedCount: summary.data?.pruned_count ?? 0,
     prunedOfferingsCount: summary.data?.pruned_offerings_count ?? 0,
     deactivatedCount: summary.data?.deactivated_count ?? 0,
+    spikeHeldCount,
   };
 }
 
@@ -344,6 +518,10 @@ export async function processDigiflazzWebhook(params: {
     return { httpStatus: 503 as const, body: { ok: false, error: "processing failed" } };
   }
 
+  if (typeof tx.buyer_last_saldo === "number" && !process.env.VITEST) {
+    void maybeNotifyDigiflazzLowDeposit();
+  }
+
   const transitioned = Boolean(
     (applyData as { transitioned_to_succeeded?: boolean } | null)?.transitioned_to_succeeded,
   );
@@ -442,6 +620,10 @@ export async function triggerDigiflazzFulfillmentForOrder(target: {
         code: applyErr.code,
         message: applyErr.message,
       });
+    }
+
+    if (typeof tx.buyer_last_saldo === "number" && !process.env.VITEST) {
+      void maybeNotifyDigiflazzLowDeposit();
     }
 
     return {

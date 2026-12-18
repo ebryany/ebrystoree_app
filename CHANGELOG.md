@@ -2,6 +2,17 @@
 
 ## Belum dirilis
 
+### Paket 6 Fitur Anti-Boncos Digiflazz (Tiered Pricing Rules, Hard Profit Floor, Cap Modal, Deposit Guard + WA Alert, Auto-Sync Cron 20 Menit + Price Spike Guard, Fallback MDR & `multi: false` Guard) (`ebrystore-20261218-10`)
+
+- **Migrasi Database Anti-Boncos ([20261218110000_digiflazz_anti_boncos_suite.sql](supabase/migrations/20261218110000_digiflazz_anti_boncos_suite.sql))**:
+  - Menambahkan kebijakan anti-boncos di `digiflazz_private.control` (`min_profit_idr` default Rp200, `max_auto_sku_cost_idr` default Rp500.000 selaras QRIS ShopeePay 0%, `deposit_alert_threshold_idr` Rp300.000, `deposit_critical_floor_idr` Rp50.000, `price_spike_threshold_percent` 10%, `enforce_precheckout_deposit_guard`, `enforce_non_multi_guard`, `fallback_mdr_customer_bearer`, `auto_sync_enabled`, `tiered_margin_rules`) serta pelacakan lonjakan harga (`previous_price_idr`, `price_spike_held_at`, `price_spike_pct`) di `catalog_cache`.
+  - Menambahkan RPC `digiflazz_save_anti_boncos_policy`, `digiflazz_apply_tiered_pricing`, `digiflazz_release_price_spike`, dan `digiflazz_check_and_mark_deposit_alert`, serta memperbarui `digiflazz_save_catalog_snapshot`, `digiflazz_upsert_offering`, `digiflazz_bulk_apply_pricing`, `digiflazz_create_ppob_order`, `digiflazz_public_catalog`, dan `digiflazz_catalog_for_user` untuk menegakkan Hard Profit Floor, Price Spike Circuit Breaker, Pre-Checkout Deposit Guard, dan Guard `multi: false` + cooldown anti-double-order 2 menit di sisi database.
+- **Server Runtime, Cron Auto-Sync 20 Menit, Alert WA & Fallback MDR Guard ([digiflazz-runtime.server.ts](src/lib/digiflazz-runtime.server.ts), [digiflazz-catalog-sync.ts](src/routes/api/public/jobs/digiflazz-catalog-sync.ts), [sennpayy.server.ts](src/lib/sennpayy.server.ts), [payments.functions.ts](src/lib/payments.functions.ts), [terasppob.functions.ts](src/lib/terasppob.functions.ts), [digiflazz-admin.functions.ts](src/lib/digiflazz-admin.functions.ts))**:
+  - Menambahkan endpoint cron fail-closed `POST /api/public/jobs/digiflazz-catalog-sync` (staggered timer VPS tiap 20 menit), notifikasi WA + in-app otomatis ke Super Admin saat deposit menipis (maks 1x per 2 jam) atau terjadi lonjakan modal (`Price Spike Guard`), serta `feeBearerOverride: "customer"` otomatis pada SennPayy khusus order TerasPPOB saat fallback dari ShopeePay QRIS atau nominal `> Rp500.000`.
+- **Tab Proteksi Anti-Boncos di `/admin/settings/digiflazz` ([anti-boncos-tab.tsx](src/components/admin/digiflazz/anti-boncos-tab.tsx), [settings.digiflazz.tsx](src/routes/_authenticated/admin/settings.digiflazz.tsx), [catalog-tab.tsx](src/components/admin/digiflazz/catalog-tab.tsx), [shared.tsx](src/components/admin/digiflazz/shared.tsx))**:
+  - Menyediakan dashboard risiko profit real-time, editor 6 guard anti-boncos, editor tabel aturan margin bertingkat per kategori & nominal + aksi 1-klik **Simpan & Terapkan ke Seluruh Katalog**, serta tabel rilis SKU tahanan Price Spike.
+- **Status Rilis**: Migrasi Supabase live `20261218110000`, Nitro production build (`NITRO_PRESET=node-server`), push ke GitHub `main`, deploy rilis `ebrystore-20261218-10` ke VPS produksi `43.156.83.235`, dan instalasi timer `ebrystore-digiflazz-catalog-sync.timer`.
+
 ### Perbaikan Sinkronisasi Katalog Digiflazz, Pruning SKU Basi & Invalidasi Cache `/terasppob` (`ebrystore-20261218-09`)
 
 - **Migrasi SQL Sinkronisasi & Pruning SKU Digiflazz ([20261218100000_fix_digiflazz_catalog_sync_and_pruning.sql](supabase/migrations/20261218100000_fix_digiflazz_catalog_sync_and_pruning.sql))**:

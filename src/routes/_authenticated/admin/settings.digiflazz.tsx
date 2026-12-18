@@ -11,6 +11,7 @@ import {
   PauseCircle,
   PlayCircle,
   RefreshCw,
+  ShieldCheck,
   Users,
   Webhook,
 } from "lucide-react";
@@ -24,6 +25,7 @@ import {
   StatStrip,
   useCan,
 } from "@/components/admin/admin-ui";
+import { DigiflazzAntiBoncosTab } from "@/components/admin/digiflazz/anti-boncos-tab";
 import { DigiflazzCatalogTab } from "@/components/admin/digiflazz/catalog-tab";
 import { DigiflazzConnectionTab } from "@/components/admin/digiflazz/connection-tab";
 import { DigiflazzQueueTab } from "@/components/admin/digiflazz/queue-tab";
@@ -83,6 +85,7 @@ const TAB_META: Array<{
 }> = [
   { key: "koneksi", label: "Koneksi & Kebijakan", icon: KeyRound },
   { key: "katalog", label: "Katalog & Margin", icon: Package },
+  { key: "proteksi", label: "Proteksi Anti-Boncos", icon: ShieldCheck },
   { key: "antrean", label: "Antrean & Rekonsiliasi", icon: ListChecks },
   { key: "reseller", label: "Reseller Digiflazz", icon: Users },
   { key: "sandbox", label: "Sandbox Tester", icon: FlaskConical },
@@ -298,11 +301,13 @@ function DigiflazzSupplierPage() {
                 const selected = activeTab === tab.key;
                 const Icon = tab.icon;
                 const badgeCount =
-                  tab.key === "antrean"
-                    ? data.state!.metrics.jobs_review + data.state!.metrics.jobs_pending
-                    : tab.key === "webhook"
-                      ? data.state!.metrics.webhooks_invalid_24h
-                      : 0;
+                  tab.key === "proteksi"
+                    ? data.state!.metrics.skus_below_min_profit + data.state!.metrics.skus_price_spike_held
+                    : tab.key === "antrean"
+                      ? data.state!.metrics.jobs_review + data.state!.metrics.jobs_pending
+                      : tab.key === "webhook"
+                        ? data.state!.metrics.webhooks_invalid_24h
+                        : 0;
 
                 return (
                   <button
@@ -358,6 +363,16 @@ function DigiflazzSupplierPage() {
                 control={data.state.control}
                 catalog={data.state.catalog}
                 configured={data.configured}
+                busy={commandMutation.isPending}
+                onCommand={runCommand}
+              />
+            ) : null}
+
+            {activeTab === "proteksi" ? (
+              <DigiflazzAntiBoncosTab
+                control={data.state.control}
+                metrics={data.state.metrics}
+                catalog={data.state.catalog}
                 busy={commandMutation.isPending}
                 onCommand={runCommand}
               />

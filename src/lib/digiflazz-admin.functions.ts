@@ -19,6 +19,21 @@ const secretKeyInput = z
   .max(256, "Kunci terlalu panjang.")
   .refine((v) => !/\s/.test(v), "Kunci tidak boleh mengandung spasi.");
 
+const tieredMarginRuleSchema = z
+  .object({
+    id: z.string().trim().min(1).max(64),
+    label: z.string().trim().min(2).max(100),
+    group: z.enum(["pulsa", "data", "pln", "ewallet", "games", "lainnya", "all"]),
+    min_cost: z.number().int().min(0).max(100_000_000),
+    max_cost: z.number().int().min(0).max(100_000_000),
+    margin_mode: z.enum(["fixed", "percent"]),
+    margin_value: z.number().min(0).max(10_000_000),
+    round_to: z.union([z.literal(1), z.literal(100), z.literal(500), z.literal(1000)]),
+  })
+  .strict();
+
+export type DigiflazzTieredMarginRule = z.infer<typeof tieredMarginRuleSchema>;
+
 const digiflazzCommandSchema = z.discriminatedUnion("action", [
   z
     .object({
@@ -141,6 +156,36 @@ const digiflazzCommandSchema = z.discriminatedUnion("action", [
       manualSn: z.string().trim().max(160).optional(),
     })
     .strict(),
+  z
+    .object({
+      action: z.literal("save_anti_boncos_policy"),
+      minProfitIdr: z.number().int().min(0).max(10_000_000),
+      maxAutoSkuCostIdr: z.number().int().min(0).max(100_000_000),
+      depositAlertThresholdIdr: z.number().int().min(0).max(1_000_000_000),
+      depositCriticalFloorIdr: z.number().int().min(0).max(1_000_000_000),
+      enforcePrecheckoutDepositGuard: z.boolean(),
+      priceSpikeThresholdPercent: z.number().min(0).max(200),
+      enforceNonMultiGuard: z.boolean(),
+      fallbackMdrCustomerBearer: z.boolean(),
+      autoSyncEnabled: z.boolean(),
+      autoRepriceOnSync: z.boolean(),
+      costBufferPercent: z.number().min(0).max(50),
+      tieredMarginRules: z.array(tieredMarginRuleSchema).min(1).max(25),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("apply_tiered_pricing"),
+      includeUnpublished: z.boolean(),
+      deactivateOverCap: z.boolean(),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("release_price_spike"),
+      buyerSkuCode: z.string().trim().min(1).max(80).optional(),
+    })
+    .strict(),
 ]);
 
 export type DigiflazzAdminCommand = z.infer<typeof digiflazzCommandSchema>;
@@ -162,6 +207,17 @@ const controlSchema = z.object({
   default_margin_value: z.string(),
   default_round_to: z.number().int(),
   cost_buffer_percent: z.string(),
+  min_profit_idr: z.string().optional().default("200"),
+  max_auto_sku_cost_idr: z.string().optional().default("500000"),
+  deposit_alert_threshold_idr: z.string().optional().default("300000"),
+  deposit_critical_floor_idr: z.string().optional().default("50000"),
+  enforce_precheckout_deposit_guard: z.boolean().optional().default(true),
+  price_spike_threshold_percent: z.string().optional().default("10"),
+  enforce_non_multi_guard: z.boolean().optional().default(true),
+  fallback_mdr_customer_bearer: z.boolean().optional().default(true),
+  auto_sync_enabled: z.boolean().optional().default(true),
+  last_deposit_alert_at: z.string().nullable().optional().default(null),
+  tiered_margin_rules: z.array(tieredMarginRuleSchema).optional().default([]),
   last_deposit_idr: z.string().nullable(),
   last_deposit_checked_at: z.string().nullable(),
   last_catalog_synced_at: z.string().nullable(),
@@ -173,6 +229,9 @@ const metricsSchema = z.object({
   catalog_available: z.number().int().nonnegative(),
   offerings_total: z.number().int().nonnegative(),
   offerings_active: z.number().int().nonnegative(),
+  skus_below_min_profit: z.number().int().nonnegative().optional().default(0),
+  skus_price_spike_held: z.number().int().nonnegative().optional().default(0),
+  skus_over_max_cost_cap: z.number().int().nonnegative().optional().default(0),
   jobs_total: z.number().int().nonnegative(),
   jobs_succeeded: z.number().int().nonnegative(),
   jobs_pending: z.number().int().nonnegative(),
@@ -193,6 +252,9 @@ const catalogRowSchema = z.object({
   type: z.string(),
   seller_name: z.string().nullable(),
   price_idr: z.string(),
+  previous_price_idr: z.string().nullable().optional().default(null),
+  price_spike_held_at: z.string().nullable().optional().default(null),
+  price_spike_pct: z.string().nullable().optional().default(null),
   buyer_product_status: z.boolean(),
   seller_product_status: z.boolean(),
   unlimited_stock: z.boolean(),
@@ -390,6 +452,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   INVALID_POLICY: "Konfigurasi margin atau pembulatan tidak valid.",
   SKU_NOT_FOUND: "Kode SKU tidak ditemukan di cache katalog. Lakukan sinkronisasi terlebih dahulu.",
   INVALID_OFFERING_PRICE: "Batas modal tidak boleh melebihi harga jual, dan nominal harus lebih dari Rp0.",
+  BELOW_MIN_PROFIT: "Harga jual menghasilkan laba di bawah Hard Profit Floor (min profit). Naikkan margin atau sesuaikan kebijakan di Tab Proteksi Anti-Boncos.",
   NOT_FOUND: "Data antrean tidak ditemukan.",
   INVALID_STATE: "Status antrean saat ini tidak mengizinkan tindakan tersebut.",
   SN_REQUIRED: "Nomor seri (SN) minimal 3 karakter wajib diisi untuk menandai transaksi sukses manual.",
@@ -610,8 +673,9 @@ export const updateDigiflazzAdmin = createServerFn({ method: "POST" })
       }
 
       if (data.action === "check_balance") {
-        const { allowDigiflazzRateLimit, configuredDigiflazzClient } =
+        const { allowDigiflazzRateLimit, configuredDigiflazzClient, maybeNotifyDigiflazzLowDeposit } =
           await import("./digiflazz-runtime.server");
+        const { clearServerCache } = await import("./server-cache.server");
         const { DigiflazzApiError } = await import("./digiflazz.server");
         const conn = await configuredDigiflazzClient();
         if (!conn) {
@@ -626,6 +690,8 @@ export const updateDigiflazzAdmin = createServerFn({ method: "POST" })
             _actor_id: actorId,
             _deposit_idr: depositIdr,
           });
+          clearServerCache("terasppob");
+          void maybeNotifyDigiflazzLowDeposit();
           return {
             ok: true as const,
             message: `Saldo Digiflazz terverifikasi (${conn.mode}): Rp${depositIdr.toLocaleString("id-ID")}.`,
@@ -642,17 +708,82 @@ export const updateDigiflazzAdmin = createServerFn({ method: "POST" })
 
       if (data.action === "sync_catalog") {
         const { syncDigiflazzPrepaidCatalog } = await import("./digiflazz-runtime.server");
-        const res = await syncDigiflazzPrepaidCatalog(actorId);
+        const res = await syncDigiflazzPrepaidCatalog(actorId, { source: "manual" });
         if (!res.ok) return fail(res.error);
         const notes: string[] = [];
         if (res.prunedCount > 0) notes.push(`${res.prunedCount} SKU lama dibersihkan`);
         if (res.deactivatedCount > 0) notes.push(`${res.deactivatedCount} SKU nonaktif Digiflazz dimatikan`);
         if (res.repricedCount > 0) notes.push(`${res.repricedCount} SKU diperbarui harganya`);
+        if (res.spikeHeldCount > 0) notes.push(`${res.spikeHeldCount} SKU ditahan Price Spike Guard`);
         const suffix = notes.length > 0 ? ` (${notes.join(", ")})` : "";
         return {
           ok: true as const,
           message: `Sinkronisasi selesai: ${res.syncedCount} SKU Prabayar aktif dari Digiflazz${suffix}. Cache /terasppob disegarkan.`,
           syncedCount: res.syncedCount,
+        };
+      }
+
+      if (data.action === "save_anti_boncos_policy") {
+        const { clearServerCache } = await import("./server-cache.server");
+        const { error } = await sb.rpc("digiflazz_save_anti_boncos_policy", {
+          _actor_id: actorId,
+          _min_profit_idr: data.minProfitIdr,
+          _max_auto_sku_cost_idr: data.maxAutoSkuCostIdr,
+          _deposit_alert_threshold_idr: data.depositAlertThresholdIdr,
+          _deposit_critical_floor_idr: data.depositCriticalFloorIdr,
+          _enforce_precheckout_deposit_guard: data.enforcePrecheckoutDepositGuard,
+          _price_spike_threshold_percent: data.priceSpikeThresholdPercent,
+          _enforce_non_multi_guard: data.enforceNonMultiGuard,
+          _fallback_mdr_customer_bearer: data.fallbackMdrCustomerBearer,
+          _auto_sync_enabled: data.autoSyncEnabled,
+          _auto_reprice_on_sync: data.autoRepriceOnSync,
+          _cost_buffer_percent: data.costBufferPercent,
+          _tiered_margin_rules: data.tieredMarginRules,
+        });
+        if (error) return fail(mapRpcError(error));
+        clearServerCache("terasppob");
+        return {
+          ok: true as const,
+          message: "Kebijakan Anti-Boncos & Aturan Margin Bertingkat berhasil disimpan.",
+        };
+      }
+
+      if (data.action === "apply_tiered_pricing") {
+        const { clearServerCache } = await import("./server-cache.server");
+        const { data: resData, error } = await sb.rpc("digiflazz_apply_tiered_pricing", {
+          _actor_id: actorId,
+          _include_unpublished: data.includeUnpublished,
+          _deactivate_over_cap: data.deactivateOverCap,
+        });
+        if (error) return fail(mapRpcError(error));
+        clearServerCache("terasppob");
+        const parsedRes = z
+          .object({
+            updated_count: z.number().int().nonnegative(),
+            over_cap_inactive: z.number().int().nonnegative().optional(),
+          })
+          .safeParse(resData);
+        const updatedCount = parsedRes.data?.updated_count ?? 0;
+        const overCap = parsedRes.data?.over_cap_inactive ?? 0;
+        const capNote = overCap > 0 ? ` (${overCap} SKU di atas batas modal dinonaktifkan otomatis)` : "";
+        return {
+          ok: true as const,
+          message: `Rule Anti-Boncos diterapkan pada ${updatedCount} SKU${capNote}. Cache /terasppob disegarkan.`,
+        };
+      }
+
+      if (data.action === "release_price_spike") {
+        const { clearServerCache } = await import("./server-cache.server");
+        const { data: releasedCount, error } = await sb.rpc("digiflazz_release_price_spike", {
+          _actor_id: actorId,
+          _buyer_sku_code: data.buyerSkuCode ?? null,
+        });
+        if (error) return fail(mapRpcError(error));
+        clearServerCache("terasppob");
+        const n = typeof releasedCount === "number" ? releasedCount : 0;
+        return {
+          ok: true as const,
+          message: `${n} SKU dilepas dari tahanan Price Spike dan siap ditransaksikan kembali.`,
         };
       }
 

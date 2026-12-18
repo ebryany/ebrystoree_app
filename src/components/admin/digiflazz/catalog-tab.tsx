@@ -60,15 +60,21 @@ type SkuHealthCode =
   | "seller_off"
   | "out_of_stock"
   | "zero_price"
-  | "cost_exceeds_max";
+  | "price_spike"
+  | "cost_exceeds_max"
+  | "below_min_profit";
 
-function getSkuHealth(sku: DigiflazzCatalogRow): {
+function getSkuHealth(
+  sku: DigiflazzCatalogRow,
+  minProfitIdr: number,
+): {
   code: SkuHealthCode;
   label: string;
   detail: string | null;
   storefrontReady: boolean;
 } {
   const cost = parseIntSafe(sku.price_idr, 0);
+  const sell = sku.offering_selling_price_idr ? parseIntSafe(sku.offering_selling_price_idr, 0) : null;
   const maxCost = sku.offering_max_cost_idr ? parseIntSafe(sku.offering_max_cost_idr, 0) : null;
 
   if (!sku.buyer_product_status) {
@@ -76,6 +82,14 @@ function getSkuHealth(sku: DigiflazzCatalogRow): {
       code: "buyer_off",
       label: "Nonaktif Digiflazz",
       detail: "Dimatikan di panel Buyer Digiflazz",
+      storefrontReady: false,
+    };
+  }
+  if (sku.price_spike_held_at) {
+    return {
+      code: "price_spike",
+      label: `Lonjakan +${sku.price_spike_pct ?? "10"}%`,
+      detail: "Ditahan Price Spike Guard (lepas di Tab Proteksi)",
       storefrontReady: false,
     };
   }
@@ -109,6 +123,14 @@ function getSkuHealth(sku: DigiflazzCatalogRow): {
       label: "Modal > Max Cost",
       detail: "Perbarui harga / max_price agar tayang normal",
       storefrontReady: false,
+    };
+  }
+  if (sku.offering_active && sell !== null && minProfitIdr > 0 && sell - cost < minProfitIdr) {
+    return {
+      code: "below_min_profit",
+      label: "Laba < Floor",
+      detail: `Di bawah batas minimal +${formatRupiah(minProfitIdr)}`,
+      storefrontReady: true,
     };
   }
   return {
@@ -175,6 +197,8 @@ export function DigiflazzCatalogTab({
     return Array.from(new Set(src.map((c) => c.brand))).sort((a, b) => a.localeCompare(b));
   }, [catalog, category]);
 
+  const minProfitIdr = parseIntSafe(control.min_profit_idr ?? "200", 200);
+
   const counts = useMemo(() => {
     let activeOffer = 0;
     let unpublished = 0;
@@ -183,7 +207,7 @@ export function DigiflazzCatalogTab({
     let buyerOff = 0;
     let unavailable = 0;
     for (const item of catalog) {
-      const health = getSkuHealth(item);
+      const health = getSkuHealth(item, minProfitIdr);
       if (item.offering_active && item.buyer_product_status) activeOffer += 1;
       if (health.storefrontReady) {
         available += 1;
@@ -197,14 +221,14 @@ export function DigiflazzCatalogTab({
       if (isWithinDigiflazzCutOff(item.start_cut_off, item.end_cut_off)) cutoff += 1;
     }
     return { all: catalog.length, activeOffer, unpublished, available, cutoff, buyerOff, unavailable };
-  }, [catalog]);
+  }, [catalog, minProfitIdr]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return catalog.filter((item) => {
       if (category !== "ALL" && item.category !== category) return false;
       if (brand !== "ALL" && item.brand !== brand) return false;
-      const health = getSkuHealth(item);
+      const health = getSkuHealth(item, minProfitIdr);
       const inCutoff = isWithinDigiflazzCutOff(item.start_cut_off, item.end_cut_off);
       if (filter === "active_offer" && !(item.offering_active && item.buyer_product_status)) return false;
       if (filter === "unpublished" && !(health.storefrontReady && !item.offering_active)) return false;
@@ -221,7 +245,7 @@ export function DigiflazzCatalogTab({
         (item.offering_display_name ?? "").toLowerCase().includes(q)
       );
     });
-  }, [catalog, category, brand, filter, search]);
+  }, [catalog, category, brand, filter, search, minProfitIdr]);
 
   const PAGE_SIZE = 30;
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -610,12 +634,14 @@ export function DigiflazzCatalogTab({
                   : null;
                 const profit = sell !== null ? sell - cost : null;
                 const isLoss = profit !== null && profit < 0;
-                const health = getSkuHealth(sku);
+                const health = getSkuHealth(sku, minProfitIdr);
                 const inCutoff = isWithinDigiflazzCutOff(sku.start_cut_off, sku.end_cut_off);
                 const healthBadgeClass =
                   health.code === "ready"
                     ? "border-success/35 bg-success/10 text-success"
-                    : health.code === "buyer_off" || health.code === "cost_exceeds_max"
+                    : health.code === "buyer_off" ||
+                        health.code === "cost_exceeds_max" ||
+                        health.code === "below_min_profit"
                       ? "border-warning/40 bg-warning/15 text-warning-foreground dark:text-warning"
                       : "border-destructive/35 bg-destructive/10 text-destructive";
 
