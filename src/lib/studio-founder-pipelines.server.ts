@@ -223,6 +223,125 @@ export async function renderLightStudioBannerJpeg(input: {
   return sharpMod.default(Buffer.from(svg, "utf8")).jpeg({ quality: 90, mozjpeg: true }).toBuffer();
 }
 
+/**
+ * Generate Banner AI penuh via 9Router `/images/generations` dengan Light Studio Visual DNA
+ * (alabaster #FBFBFA, objek hardware/kartu studio bersih, aksen Electric Lime #C6F432 <= 5%),
+ * lalu dirapikan Sharp ke JPEG tepat ukuran Instagram (1080x1920 Story / 1080x1350 Feed)
+ * dengan brand strip tipis bebas typo di tepi bawah.
+ */
+export async function generateLightStudioAiBannerJpeg(input: {
+  eyebrow: string;
+  headline: string;
+  subheadline: string;
+  bullets: string[];
+  ctaText: string;
+  brief: string;
+  format: "story_9_16" | "feed_4_5";
+}): Promise<{ ok: true; buffer: Buffer; modelUsed: string } | { ok: false; error: string }> {
+  const { loadAiImageConfig, verifySafeAiOutboundUrl } = await import("./ai-product-image.server");
+  const cfg = await loadAiImageConfig().catch(() => null);
+  if (!cfg || !cfg.enabled || !cfg.apiKey) {
+    return { ok: false, error: "Generator Gambar AI 9Router belum aktif." };
+  }
+
+  const verifiedBase = await verifySafeAiOutboundUrl(cfg.baseUrl).catch(() => null);
+  if (!verifiedBase || !verifiedBase.ok) {
+    return { ok: false, error: "Base URL 9Router tidak lolos verifikasi keamanan." };
+  }
+
+  const isStory = input.format === "story_9_16";
+  const width = 1080;
+  const height = isStory ? 1920 : 1350;
+  const aspectHint = isStory ? "vertical 9:16 mobile poster" : "portrait 4:5 Instagram feed poster";
+
+  const prompt = [
+    `Create an ultra-clean, Apple and Stripe editorial Light Studio SaaS promotional visual (${aspectHint}) for Ebrystore, an Indonesian digital products, Escrow services, and instant QRIS platform.`,
+    `Visual topic: ${stripEmDash(input.headline)}. Context: ${stripEmDash(input.brief).slice(0, 260)}.`,
+    `STRICT LIGHT STUDIO VISUAL DNA:`,
+    `- Bright warm alabaster matte studio backdrop (#FBFBFA to #F4F4F1) with soft diffused architectural sunlight and realistic subtle contact shadows.`,
+    `- Centerpiece: sleek minimal tactile frosted glass UI cards, floating titanium smartphone hardware or clean modular studio cards visualizing the concept cleanly.`,
+    `- Accent color strictly restrained (<= 5% area): crisp Electric Lime (#C6F432) and obsidian ink (#0A0A0B).`,
+    `- NO dark mode, NO neon cyberpunk glow, NO purple gradients, NO cluttered floating icons, NO stock people, and NO unreadable garbled gibberish text. Keep the bottom 15% clean and uncluttered for brand typography.`,
+  ].join("\n");
+
+  const preferredSizes = isStory ? ["1024x1536", "1024x1024"] : ["1024x1024"];
+
+  for (const model of cfg.models.slice(0, 3)) {
+    for (const size of preferredSizes) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 35_000);
+      try {
+        const res = await fetch(`${verifiedBase.url}/images/generations`, {
+          method: "POST",
+          redirect: "error",
+          signal: controller.signal,
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${cfg.apiKey}`,
+          },
+          body: JSON.stringify({ model, prompt, size, n: 1 }),
+        });
+        if (!res.ok) continue;
+
+        const json = (await res.json().catch(() => null)) as Record<string, any> | null;
+        const first = Array.isArray(json?.data) ? json.data[0] : null;
+        let rawBuf: Buffer | null = null;
+
+        if (typeof first?.b64_json === "string" && first.b64_json.length > 100) {
+          rawBuf = Buffer.from(first.b64_json, "base64");
+        } else if (typeof first?.url === "string" && first.url.startsWith("https://")) {
+          const safeImg = await verifySafeAiOutboundUrl(first.url).catch(() => null);
+          if (safeImg && safeImg.ok) {
+            const imgRes = await fetch(safeImg.url, { redirect: "error", signal: controller.signal });
+            if (imgRes.ok) {
+              rawBuf = Buffer.from(await imgRes.arrayBuffer());
+            }
+          }
+        }
+        if (!rawBuf || rawBuf.length < 4_000) continue;
+
+        // Normalisasi ke ukuran tepat Instagram + tempelkan strip brand anti-typo di bagian bawah
+        const headlineLines = wrapText(stripEmDash(input.headline), 26, 2);
+        const stripHeight = isStory ? 280 : 220;
+        const stripY = height - stripHeight;
+        const headlineOverlay = headlineLines
+          .map(
+            (line, i) =>
+              `<text x="72" y="${stripY + 116 + i * 50}" font-family="DejaVu Sans, Arial, sans-serif" font-size="42" font-weight="800" fill="#0A0A0B">${escapeXml(line)}</text>`,
+          )
+          .join("\n");
+
+        const overlaySvg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+  <rect x="0" y="${stripY}" width="${width}" height="${stripHeight}" fill="#FFFFFF" fill-opacity="0.95" />
+  <line x1="0" y1="${stripY}" x2="${width}" y2="${stripY}" stroke="#E5E5E0" stroke-width="2" />
+  <rect x="72" y="${stripY + 34}" width="16" height="16" rx="4" fill="#C6F432" />
+  <text x="100" y="${stripY + 48}" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="800" fill="#0A0A0B" letter-spacing="1">EBRYSTORE</text>
+  <text x="${width - 72}" y="${stripY + 48}" text-anchor="end" font-family="DejaVu Sans, Arial, sans-serif" font-size="20" font-weight="600" fill="#52565E">app.ebrystore.my.id</text>
+  ${headlineOverlay}
+  <text x="72" y="${height - 32}" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="600" fill="#3F434A">${escapeXml(stripEmDash(input.ctaText).slice(0, 56))}</text>
+</svg>`;
+
+        const sharpMod = await import("sharp");
+        const finalJpeg = await sharpMod
+          .default(rawBuf)
+          .resize(width, height, { fit: "cover", position: "centre" })
+          .composite([{ input: Buffer.from(overlaySvg, "utf8"), top: 0, left: 0 }])
+          .jpeg({ quality: 90, mozjpeg: true })
+          .toBuffer();
+
+        return { ok: true, buffer: finalJpeg, modelUsed: model };
+      } catch {
+        // Lanjut ke ukuran/model berikutnya
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+  }
+
+  return { ok: false, error: "Semua model gambar AI 9Router sementara gagal merespons." };
+}
+
 function normalizeWaChatId(phoneRaw: string): string | null {
   const digits = phoneRaw.replace(/\D/g, "");
   if (digits.length < 9 || digits.length > 16) return null;
@@ -440,19 +559,46 @@ export async function executeMarketingSkillsPipeline(input: {
       : "9Router tidak aktif/timeout, memakai template copy deterministik aman.",
   });
 
-  // Skill 3: Sharp Light Studio Precision Banner Renderer
+  // Skill 3: Visual Banner Producer (Mode Hybrid = AI 9Router Image + Brand Lock, Mode Precision = Sharp SVG)
   let bannerPublicUrl: string | null = null;
   let bannerStoragePath: string | null = null;
   if (input.visualMode !== "text_only") {
     try {
-      const jpeg = await renderLightStudioBannerJpeg({
-        eyebrow: pack.eyebrow,
-        headline: pack.banner_headline,
-        subheadline: pack.banner_subheadline,
-        bullets: pack.banner_bullets,
-        ctaText: pack.cta_text,
-        format: input.visualFormat,
-      });
+      let jpeg: Buffer | null = null;
+      let visualNote = "";
+
+      if (input.visualMode === "hybrid") {
+        const aiImg = await generateLightStudioAiBannerJpeg({
+          eyebrow: pack.eyebrow,
+          headline: pack.banner_headline,
+          subheadline: pack.banner_subheadline,
+          bullets: pack.banner_bullets,
+          ctaText: pack.cta_text,
+          brief: scrubbedBrief,
+          format: input.visualFormat,
+        });
+        if (aiImg.ok) {
+          jpeg = aiImg.buffer;
+          visualNote = `Banner AI 9Router (${aiImg.modelUsed}) + Brand Lock Light Studio ${input.visualFormat} selesai dirender.`;
+        } else {
+          visualNote = `AI Image (${aiImg.error}) fallback ke kartu Light Studio Sharp ${input.visualFormat}.`;
+        }
+      }
+
+      if (!jpeg) {
+        jpeg = await renderLightStudioBannerJpeg({
+          eyebrow: pack.eyebrow,
+          headline: pack.banner_headline,
+          subheadline: pack.banner_subheadline,
+          bullets: pack.banner_bullets,
+          ctaText: pack.cta_text,
+          format: input.visualFormat,
+        });
+        if (!visualNote) {
+          visualNote = `Banner ${input.visualFormat} (Light Studio Sharp Presisi) dirender & diunggah.`;
+        }
+      }
+
       const storagePath = `social/studio/${randomUUID()}.jpg`;
       const { error: uploadErr } = await supabaseAdmin.storage
         .from("catalog-images")
@@ -467,7 +613,7 @@ export async function executeMarketingSkillsPipeline(input: {
         trace.push({
           skill: "Skill 3: Light Studio Visual Producer",
           status: "ok",
-          summary: `Banner ${input.visualFormat} (Light Studio) dirender Sharp & diunggah.`,
+          summary: visualNote,
         });
       } else {
         trace.push({

@@ -51,13 +51,13 @@ export function FounderOsMarketingTab({ runs, products, defaultFounderWaPhone = 
   const [playbook, setPlaybook] = useState<FounderPlaybookId>("build_in_public");
   const [brief, setBrief] = useState("");
   const [productId, setProductId] = useState<string>("");
-  const [visualMode, setVisualMode] = useState<"precision" | "hybrid" | "text_only">("precision");
+  const [visualMode, setVisualMode] = useState<"precision" | "hybrid" | "text_only">("hybrid");
   const [visualFormat, setVisualFormat] = useState<"story_9_16" | "feed_4_5">("story_9_16");
   const [channels, setChannels] = useState<MarketingPublishChannel[]>([
+    "instagram",
     "teras",
     "whatsapp_founder",
     "linkedin",
-    "twitter",
   ]);
   const [founderWa, setFounderWa] = useState(defaultFounderWaPhone);
   const [activeCopyKey, setActiveCopyKey] = useState<Record<string, string>>({});
@@ -243,8 +243,8 @@ export function FounderOsMarketingTab({ runs, products, defaultFounderWaPhone = 
                   onChange={(e) => setVisualMode(e.target.value as "precision" | "hybrid" | "text_only")}
                   className="mt-1 flex h-9 w-full rounded-md border border-input bg-background px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <option value="precision">Light Studio Presisi (Sharp, 0 typo)</option>
-                  <option value="hybrid">Hybrid (Copy AI + Sharp Frame)</option>
+                  <option value="hybrid">AI Banner Studio (9Router Image + Brand Lock)</option>
+                  <option value="precision">Light Studio Presisi (Sharp, instan, 0 typo)</option>
                   <option value="text_only">Teks Saja (Tanpa Banner)</option>
                 </select>
               </div>

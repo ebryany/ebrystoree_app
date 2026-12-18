@@ -2,6 +2,14 @@
 
 ## Belum dirilis
 
+### AI Banner Studio (9Router Image + Light Studio Brand Lock) & Auto-Resolve `ig_user_id` Instagram via Composio (`ebrystore-20261218-06`)
+
+- **AI Banner Studio 9Router + Sharp Brand Lock ([studio-founder-pipelines.server.ts](src/lib/studio-founder-pipelines.server.ts), [founder-os-marketing-tab.tsx](src/components/studio/founder-os-marketing-tab.tsx))**:
+  - Menghubungkan mode `hybrid` di Tab Marketing Founder OS ke endpoint `/images/generations` 9Router (memakai *Light Studio Visual DNA* `#FBFBFA` + Electric Lime `#C6F432` dengan SSRF guard fail-closed), menormalisasi hasil gambar lewat `sharp` ke JPEG ukuran resmi Instagram (`1080x1920` Story / `1080x1350` Feed) dengan strip brand `EBRYSTORE · app.ebrystore.my.id` anti-typo, fallback otomatis ke kartu Light Studio Sharp bila model gambar sementara tidak tersedia, serta menjadikan AI Banner Studio & kanal Instagram sebagai default.
+- **Auto-Resolve `ig_user_id` & Container Readiness Instagram Composio ([studio-composio.server.ts](src/lib/studio-composio.server.ts))**:
+  - Menambahkan panggilan otomatis `INSTAGRAM_GET_USER_INFO` untuk mengambil `ig_user_id` sebelum `INSTAGRAM_CREATE_MEDIA_CONTAINER` dan `INSTAGRAM_CREATE_POST` (dengan jeda pemrosesan Meta + 1x retry otomatis) agar publikasi Instagram Story & Feed lewat Composio berjalan 1-klik.
+- **Status Rilis**: Nitro production build (`NITRO_PRESET=node-server`), push ke GitHub `main`, dan deploy rilis `ebrystore-20261218-06` ke VPS produksi `43.156.83.235`.
+
 ### Dukungan Dual-Mode Composio (`ck_` Consumer MCP + `ak_` REST v3) pada Studio Founder OS (`ebrystore-20261218-05`)
 
 - **Auto-Routing Transport Composio ([studio-composio.server.ts](src/lib/studio-composio.server.ts), [promo-founder-os.functions.ts](src/lib/promo-founder-os.functions.ts), [founder-os-composio-tab.tsx](src/components/studio/founder-os-composio-tab.tsx))**:

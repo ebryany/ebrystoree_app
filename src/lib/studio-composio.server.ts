@@ -835,10 +835,28 @@ export async function publishInstagramViaComposio(input: {
   imageUrl: string;
   caption: string;
   isStory: boolean;
-}): Promise<{ ok: true; mediaId: string | null } | { ok: false; error: string }> {
+  igUserId?: string | null;
+}): Promise<{ ok: true; mediaId: string | null; igUserId?: string | null } | { ok: false; error: string }> {
+  // 1. Auto-resolve ig_user_id akun Instagram Business terhubung via INSTAGRAM_GET_USER_INFO
+  let igUserId = input.igUserId?.trim() || "";
+  if (!igUserId) {
+    const infoRes = await executeComposioTool({
+      toolSlug: "INSTAGRAM_GET_USER_INFO",
+      arguments: { fields: "id,username" },
+    });
+    if (infoRes.ok) {
+      const infoBlob = JSON.stringify(infoRes.data);
+      igUserId =
+        infoBlob.match(/"(?:ig_user_id|instagram_business_account_id|user_id|id)"\s*:\s*"(\d{5,30})"/)?.[1] ??
+        "";
+    }
+  }
+
+  // 2. Buat media container (Meta mewajibkan JPEG URL HTTPS publik)
   const createRes = await executeComposioTool({
     toolSlug: "INSTAGRAM_CREATE_MEDIA_CONTAINER",
     arguments: {
+      ...(igUserId ? { ig_user_id: igUserId } : {}),
       image_url: input.imageUrl,
       ...(input.isStory ? { media_type: "STORIES" } : { caption: input.caption.slice(0, 2100) }),
     },
@@ -854,13 +872,31 @@ export async function publishInstagramViaComposio(input: {
     };
   }
 
-  const pubRes = await executeComposioTool({
+  // 3. Tunggu sebentar agar Meta selesai mengambil JPEG dari URL sebelum dipublikasikan
+  await new Promise((r) => setTimeout(r, 3500));
+
+  const publishArgs: Record<string, unknown> = {
+    creation_id: creationId,
+    ...(igUserId ? { ig_user_id: igUserId } : {}),
+  };
+
+  let pubRes = await executeComposioTool({
     toolSlug: "INSTAGRAM_CREATE_POST",
-    arguments: { creation_id: creationId },
+    arguments: publishArgs,
   });
+
+  // 1x retry ringan bila container Meta masih diproses
+  if (!pubRes.ok && /not ready|processing|not available|2207027|9007/i.test(pubRes.error)) {
+    await new Promise((r) => setTimeout(r, 4000));
+    pubRes = await executeComposioTool({
+      toolSlug: "INSTAGRAM_CREATE_POST",
+      arguments: publishArgs,
+    });
+  }
+
   if (!pubRes.ok) return pubRes;
 
   const pubBlob = JSON.stringify(pubRes.data);
   const mediaId = pubBlob.match(/"id"\s*:\s*"([^"]+)"/)?.[1] ?? creationId;
-  return { ok: true, mediaId };
+  return { ok: true, mediaId, igUserId: igUserId || null };
 }
