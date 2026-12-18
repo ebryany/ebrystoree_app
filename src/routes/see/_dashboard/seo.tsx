@@ -668,13 +668,13 @@ function SeoAndAdsWorkspace() {
 
       {/* Modal AI SEO Fixer + Google SERP Preview */}
       <Dialog open={Boolean(aiDialogTarget)} onOpenChange={(o) => !o && setAiDialogTarget(null)}>
-        <DialogContent className="max-w-xl">
-          <DialogHeader>
+        <DialogContent className="w-[calc(100%-2rem)] max-w-xl max-h-[85dvh] grid-cols-[minmax(0,1fr)]">
+          <DialogHeader className="min-w-0 pr-6 text-left">
             <DialogTitle className="flex items-center gap-2 text-base">
-              <Wand2 className="size-4 text-primary" aria-hidden="true" />
-              AI SEO Fixer & Pratinjau Google SERP
+              <Wand2 className="size-4 shrink-0 text-primary" aria-hidden="true" />
+              <span className="min-w-0 break-words">AI SEO Fixer & Pratinjau Google SERP</span>
             </DialogTitle>
-            <DialogDescription>Target: {aiDialogTarget}</DialogDescription>
+            <DialogDescription className="break-all">Target: {aiDialogTarget}</DialogDescription>
           </DialogHeader>
 
           {aiFixMut.isPending ? (
@@ -683,91 +683,109 @@ function SeoAndAdsWorkspace() {
               Menyusun Title, Meta Description, dan JSON-LD lewat 9Router...
             </div>
           ) : aiFixResult ? (
-            <div className="space-y-4 text-xs">
-              {/* Pratinjau Google SERP */}
-              <div className="rounded-lg border border-border bg-white p-3.5 text-[#202124]">
-                <p className="text-[11px] text-[#4d5156]">
-                  {siteOrigin}
-                  {aiDialogTarget?.startsWith("/") ? aiDialogTarget : "/"}
-                </p>
-                <p className="mt-0.5 text-base font-medium text-[#1a0dab]">{aiFixResult.title}</p>
-                <p className="mt-1 text-xs leading-relaxed text-[#4d5156]">
-                  {aiFixResult.metaDescription}
-                </p>
-              </div>
+            (() => {
+              const formattedJsonLd = aiFixResult.schemaJsonLd
+                ? (() => {
+                    if (typeof aiFixResult.schemaJsonLd === "string") {
+                      try {
+                        return JSON.stringify(JSON.parse(aiFixResult.schemaJsonLd), null, 2);
+                      } catch {
+                        return aiFixResult.schemaJsonLd;
+                      }
+                    }
+                    return JSON.stringify(aiFixResult.schemaJsonLd, null, 2);
+                  })()
+                : "";
 
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-foreground">
-                    Title ({String(aiFixResult.title ?? "").length} char)
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 gap-1 px-2 text-[11px]"
-                    onClick={() => {
-                      void navigator.clipboard.writeText(String(aiFixResult.title ?? ""));
-                      toast.success("Title disalin.");
-                    }}
-                  >
-                    <Copy className="size-3" aria-hidden="true" /> Salin
-                  </Button>
-                </div>
-                <p className="rounded border border-border bg-muted/30 p-2 text-foreground">
-                  {aiFixResult.title}
-                </p>
+              return (
+                <div className="min-w-0 max-h-[66dvh] space-y-4 overflow-y-auto overscroll-contain pr-1 text-xs">
+                  {/* Pratinjau Google SERP */}
+                  <div className="min-w-0 rounded-lg border border-border bg-white p-3.5 text-[#202124]">
+                    <p className="break-all text-[11px] text-[#4d5156]">
+                      {siteOrigin}
+                      {aiDialogTarget?.startsWith("/") ? aiDialogTarget : "/"}
+                    </p>
+                    <p className="mt-0.5 break-words text-base font-medium text-[#1a0dab]">
+                      {aiFixResult.title}
+                    </p>
+                    <p className="mt-1 break-words text-xs leading-relaxed text-[#4d5156]">
+                      {aiFixResult.metaDescription}
+                    </p>
+                  </div>
 
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-foreground">
-                    Meta Description ({String(aiFixResult.metaDescription ?? "").length} char)
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 gap-1 px-2 text-[11px]"
-                    onClick={() => {
-                      void navigator.clipboard.writeText(String(aiFixResult.metaDescription ?? ""));
-                      toast.success("Meta Description disalin.");
-                    }}
-                  >
-                    <Copy className="size-3" aria-hidden="true" /> Salin
-                  </Button>
-                </div>
-                <p className="rounded border border-border bg-muted/30 p-2 text-foreground">
-                  {aiFixResult.metaDescription}
-                </p>
-
-                {Array.isArray(aiFixResult.keywords) ? (
-                  <p className="text-muted-foreground">
-                    <strong className="text-foreground">Keywords:</strong> {aiFixResult.keywords.join(", ")}
-                  </p>
-                ) : null}
-
-                {aiFixResult.schemaJsonLd ? (
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold text-foreground">Schema JSON-LD</span>
+                  <div className="min-w-0 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-foreground">
+                        Title ({String(aiFixResult.title ?? "").length} char)
+                      </span>
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="h-7 gap-1 px-2 text-[11px]"
+                        className="h-7 shrink-0 gap-1 px-2 text-[11px]"
                         onClick={() => {
-                          void navigator.clipboard.writeText(String(aiFixResult.schemaJsonLd));
-                          toast.success("JSON-LD disalin.");
+                          void navigator.clipboard.writeText(String(aiFixResult.title ?? ""));
+                          toast.success("Title disalin.");
                         }}
                       >
-                        <Copy className="size-3" aria-hidden="true" /> Salin JSON-LD
+                        <Copy className="size-3" aria-hidden="true" /> Salin
                       </Button>
                     </div>
-                    <pre className="mt-1 max-h-36 overflow-auto rounded border border-border bg-muted/30 p-2 font-mono text-[10.5px]">
-                      {typeof aiFixResult.schemaJsonLd === "string"
-                        ? aiFixResult.schemaJsonLd
-                        : JSON.stringify(aiFixResult.schemaJsonLd, null, 2)}
-                    </pre>
+                    <p className="break-words rounded border border-border bg-muted/30 p-2 text-foreground">
+                      {aiFixResult.title}
+                    </p>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-foreground">
+                        Meta Description ({String(aiFixResult.metaDescription ?? "").length} char)
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 shrink-0 gap-1 px-2 text-[11px]"
+                        onClick={() => {
+                          void navigator.clipboard.writeText(String(aiFixResult.metaDescription ?? ""));
+                          toast.success("Meta Description disalin.");
+                        }}
+                      >
+                        <Copy className="size-3" aria-hidden="true" /> Salin
+                      </Button>
+                    </div>
+                    <p className="break-words rounded border border-border bg-muted/30 p-2 text-foreground">
+                      {aiFixResult.metaDescription}
+                    </p>
+
+                    {Array.isArray(aiFixResult.keywords) ? (
+                      <p className="break-words text-muted-foreground">
+                        <strong className="text-foreground">Keywords:</strong>{" "}
+                        {aiFixResult.keywords.join(", ")}
+                      </p>
+                    ) : null}
+
+                    {formattedJsonLd ? (
+                      <div className="min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-foreground">Schema JSON-LD</span>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 shrink-0 gap-1 px-2 text-[11px]"
+                            onClick={() => {
+                              void navigator.clipboard.writeText(formattedJsonLd);
+                              toast.success("JSON-LD disalin.");
+                            }}
+                          >
+                            <Copy className="size-3" aria-hidden="true" /> Salin JSON-LD
+                          </Button>
+                        </div>
+                        <pre className="mt-1 max-h-48 w-full max-w-full overflow-auto overscroll-contain whitespace-pre-wrap break-words rounded border border-border bg-muted/30 p-2.5 font-mono text-[10.5px] leading-relaxed">
+                          {formattedJsonLd}
+                        </pre>
+                      </div>
+                    ) : null}
                   </div>
-                ) : null}
-              </div>
-            </div>
+                </div>
+              );
+            })()
           ) : null}
         </DialogContent>
       </Dialog>

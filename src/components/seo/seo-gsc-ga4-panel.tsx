@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Activity,
@@ -23,6 +23,7 @@ import {
   fetchGoogleAnalyticsReport,
   fetchGoogleSearchConsoleReport,
   inspectUrlInGoogleSearchConsole,
+  listGoogleSearchConsoleSites,
   submitSitemapToGoogleSearchConsole,
 } from "@/lib/seo-ads-composio.functions";
 import { safeExternalHref } from "@/lib/utils";
@@ -43,6 +44,7 @@ export function GoogleSearchConsolePanel({
   onRefreshHub: () => void;
 }) {
   const connectFn = useServerFn(connectSeoAdsToolkit);
+  const listSitesFn = useServerFn(listGoogleSearchConsoleSites);
   const fetchGscFn = useServerFn(fetchGoogleSearchConsoleReport);
   const inspectFn = useServerFn(inspectUrlInGoogleSearchConsole);
   const submitSmFn = useServerFn(submitSitemapToGoogleSearchConsole);
@@ -55,6 +57,22 @@ export function GoogleSearchConsolePanel({
 
   const gscStatus = toolkits.google_search_console?.status ?? "NOT_CONNECTED";
   const isConnected = gscStatus === "ACTIVE";
+
+  const sitesQ = useQuery({
+    queryKey: ["see", "seo-gsc-sites", isConnected],
+    queryFn: () => listSitesFn(),
+    enabled: isConnected,
+    staleTime: 120_000,
+  });
+
+  const verifiedSites: Array<{ siteUrl: string; permissionLevel: string }> =
+    report?.sites?.length ? report.sites : (sitesQ.data?.sites ?? []);
+
+  const resolvedSiteUrl =
+    siteUrl.trim() ||
+    report?.selectedSite ||
+    verifiedSites[0]?.siteUrl ||
+    `${siteOrigin}/`;
 
   const connectMut = useMutation({
     mutationFn: () => connectFn({ data: { toolkitSlug: "google_search_console" } }),
@@ -69,7 +87,7 @@ export function GoogleSearchConsolePanel({
   });
 
   const loadMut = useMutation({
-    mutationFn: () => fetchGscFn({ data: { siteUrl: siteUrl || undefined, days } }),
+    mutationFn: () => fetchGscFn({ data: { siteUrl: siteUrl.trim() || undefined, days } }),
     onSuccess: (res) => {
       if (!res.ok) return toast.error(res.error);
       setReport(res);
@@ -83,7 +101,7 @@ export function GoogleSearchConsolePanel({
     mutationFn: () =>
       inspectFn({
         data: {
-          siteUrl: siteUrl || report?.selectedSite || `${siteOrigin}/`,
+          siteUrl: resolvedSiteUrl,
           inspectionUrl: inspectPath.trim(),
         },
       }),
@@ -95,13 +113,18 @@ export function GoogleSearchConsolePanel({
   });
 
   const sitemapMut = useMutation({
-    mutationFn: () =>
-      submitSmFn({
+    mutationFn: () => {
+      const targetSite = resolvedSiteUrl;
+      const derivedFeed = targetSite.startsWith("http")
+        ? `${targetSite.replace(/\/+$/, "")}/sitemap.xml`
+        : `${siteOrigin}/sitemap.xml`;
+      return submitSmFn({
         data: {
-          siteUrl: siteUrl || report?.selectedSite || `${siteOrigin}/`,
-          feedpath: `${siteOrigin}/sitemap.xml`,
+          siteUrl: targetSite,
+          feedpath: derivedFeed,
         },
-      }),
+      });
+    },
     onSuccess: (res) => {
       if (!res.ok) return toast.error(res.error);
       toast.success(`Sitemap ${res.feedpath} berhasil dikirim ke Google Search Console.`);
@@ -147,57 +170,87 @@ export function GoogleSearchConsolePanel({
       </div>
 
       {/* Filter & Tarik Data GSC */}
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4">
-        <div className="min-w-[220px] flex-1">
-          <label htmlFor="gsc-site-url" className="block text-xs font-medium text-foreground">
-            Properti Situs Search Console
-          </label>
-          <Input
-            id="gsc-site-url"
-            value={siteUrl}
-            onChange={(e) => setSiteUrl(e.target.value)}
-            placeholder={`Otomatis (${siteOrigin}/ atau sc-domain:ebrystore.my.id)`}
-            className="mt-1 h-9 text-xs"
-          />
-        </div>
-        <div>
-          <label htmlFor="gsc-days" className="block text-xs font-medium text-foreground">
-            Rentang Waktu
-          </label>
-          <select
-            id="gsc-days"
-            value={days}
-            onChange={(e) => setDays(Number(e.target.value))}
-            className="mt-1 h-9 rounded-md border border-input bg-background px-2.5 text-xs"
+      <div className="space-y-3 rounded-xl border border-border bg-card p-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-[220px] flex-1">
+            <label htmlFor="gsc-site-url" className="block text-xs font-medium text-foreground">
+              Properti Situs Search Console
+            </label>
+            <Input
+              id="gsc-site-url"
+              value={siteUrl}
+              onChange={(e) => setSiteUrl(e.target.value)}
+              placeholder={`Otomatis (${verifiedSites[0]?.siteUrl ?? `${siteOrigin}/`})`}
+              className="mt-1 h-9 text-xs"
+            />
+          </div>
+          <div>
+            <label htmlFor="gsc-days" className="block text-xs font-medium text-foreground">
+              Rentang Waktu
+            </label>
+            <select
+              id="gsc-days"
+              value={days}
+              onChange={(e) => setDays(Number(e.target.value))}
+              className="mt-1 h-9 rounded-md border border-input bg-background px-2.5 text-xs"
+            >
+              <option value={7}>7 hari terakhir</option>
+              <option value={28}>28 hari terakhir</option>
+              <option value={90}>90 hari terakhir</option>
+            </select>
+          </div>
+          <Button
+            size="sm"
+            disabled={!isConnected || loadMut.isPending}
+            onClick={() => loadMut.mutate()}
+            className="h-9 gap-1.5"
           >
-            <option value={7}>7 hari terakhir</option>
-            <option value={28}>28 hari terakhir</option>
-            <option value={90}>90 hari terakhir</option>
-          </select>
+            {loadMut.isPending ? (
+              <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <TrendingUp className="size-3.5" aria-hidden="true" />
+            )}
+            Tarik Data Google
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!isConnected || sitemapMut.isPending}
+            onClick={() => sitemapMut.mutate()}
+            className="h-9 gap-1.5"
+          >
+            <Send className="size-3.5" aria-hidden="true" />
+            Submit Sitemap ke Google
+          </Button>
         </div>
-        <Button
-          size="sm"
-          disabled={!isConnected || loadMut.isPending}
-          onClick={() => loadMut.mutate()}
-          className="h-9 gap-1.5"
-        >
-          {loadMut.isPending ? (
-            <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-          ) : (
-            <TrendingUp className="size-3.5" aria-hidden="true" />
-          )}
-          Tarik Data Google
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={!isConnected || sitemapMut.isPending}
-          onClick={() => sitemapMut.mutate()}
-          className="h-9 gap-1.5"
-        >
-          <Send className="size-3.5" aria-hidden="true" />
-          Submit Sitemap ke Google
-        </Button>
+
+        {verifiedSites.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+            <span>Properti terverifikasi di akun Google Anda:</span>
+            {verifiedSites.map((s) => {
+              const active = resolvedSiteUrl === s.siteUrl;
+              return (
+                <button
+                  key={s.siteUrl}
+                  type="button"
+                  onClick={() => {
+                    setSiteUrl(s.siteUrl);
+                    if (s.siteUrl.startsWith("http")) {
+                      setInspectPath(s.siteUrl);
+                    }
+                  }}
+                  className={
+                    active
+                      ? "rounded-full border border-primary bg-primary/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-primary"
+                      : "rounded-full border border-border bg-muted/40 px-2.5 py-0.5 font-mono text-[11px] text-foreground hover:border-primary/50"
+                  }
+                >
+                  {s.siteUrl}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
       </div>
 
       {/* Hasil Report GSC */}

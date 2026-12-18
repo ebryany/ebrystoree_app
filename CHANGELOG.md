@@ -2,6 +2,16 @@
 
 ## Belum dirilis
 
+### Perbaikan Overflow Modal AI SEO Fixer (`/see/seo`), Error Detail Composio MCP & Auto-Selector Properti GSC (`ebrystore-20261218-08`)
+
+- **Perbaikan Overflow Horizontal Modal Dialog ([dialog.tsx](src/components/ui/dialog.tsx), [seo.tsx](src/routes/see/_dashboard/seo.tsx), [founder-os-outreach-tab.tsx](src/components/studio/founder-os-outreach-tab.tsx))**:
+  - Menambahkan `grid-cols-[minmax(0,1fr)]` dan lebar aman `w-[calc(100%-2rem)]` pada `DialogContent` agar track CSS Grid tidak melebar keluar batas dialog saat memuat blok `<pre>` JSON-LD satu baris panjang.
+  - Memformat otomatis JSON-LD menjadi multi-baris terindentasi (`JSON.stringify(..., null, 2)`), menambahkan `min-w-0`, `break-words`, `whitespace-pre-wrap`, dan `overscroll-contain` pada modal **AI SEO Fixer & Pratinjau Google SERP** di `/see/seo` serta modal editor pitch di Founder OS.
+- **Unwrap Error Asli Provider Composio MCP & Properti GSC Terverifikasi ([studio-composio.server.ts](src/lib/studio-composio.server.ts), [seo-ads-composio.functions.ts](src/lib/seo-ads-composio.functions.ts), [seo-gsc-ga4-panel.tsx](src/components/seo/seo-gsc-ga4-panel.tsx))**:
+  - Mengekstrak pesan error detail dari `data.results[0].error` / nested Google API JSON pada `callComposioConsumerMcpTool` agar pengguna tidak lagi hanya melihat `"1 out of 1 tools failed"`.
+  - Memuat otomatis daftar properti situs terverifikasi di Google Search Console (`listGoogleSearchConsoleSites`) sebagai tombol pilih 1-klik di `/see/seo`, menormalisasi trailing slash URL properti GSC (`normalizeGscSiteUrl`), serta menyelaraskan URL `sitemap.xml` dengan properti aktif.
+- **Status Rilis**: Nitro production build (`NITRO_PRESET=node-server`), push ke GitHub `main`, dan deploy rilis `ebrystore-20261218-08` ke VPS produksi `43.156.83.235`.
+
 ### Unified SEO & Multi-Ads Command Center (`/see/seo`) via Composio (`Google Search Console`, `GA4`, `Google Ads`, `Meta Ads`, `TikTok Ads`, `LinkedIn Ads`) + Sitemap, Robots & `llms.txt` (`ebrystore-20261218-07`)
 
 - **Perbaikan Pondasi SEO Publik ([sitemap[.]xml.ts](src/routes/sitemap[.]xml.ts), [robots.txt](public/robots.txt), [llms[.]txt.ts](src/routes/llms[.]txt.ts), [seo-audit.server.ts](src/lib/seo-audit.server.ts), [seo-audit.functions.ts](src/lib/seo-audit.functions.ts))**:

@@ -1156,18 +1156,18 @@ export function FounderOsOutreachTab({
 
       {/* Modal Tinjau & Edit Draf Email Pitch */}
       <Dialog open={Boolean(editingLead)} onOpenChange={(open) => !open && setEditingLead(null)}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
+        <DialogContent className="w-[calc(100%-2rem)] max-w-2xl max-h-[88dvh] grid-cols-[minmax(0,1fr)]">
+          <DialogHeader className="min-w-0 pr-6 text-left">
             <DialogTitle className="flex items-center gap-2">
-              <Mail className="size-4 text-primary" aria-hidden="true" />
-              Tinjau & Edit Pitch Personal: {editingLead?.full_name}
+              <Mail className="size-4 shrink-0 text-primary" aria-hidden="true" />
+              <span className="min-w-0 break-words">Tinjau & Edit Pitch Personal: {editingLead?.full_name}</span>
             </DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="break-all">
               {editingLead?.email} · {editingLead?.company || "Prospek"}
             </DialogDescription>
           </DialogHeader>
 
-          <div className="max-h-[65vh] space-y-3 overflow-y-auto pe-1">
+          <div className="min-w-0 max-h-[65dvh] space-y-3 overflow-y-auto overscroll-contain pe-1">
             {editingLead?.research_angle ? (
               <div className="rounded-lg border border-border bg-muted/30 p-3 text-xs">
                 <p className="font-semibold text-foreground">Sudut Pendekatan (Skill 1):</p>

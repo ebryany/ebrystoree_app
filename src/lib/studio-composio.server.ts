@@ -307,13 +307,48 @@ async function callComposioConsumerMcpTool(
     }
 
     if (resultObj.isError || parsedInner.successful === false) {
-      const errMsg =
-        typeof parsedInner.error === "string"
-          ? parsedInner.error
-          : typeof parsedInner.raw === "string"
-            ? parsedInner.raw
-            : "Eksekusi Composio MCP gagal.";
-      return { ok: false, error: errMsg.slice(0, 180) };
+      const extractInnerMessage = (rawErr: unknown): string | null => {
+        if (!rawErr) return null;
+        if (typeof rawErr === "string") {
+          const trimmed = rawErr.trim();
+          if (!trimmed) return null;
+          if (trimmed.startsWith("{")) {
+            try {
+              const nested = JSON.parse(trimmed) as Record<string, unknown>;
+              const nestedErr = nested.error as Record<string, unknown> | string | undefined;
+              if (typeof nestedErr === "string" && nestedErr.trim()) return nestedErr.trim();
+              if (nestedErr && typeof nestedErr === "object" && typeof nestedErr.message === "string") {
+                const code = nestedErr.code ? `(${nestedErr.code}) ` : "";
+                return `${code}${nestedErr.message}`.trim();
+              }
+              if (typeof nested.message === "string" && nested.message.trim()) return nested.message.trim();
+            } catch {
+              // fallback ke string mentah di bawah
+            }
+          }
+          return trimmed;
+        }
+        if (typeof rawErr === "object") {
+          const obj = rawErr as Record<string, unknown>;
+          if (typeof obj.message === "string" && obj.message.trim()) return obj.message.trim();
+          if (obj.error) return extractInnerMessage(obj.error);
+        }
+        return null;
+      };
+
+      const innerData = parsedInner.data as { results?: Array<Record<string, unknown>> } | undefined;
+      const firstResult = Array.isArray(innerData?.results) ? innerData.results[0] : undefined;
+      const firstResp = firstResult?.response as Record<string, unknown> | undefined;
+
+      const detailedErr =
+        extractInnerMessage(firstResult?.error) ||
+        extractInnerMessage(firstResp?.error) ||
+        extractInnerMessage((firstResp?.data as Record<string, unknown> | undefined)?.error) ||
+        extractInnerMessage(parsedInner.error) ||
+        (typeof parsedInner.raw === "string" && parsedInner.raw.trim() ? parsedInner.raw.trim() : null) ||
+        "Eksekusi Composio MCP gagal.";
+
+      return { ok: false, error: detailedErr.slice(0, 240) };
     }
 
     return { ok: true, payload: parsedInner };

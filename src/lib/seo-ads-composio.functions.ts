@@ -168,7 +168,7 @@ export const fetchGoogleSearchConsoleReport = createServerFn({ method: "POST" })
       .filter((s) => Boolean(s.siteUrl));
 
     const selectedSite =
-      data.siteUrl?.trim() ||
+      (data.siteUrl?.trim() ? normalizeGscSiteUrl(data.siteUrl) : "") ||
       sites.find((s) => s.siteUrl.includes("ebrystore"))?.siteUrl ||
       sites[0]?.siteUrl ||
       `${SITE_ORIGIN.replace(/\/+$/, "")}/`;
@@ -265,6 +265,48 @@ export const fetchGoogleSearchConsoleReport = createServerFn({ method: "POST" })
     };
   });
 
+function normalizeGscSiteUrl(raw: string): string {
+  const s = raw.trim();
+  if (!s) return "";
+  if (s.startsWith("sc-domain:")) return s;
+  if (/^https?:\/\//i.test(s) && !s.endsWith("/")) {
+    return `${s}/`;
+  }
+  return s;
+}
+
+export const listGoogleSearchConsoleSites = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const ctx = context as Ctx;
+    if (!(await canSeoAds(ctx, "admin.dashboard.view"))) {
+      return { ok: false as const, sites: [] as Array<{ siteUrl: string; permissionLevel: string }> };
+    }
+    const { executeComposioTool } = await import("./studio-composio.server");
+    const sitesRes = await executeComposioTool({
+      toolSlug: "GOOGLE_SEARCH_CONSOLE_LIST_SITES",
+      arguments: {},
+    });
+    if (!sitesRes.ok) {
+      return { ok: false as const, error: sitesRes.error, sites: [] as Array<{ siteUrl: string; permissionLevel: string }> };
+    }
+    const sitesData = unwrapComposioData(sitesRes.data);
+    const rawSites = (
+      Array.isArray(sitesData.siteEntry)
+        ? sitesData.siteEntry
+        : Array.isArray(sitesData.sites)
+          ? sitesData.sites
+          : []
+    ) as Array<{ siteUrl?: string; permissionLevel?: string }>;
+    const sites = rawSites
+      .map((s) => ({
+        siteUrl: String(s.siteUrl ?? ""),
+        permissionLevel: String(s.permissionLevel ?? "siteOwner"),
+      }))
+      .filter((s) => Boolean(s.siteUrl));
+    return { ok: true as const, sites };
+  });
+
 const gscInspectSchema = z
   .object({
     siteUrl: z.string().trim().min(4).max(260),
@@ -280,11 +322,12 @@ export const inspectUrlInGoogleSearchConsole = createServerFn({ method: "POST" }
     if (!(await canSeoAds(ctx, "admin.dashboard.view"))) {
       return { ok: false as const, error: "Tidak memiliki akses." };
     }
+    const normalizedSite = normalizeGscSiteUrl(data.siteUrl);
     const { executeComposioTool } = await import("./studio-composio.server");
     const res = await executeComposioTool({
       toolSlug: "GOOGLE_SEARCH_CONSOLE_INSPECT_URL",
       arguments: {
-        site_url: data.siteUrl,
+        site_url: normalizedSite,
         inspection_url: data.inspectionUrl,
       },
     });
@@ -318,13 +361,26 @@ export const submitSitemapToGoogleSearchConsole = createServerFn({ method: "POST
     if (!(await canSeoAds(ctx, "settings.seo.update"))) {
       return { ok: false as const, error: "Izin settings.seo.update diperlukan." };
     }
-    const feedpath = data.feedpath || `${SITE_ORIGIN.replace(/\/+$/, "")}/sitemap.xml`;
+    const normalizedSite = normalizeGscSiteUrl(data.siteUrl);
+    const derivedFeedpath = normalizedSite.startsWith("http")
+      ? `${normalizedSite.replace(/\/+$/, "")}/sitemap.xml`
+      : `${SITE_ORIGIN.replace(/\/+$/, "")}/sitemap.xml`;
+    const feedpath = data.feedpath || derivedFeedpath;
     const { executeComposioTool } = await import("./studio-composio.server");
     const res = await executeComposioTool({
       toolSlug: "GOOGLE_SEARCH_CONSOLE_SUBMIT_SITEMAP",
-      arguments: { site_url: data.siteUrl, feedpath },
+      arguments: { site_url: normalizedSite, feedpath },
     });
-    if (!res.ok) return res;
+    if (!res.ok) {
+      const lower = res.error.toLowerCase();
+      if (lower.includes("403") || lower.includes("permission")) {
+        return {
+          ok: false as const,
+          error: `Properti "${normalizedSite}" belum terverifikasi di Google Search Console Anda. Pilih properti terverifikasi di bawah input atau tambahkan dulu di search.google.com/search-console. (${res.error})`,
+        };
+      }
+      return res;
+    }
     return { ok: true as const, feedpath };
   });
 
