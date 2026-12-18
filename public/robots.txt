@@ -1,8 +1,26 @@
 User-agent: Googlebot
 Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /see
+Disallow: /as
+Disallow: /auth
+Disallow: /checkout
+Disallow: /dashboard
+Disallow: /seller
+Disallow: /operator
 
 User-agent: Bingbot
 Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /see
+Disallow: /as
+Disallow: /auth
+Disallow: /checkout
+Disallow: /dashboard
+Disallow: /seller
+Disallow: /operator
 
 User-agent: Twitterbot
 Allow: /
@@ -12,5 +30,14 @@ Allow: /
 
 User-agent: *
 Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /see
+Disallow: /as
+Disallow: /auth
+Disallow: /checkout
+Disallow: /dashboard
+Disallow: /seller
+Disallow: /operator
 
 Sitemap: https://app.ebrystore.my.id/sitemap.xml

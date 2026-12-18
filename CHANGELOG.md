@@ -2,6 +2,18 @@
 
 ## Belum dirilis
 
+### Unified SEO & Multi-Ads Command Center (`/see/seo`) via Composio (`Google Search Console`, `GA4`, `Google Ads`, `Meta Ads`, `TikTok Ads`, `LinkedIn Ads`) + Sitemap, Robots & `llms.txt` (`ebrystore-20261218-07`)
+
+- **Perbaikan Pondasi SEO Publik ([sitemap[.]xml.ts](src/routes/sitemap[.]xml.ts), [robots.txt](public/robots.txt), [llms[.]txt.ts](src/routes/llms[.]txt.ts), [seo-audit.server.ts](src/lib/seo-audit.server.ts), [seo-audit.functions.ts](src/lib/seo-audit.functions.ts))**:
+  - Memperluas `/sitemap.xml` dengan `<lastmod>`, `/terasppob`, toko seller aktif (`/toko/$slug`), filter `deleted_at IS NULL` & `is_test_data = false`; mengamankan crawl budget di `robots.txt` (`Disallow` rute `/api/`, `/admin`, `/see`, `/as`, `/auth`, `/checkout`, `/dashboard`, `/seller`, `/operator`); serta menambahkan endpoint `/llms.txt` untuk AI Search Readiness.
+  - Menambahkan deteksi duplikasi `title`/`description` lintas halaman, validasi Open Graph (`og:title`/`og:image`), validasi Rich Results `Product`+`offers`, serta cek instan 1 URL (`auditSingleSeoUrlNow`) dengan skor `0-100`.
+- **Integrasi Composio 6 Toolkit Google SEO & Multi-Platform Ads ([studio-composio.shared.ts](src/lib/studio-composio.shared.ts), [seo-ads-composio.functions.ts](src/lib/seo-ads-composio.functions.ts), [studio-founder-os.test.ts](src/lib/__tests__/studio-founder-os.test.ts))**:
+  - Menambahkan 6 toolkit resmi Composio (`google_search_console`, `google_analytics`, `googleads`, `metaads`, `tiktok_ads`, `linkedin_ads` — total 14 toolkit di Composio OAuth Hub).
+  - Menyediakan tarik data live Google Search Console (Keywords, Quick Wins posisi 4-15, Inspeksi URL Google, Submit Sitemap 1-klik), Google Analytics 4 (Real-Time Users, Organik vs Iklan, Top Pages), laporan kampanye & spend terpadu lintas **Google Ads (GAQL), Meta Ads (FB/IG + kontrol Pause/Aktifkan langsung), TikTok Ads, dan LinkedIn Ads**, serta **AI SEO Fixer & Generator Copy/Keyword Iklan 4 Platform (9Router)**.
+- **Dashboard Terpadu 5 Tab di `/see/seo` ([seo.tsx](src/routes/see/_dashboard/seo.tsx), [seo-gsc-ga4-panel.tsx](src/components/seo/seo-gsc-ga4-panel.tsx), [seo-multi-ads-panel.tsx](src/components/seo/seo-multi-ads-panel.tsx), [route.tsx](src/routes/see/_dashboard/route.tsx), [routeTree.gen.ts](src/routeTree.gen.ts))**:
+  - Menyatukan *Audit On-Page & AI Fixer + Google SERP Preview*, *Google Search Console*, *Google Analytics 4*, *Ads Hub Multi-Platform*, serta *Sitemap, Robots & `llms.txt`* dalam satu halaman `/see/seo` (label sidebar **SEO & Ads**).
+- **Status Rilis**: Nitro production build (`NITRO_PRESET=node-server`), push ke GitHub `main`, dan deploy rilis `ebrystore-20261218-07` ke VPS produksi `43.156.83.235`.
+
 ### AI Banner Studio (9Router Image + Light Studio Brand Lock) & Auto-Resolve `ig_user_id` Instagram via Composio (`ebrystore-20261218-06`)
 
 - **AI Banner Studio 9Router + Sharp Brand Lock ([studio-founder-pipelines.server.ts](src/lib/studio-founder-pipelines.server.ts), [founder-os-marketing-tab.tsx](src/components/studio/founder-os-marketing-tab.tsx))**:

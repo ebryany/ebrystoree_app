@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -17,20 +18,16 @@ async function canSeo(
   }
 }
 
-/**
- * Daftar halaman yang akan diperiksa SEO.
- *
- * Diambil dari sitemap supaya yang diperiksa adalah halaman yang benar-benar
- * dipublikasikan. Dibatasi jumlahnya agar audit tidak berjalan terlalu lama.
- */
-async function collectPaths(limit = 60): Promise<string[]> {
+async function collectPaths(limit = 80): Promise<string[]> {
   const { createPublicClient } = await import("./supabase-public.server");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const supabase = createPublicClient() as any;
 
   const paths: string[] = [
     "/",
     "/produk",
     "/layanan",
+    "/terasppob",
     "/artikel",
     "/bantuan",
     "/syarat-ketentuan",
@@ -39,13 +36,32 @@ async function collectPaths(limit = 60): Promise<string[]> {
   ];
 
   try {
-    const [products, services, articles] = await Promise.all([
-      supabase.from("digital_products").select("slug").eq("status", "published").limit(20),
-      supabase.from("services").select("slug").eq("status", "published").limit(10),
-      supabase.from("articles").select("slug").eq("status", "published").limit(20),
+    const [products, services, articles, stores] = await Promise.all([
+      supabase
+        .from("digital_products")
+        .select("slug")
+        .eq("status", "published")
+        .is("deleted_at", null)
+        .eq("is_test_data", false)
+        .limit(30),
+      supabase
+        .from("services")
+        .select("slug")
+        .eq("status", "published")
+        .is("deleted_at", null)
+        .eq("is_test_data", false)
+        .limit(15),
+      supabase
+        .from("articles")
+        .select("slug")
+        .eq("status", "published")
+        .is("deleted_at", null)
+        .limit(15),
+      supabase.from("stores").select("slug").eq("status", "active").limit(10),
     ]);
     for (const row of products.data ?? []) if (row.slug) paths.push(`/produk/${row.slug}`);
     for (const row of services.data ?? []) if (row.slug) paths.push(`/layanan/${row.slug}`);
+    for (const row of stores.data ?? []) if (row.slug) paths.push(`/toko/${row.slug}`);
     for (const row of articles.data ?? []) if (row.slug) paths.push(`/artikel/${row.slug}`);
   } catch {
     // Gagal mengambil halaman dinamis: audit tetap jalan untuk halaman statis.
@@ -54,11 +70,6 @@ async function collectPaths(limit = 60): Promise<string[]> {
   return Array.from(new Set(paths)).slice(0, limit);
 }
 
-/**
- * Jalankan audit SEO sekarang (dipicu admin dari dashboard).
- *
- * Hasil disimpan di `seo_audit_results` dan bisa dibaca lewat `getSeoAudit`.
- */
 export const runSeoAuditNow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -79,12 +90,25 @@ export const runSeoAuditNow = createServerFn({ method: "POST" })
     return { ok: true as const, ...result, totalPages: paths.length };
   });
 
-/**
- * Ambil hasil audit terakhir untuk dashboard.
- *
- * Mengembalikan ringkasan + daftar masalah per halaman, diurutkan dari yang
- * paling berat. Tidak mengembalikan data mentah HTML apa pun.
- */
+const singleUrlSchema = z
+  .object({
+    urlPath: z.string().trim().min(1).max(260),
+  })
+  .strict();
+
+export const auditSingleSeoUrlNow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((raw: unknown) => singleUrlSchema.parse(raw))
+  .handler(async ({ context, data }) => {
+    const ctx = context as Ctx;
+    if (!(await canSeo(ctx, "admin.dashboard.view"))) {
+      return { ok: false as const, error: "Anda tidak punya izin memeriksa URL." };
+    }
+    const baseUrl = process.env["SITE_URL"] ?? "https://app.ebrystore.my.id";
+    const { auditSinglePageDetailed } = await import("./seo-audit.server");
+    return auditSinglePageDetailed(baseUrl, data.urlPath);
+  });
+
 export const getSeoAudit = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -99,7 +123,7 @@ export const getSeoAudit = createServerFn({ method: "GET" })
         .select("url_path, issue_code, severity, detail, checked_at, ignored_at")
         .order("severity", { ascending: true })
         .order("url_path")
-        .limit(200),
+        .limit(250),
     ]);
 
     return {

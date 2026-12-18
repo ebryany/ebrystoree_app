@@ -16,6 +16,7 @@ import { Route as BantuanRouteImport } from './routes/bantuan'
 import { Route as KebijakanPrivasiRouteImport } from './routes/kebijakan-privasi'
 import { Route as KebijakanRefundRouteImport } from './routes/kebijakan-refund'
 import { Route as KeranjangRouteImport } from './routes/keranjang'
+import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SyaratKetentuanRouteImport } from './routes/syarat-ketentuan'
@@ -286,6 +287,11 @@ const KebijakanRefundRoute = KebijakanRefundRouteImport.update({
 const KeranjangRoute = KeranjangRouteImport.update({
   id: '/keranjang',
   path: '/keranjang',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
+  id: '/llms.txt',
+  path: '/llms.txt',
   getParentRoute: () => rootRouteImport,
 } as any)
 const McpRoute = McpRouteImport.update({
@@ -1601,6 +1607,7 @@ export interface FileRoutesByFullPath {
   '/kebijakan-privasi': typeof KebijakanPrivasiRoute
   '/kebijakan-refund': typeof KebijakanRefundRoute
   '/keranjang': typeof KeranjangRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/mcp': typeof McpRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/syarat-ketentuan': typeof SyaratKetentuanRoute
@@ -1846,6 +1853,7 @@ export interface FileRoutesByTo {
   '/kebijakan-privasi': typeof KebijakanPrivasiRoute
   '/kebijakan-refund': typeof KebijakanRefundRoute
   '/keranjang': typeof KeranjangRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/mcp': typeof McpRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/syarat-ketentuan': typeof SyaratKetentuanRoute
@@ -2079,6 +2087,7 @@ export interface FileRoutesById {
   '/kebijakan-privasi': typeof KebijakanPrivasiRoute
   '/kebijakan-refund': typeof KebijakanRefundRoute
   '/keranjang': typeof KeranjangRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/mcp': typeof McpRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/syarat-ketentuan': typeof SyaratKetentuanRoute
@@ -2326,6 +2335,7 @@ export interface FileRouteTypes {
     | '/kebijakan-privasi'
     | '/kebijakan-refund'
     | '/keranjang'
+    | '/llms.txt'
     | '/mcp'
     | '/sitemap.xml'
     | '/syarat-ketentuan'
@@ -2571,6 +2581,7 @@ export interface FileRouteTypes {
     | '/kebijakan-privasi'
     | '/kebijakan-refund'
     | '/keranjang'
+    | '/llms.txt'
     | '/mcp'
     | '/sitemap.xml'
     | '/syarat-ketentuan'
@@ -2803,6 +2814,7 @@ export interface FileRouteTypes {
     | '/kebijakan-privasi'
     | '/kebijakan-refund'
     | '/keranjang'
+    | '/llms.txt'
     | '/mcp'
     | '/sitemap.xml'
     | '/syarat-ketentuan'
@@ -3050,6 +3062,7 @@ export interface RootRouteChildren {
   KebijakanPrivasiRoute: typeof KebijakanPrivasiRoute
   KebijakanRefundRoute: typeof KebijakanRefundRoute
   KeranjangRoute: typeof KeranjangRoute
+  LlmsDottxtRoute: typeof LlmsDottxtRoute
   McpRoute: typeof McpRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SyaratKetentuanRoute: typeof SyaratKetentuanRoute
@@ -3164,6 +3177,13 @@ declare module '@tanstack/react-router' {
       path: '/keranjang'
       fullPath: '/keranjang'
       preLoaderRoute: typeof KeranjangRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/llms.txt': {
+      id: '/llms.txt'
+      path: '/llms.txt'
+      fullPath: '/llms.txt'
+      preLoaderRoute: typeof LlmsDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mcp': {
@@ -5366,6 +5386,7 @@ const rootRouteChildren: RootRouteChildren = {
   KebijakanPrivasiRoute: KebijakanPrivasiRoute,
   KebijakanRefundRoute: KebijakanRefundRoute,
   KeranjangRoute: KeranjangRoute,
+  LlmsDottxtRoute: LlmsDottxtRoute,
   McpRoute: McpRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SyaratKetentuanRoute: SyaratKetentuanRoute,

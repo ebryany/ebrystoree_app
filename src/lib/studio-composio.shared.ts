@@ -3,7 +3,7 @@
  * dan guard anti-spam / opt-out (isomorphic: aman di client & server).
  */
 
-export type ComposioToolkitCategory = "outreach" | "marketing" | "workspace";
+export type ComposioToolkitCategory = "outreach" | "marketing" | "workspace" | "seo_ads";
 
 export type ComposioToolkitMeta = {
   slug: string;
@@ -69,6 +69,62 @@ export const COMPOSIO_TOOLKIT_CATALOG: readonly ComposioToolkitMeta[] = [
     category: "marketing",
     description: "Posting update produk singkat dan thread peluncuran otomatis.",
     keyActions: ["TWITTER_CREATION_OF_A_POST"],
+  },
+  {
+    slug: "google_search_console",
+    label: "Google Search Console",
+    category: "seo_ads",
+    description: "Tarik kata kunci, klik, impresi, CTR, inspeksi URL, dan submit sitemap langsung ke Google.",
+    keyActions: [
+      "GOOGLE_SEARCH_CONSOLE_LIST_SITES",
+      "GOOGLE_SEARCH_CONSOLE_SEARCH_ANALYTICS_QUERY",
+      "GOOGLE_SEARCH_CONSOLE_INSPECT_URL",
+      "GOOGLE_SEARCH_CONSOLE_SUBMIT_SITEMAP",
+    ],
+  },
+  {
+    slug: "google_analytics",
+    label: "Google Analytics 4",
+    category: "seo_ads",
+    description: "Pantau pengunjung real-time, sesi organik, dan halaman terpopuler dari GA4.",
+    keyActions: [
+      "GOOGLE_ANALYTICS_LIST_PROPERTIES_FILTERED",
+      "GOOGLE_ANALYTICS_RUN_REPORT",
+      "GOOGLE_ANALYTICS_RUN_REALTIME_REPORT",
+    ],
+  },
+  {
+    slug: "googleads",
+    label: "Google Ads",
+    category: "seo_ads",
+    description: "Pantau kampanye Search/PMax, spend, klik, impresi, dan konversi lewat GAQL.",
+    keyActions: ["GOOGLEADS_LIST_SUB_ACCOUNTS", "GOOGLEADS_SEARCH_GAQL"],
+  },
+  {
+    slug: "metaads",
+    label: "Meta Ads (FB & IG)",
+    category: "seo_ads",
+    description: "Pantau performa iklan Facebook & Instagram serta Pause/Aktifkan kampanye langsung.",
+    keyActions: [
+      "METAADS_GET_AD_ACCOUNTS",
+      "METAADS_LIST_CAMPAIGNS",
+      "METAADS_GET_INSIGHTS",
+      "METAADS_SET_AD_OBJECT_STATUS",
+    ],
+  },
+  {
+    slug: "tiktok_ads",
+    label: "TikTok Ads",
+    category: "seo_ads",
+    description: "Tarik laporan kampanye, biaya iklan, tayangan, klik, dan konversi TikTok Ads.",
+    keyActions: ["TIKTOK_ADS_GET_ADVERTISER_ACCOUNTS", "TIKTOK_ADS_GET_REPORT_INTEGRATED"],
+  },
+  {
+    slug: "linkedin_ads",
+    label: "LinkedIn Ads",
+    category: "seo_ads",
+    description: "Pantau analitik kampanye iklan B2B & investor outreach pada LinkedIn Ads.",
+    keyActions: ["LINKEDIN_ADS_SEARCH_AD_ACCOUNTS", "LINKEDIN_ADS_GET_AD_ANALYTICS"],
   },
 ] as const;
 

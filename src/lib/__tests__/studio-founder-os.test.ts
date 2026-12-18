@@ -14,9 +14,15 @@ import { detectComposioKeyMode } from "@/lib/studio-composio.server";
 import { renderLightStudioBannerJpeg } from "@/lib/studio-founder-pipelines.server";
 
 describe("Studio Founder OS: Composio, Marketing Pipeline & Investor Outreach", () => {
-  it("exposes 8 official Composio toolkits, 5 Founder Playbooks, and auto-detects ck_ vs ak_ key modes", () => {
-    expect(COMPOSIO_TOOLKIT_CATALOG.length).toBe(8);
+  it("exposes 14 official Composio toolkits, 5 Founder Playbooks, and auto-detects ck_ vs ak_ key modes", () => {
+    expect(COMPOSIO_TOOLKIT_CATALOG.length).toBe(14);
     expect(ALLOWED_COMPOSIO_TOOLKIT_SLUGS.has("gmail")).toBe(true);
+    expect(ALLOWED_COMPOSIO_TOOLKIT_SLUGS.has("google_search_console")).toBe(true);
+    expect(ALLOWED_COMPOSIO_TOOLKIT_SLUGS.has("google_analytics")).toBe(true);
+    expect(ALLOWED_COMPOSIO_TOOLKIT_SLUGS.has("googleads")).toBe(true);
+    expect(ALLOWED_COMPOSIO_TOOLKIT_SLUGS.has("metaads")).toBe(true);
+    expect(ALLOWED_COMPOSIO_TOOLKIT_SLUGS.has("tiktok_ads")).toBe(true);
+    expect(ALLOWED_COMPOSIO_TOOLKIT_SLUGS.has("linkedin_ads")).toBe(true);
     expect(ALLOWED_COMPOSIO_TOOLKIT_SLUGS.has("googlesheets")).toBe(true);
     expect(ALLOWED_COMPOSIO_TOOLKIT_SLUGS.has("googledrive")).toBe(true);
     expect(ALLOWED_COMPOSIO_TOOLKIT_SLUGS.has("googlecalendar")).toBe(true);

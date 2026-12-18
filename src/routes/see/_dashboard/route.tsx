@@ -89,8 +89,8 @@ const GROWTH_NAV: Array<{
   },
   {
     to: "/see/seo",
-    label: "SEO",
-    description: "Hasil audit halaman publik dan temuan yang perlu diperbaiki.",
+    label: "SEO & Ads",
+    description: "Audit SEO, Google Search Console, GA4, serta Google/Meta/TikTok/LinkedIn Ads via Composio.",
     icon: Search,
   },
   {
