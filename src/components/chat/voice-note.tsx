@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Mic, Pause, Play, SendHorizontal, Trash2 } from "lucide-react";
+import { Loader2, Mic, Pause, Play, SendHorizontal, Trash2 } from "@/components/icons/lucide-compat";
 
 import { cn } from "@/lib/utils";
 

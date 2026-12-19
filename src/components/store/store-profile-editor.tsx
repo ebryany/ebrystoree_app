@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type SetStateAction } from "react
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ExternalLink, ImagePlus, Loader2, Store } from "lucide-react";
+import { ExternalLink, ImagePlus, Loader2, Store } from "@/components/icons/lucide-compat";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

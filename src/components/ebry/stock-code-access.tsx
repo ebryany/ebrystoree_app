@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Copy, Eye, EyeOff, KeyRound, Loader2, RefreshCw } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, KeyRound, Loader2, RefreshCw } from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";

@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, RefreshCw, Search } from "lucide-react";
+import { Loader2, RefreshCw, Search } from "@/components/icons/lucide-compat";
 
 import { fmtCompactUsd, fmtPriceUsd, shortAddr, useTrences } from "@/components/trences/trences-context";
 import type { DefiYieldPoolRow } from "@/lib/trences-apis.server";

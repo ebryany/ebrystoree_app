@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Copy, ExternalLink, Loader2, ShieldAlert, Wallet, X } from "lucide-react";
+import { Copy, ExternalLink, Loader2, ShieldAlert, Wallet, X } from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import {

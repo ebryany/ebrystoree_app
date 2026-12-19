@@ -15,7 +15,7 @@ import {
   ShieldAlert,
   SlidersHorizontal,
   TrendingUp,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { AdminError, AdminLoading } from "@/components/admin/admin-ui";

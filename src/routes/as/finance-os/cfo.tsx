@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Bot, Download, Loader2, Send, ShieldCheck, Sliders } from "lucide-react";
+import { Bot, Download, Loader2, Send, ShieldCheck, Sliders } from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";

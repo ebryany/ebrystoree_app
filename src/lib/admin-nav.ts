@@ -34,7 +34,7 @@ import {
   Wallet,
   Wrench,
   Zap,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import type { AdminBadges } from "@/lib/admin.functions";
 import type { InternalPortalKind } from "@/lib/portal-domains";

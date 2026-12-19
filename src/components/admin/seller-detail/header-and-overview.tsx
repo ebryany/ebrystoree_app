@@ -17,7 +17,7 @@ import {
   Store,
   User,
   Users,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { AdminPageHeader, Initial, StatStrip, type StatTone } from "@/components/admin/admin-ui";
 import { DetailCard, Field, StatusBadge, formatDateTime } from "@/components/admin/tx-ui";

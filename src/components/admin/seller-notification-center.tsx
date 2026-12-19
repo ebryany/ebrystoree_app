@@ -14,7 +14,7 @@ import {
   UserPlus,
   Volume2,
   VolumeX,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { useCan } from "@/components/admin/admin-ui";
 import { relativeTime } from "@/components/ebry/notification-meta";

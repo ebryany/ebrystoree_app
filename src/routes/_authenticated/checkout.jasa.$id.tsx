@@ -16,7 +16,7 @@ import {
   ShieldCheck,
   Store,
   Undo2,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";

@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Download, Mic, Music, Plus, Square, Star } from "lucide-react";
+import { Download, Mic, Music, Plus, Square, Star } from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";

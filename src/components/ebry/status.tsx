@@ -1,5 +1,5 @@
-import type { LucideIcon } from "lucide-react";
-import { AlertTriangle, CheckCircle2, Clock, Info, XCircle, Loader2 } from "lucide-react";
+import type { LucideIcon } from "@/components/icons/lucide-compat";
+import { AlertTriangle, CheckCircle2, Clock, Info, XCircle, Loader2 } from "@/components/icons/lucide-compat";
 
 import { cn } from "@/lib/utils";
 import { ORDER_STATUS_LABEL, PAYMENT_STATUS_LABEL } from "@/lib/transaction-labels";

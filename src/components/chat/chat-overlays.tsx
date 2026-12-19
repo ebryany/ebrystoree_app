@@ -24,7 +24,7 @@ import {
   X,
   ZoomIn,
   ZoomOut,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { Button } from "@/components/ui/button";
 import {

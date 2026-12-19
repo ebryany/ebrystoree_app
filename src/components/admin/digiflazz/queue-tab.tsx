@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CheckCircle2, RefreshCw, ShieldAlert, Undo2 } from "lucide-react";
+import { CheckCircle2, RefreshCw, ShieldAlert, Undo2 } from "@/components/icons/lucide-compat";
 
 import { AdminTableEmptyRow, SearchField, StatusTabs } from "@/components/admin/admin-ui";
 import {

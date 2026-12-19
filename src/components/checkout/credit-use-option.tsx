@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Wallet } from "lucide-react";
+import { Wallet } from "@/components/icons/lucide-compat";
 
 import { formatRupiah } from "@/lib/format";
 import { getMyCredit } from "@/lib/orders.functions";

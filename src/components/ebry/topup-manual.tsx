@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Check, CheckCircle2, Clock, Copy, RefreshCw, XCircle } from "lucide-react";
+import { Check, CheckCircle2, Clock, Copy, RefreshCw, XCircle } from "@/components/icons/lucide-compat";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

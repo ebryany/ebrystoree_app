@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { infiniteQueryOptions, useSuspenseInfiniteQuery } from "@tanstack/react-query";
-import { ChevronRight, Loader2, Search, X } from "lucide-react";
+import { ChevronRight, Loader2, Search, X } from "@/components/icons/lucide-compat";
 
 import { PageShell } from "@/components/page-shell";
 import { ErrorState } from "@/components/catalog-states";

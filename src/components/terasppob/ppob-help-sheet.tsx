@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, ExternalLink, ShieldCheck, X } from "lucide-react";
+import { ChevronDown, ExternalLink, ShieldCheck, X } from "@/components/icons/lucide-compat";
 
 import { EbryAppBadge } from "./ppob-icons";
 

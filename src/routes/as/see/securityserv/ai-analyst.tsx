@@ -14,7 +14,7 @@ import {
   Send,
   ShieldAlert,
   ShieldCheck,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { AdminLoading } from "@/components/admin/admin-ui";

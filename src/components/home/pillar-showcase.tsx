@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { ArrowRight, Check, CheckCheck, Heart, MessageCircle } from "lucide-react";
+import { ArrowRight, Check, CheckCheck, Heart, MessageCircle } from "@/components/icons/lucide-compat";
 
 import type { HomePillarKey } from "@/components/home/hero";
 import { HomeButton } from "@/components/home/home-astryx";

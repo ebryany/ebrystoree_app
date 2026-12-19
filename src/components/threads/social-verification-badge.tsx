@@ -1,4 +1,4 @@
-import { Award, BadgeCheck, GraduationCap, Sparkles } from "lucide-react";
+import { Award, BadgeCheck, GraduationCap, Sparkles } from "@/components/icons/lucide-compat";
 
 import {
   SOCIAL_CUSTOM_BADGE_META,

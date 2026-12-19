@@ -10,7 +10,7 @@ import {
   Loader2,
   ShieldCheck,
   TriangleAlert,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
 

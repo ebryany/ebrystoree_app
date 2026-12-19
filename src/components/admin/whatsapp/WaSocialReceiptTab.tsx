@@ -10,7 +10,7 @@ import {
   Send,
   ShieldCheck,
   XCircle,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { AdminTableEmptyRow, StatStrip } from "@/components/admin/admin-ui";

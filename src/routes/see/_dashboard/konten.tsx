@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ArrowRight, CheckCircle2, ChevronRight, ListChecks, Loader2 } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronRight, ListChecks, Loader2 } from "@/components/icons/lucide-compat";
 
 import { AdminError, AdminLoading, useCan } from "@/components/admin/admin-ui";
 import { EmptyWell, StatusPill } from "@/components/growth/primitives";

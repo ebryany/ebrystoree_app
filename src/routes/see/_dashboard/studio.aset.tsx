@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { FileAudio, Film, Image as ImageIcon, Loader2, Search, Trash2, Upload } from "lucide-react";
+import { FileAudio, Film, Image as ImageIcon, Loader2, Search, Trash2, Upload } from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { AdminError, useCan } from "@/components/admin/admin-ui";

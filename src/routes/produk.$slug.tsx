@@ -18,7 +18,7 @@ import {
   Ticket,
   UserCheck,
   Wallet,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";

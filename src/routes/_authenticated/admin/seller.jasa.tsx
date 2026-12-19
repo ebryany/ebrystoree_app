@@ -13,7 +13,7 @@ import {
   PackageCheck,
   Scale,
   Store,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { formatDateTime } from "@/components/admin/tx-ui";
 import { AdminPageHeader, useCan, ForbiddenState } from "@/components/admin/admin-ui";

@@ -10,7 +10,7 @@ import {
   Sparkles,
   Store,
   Timer,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 import { useState } from "react";
 import { toast } from "sonner";
 

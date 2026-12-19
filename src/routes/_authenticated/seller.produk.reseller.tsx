@@ -11,7 +11,7 @@ import {
   Search,
   SlidersHorizontal,
   X,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { MetaInstantIcon } from "@/components/icons/meta-icons";
 

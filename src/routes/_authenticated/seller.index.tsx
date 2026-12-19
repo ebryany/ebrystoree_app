@@ -581,17 +581,17 @@ function SellerOverview() {
 
   const store = (
     storeQ.data as
-      | {
-          store?: {
-            name?: string;
-            slug?: string;
-            status?: string;
-            logo_url?: string | null;
-            description?: string | null;
-            reseller_enabled?: boolean;
-          };
-        }
-      | undefined
+    | {
+      store?: {
+        name?: string;
+        slug?: string;
+        status?: string;
+        logo_url?: string | null;
+        description?: string | null;
+        reseller_enabled?: boolean;
+      };
+    }
+    | undefined
   )?.store;
   const isActiveStore = store?.status === "active";
   const isReseller = isActiveStore && Boolean(store?.reseller_enabled);
@@ -743,14 +743,14 @@ function SellerOverview() {
     },
     ...(isReseller
       ? [
-          {
-            label: "Tambah produk otomatis",
-            hint: "Impor katalog siap jual tanpa stok manual",
-            icon: MetaRepostIcon,
-            to: "/seller/produk/reseller",
-            badge: "Reseller",
-          },
-        ]
+        {
+          label: "Tambah produk otomatis",
+          hint: "Impor katalog siap jual tanpa stok manual",
+          icon: MetaRepostIcon,
+          to: "/seller/produk/reseller",
+          badge: "Reseller",
+        },
+      ]
       : []),
     {
       label: "Kelola jasa",

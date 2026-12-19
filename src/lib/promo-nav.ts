@@ -22,7 +22,7 @@ import {
   Send,
   Settings,
   Users,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 export type PromoBadgeKey =
   | "pendingApprovals"

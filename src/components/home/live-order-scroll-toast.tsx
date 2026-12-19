@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, Briefcase, CheckCircle2, Package, Smartphone, X } from "lucide-react";
+import { ArrowUpRight, Briefcase, CheckCircle2, Package, Smartphone, X } from "@/components/icons/lucide-compat";
 
 import {
   formatRelativeTimeId,

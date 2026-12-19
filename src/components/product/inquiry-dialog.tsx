@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, MessageCircleQuestion } from "lucide-react";
+import { Loader2, MessageCircleQuestion } from "@/components/icons/lucide-compat";
 
 import { Button } from "@/components/ui/button";
 import {

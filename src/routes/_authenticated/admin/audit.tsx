@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Eye } from "lucide-react";
+import { Eye } from "@/components/icons/lucide-compat";
 
 import {
   AdminError,

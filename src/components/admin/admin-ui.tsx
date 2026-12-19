@@ -1,6 +1,6 @@
 import { createContext, useContext, Fragment, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, ChevronRight, Search, ShieldAlert } from "lucide-react";
+import { AlertTriangle, ChevronRight, Search, ShieldAlert } from "@/components/icons/lucide-compat";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

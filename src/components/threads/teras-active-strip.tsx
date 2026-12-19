@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { BadgeCheck } from "lucide-react";
+import { BadgeCheck } from "@/components/icons/lucide-compat";
 
 import type { SuggestedCreator } from "@/lib/social-threads.shared";
 import { cn } from "@/lib/utils";

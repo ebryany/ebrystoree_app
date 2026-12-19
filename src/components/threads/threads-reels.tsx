@@ -14,7 +14,7 @@ import {
   Store,
   Volume2,
   VolumeX,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { formatRupiah } from "@/lib/format";
 import { recordReelView } from "@/lib/social-threads.functions";

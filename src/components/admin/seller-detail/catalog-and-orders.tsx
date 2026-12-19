@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, Briefcase, ExternalLink, Package } from "lucide-react";
+import { AlertTriangle, Briefcase, ExternalLink, Package } from "@/components/icons/lucide-compat";
 
 import {
   AdminError,

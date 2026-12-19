@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Card } from "@astryxdesign/core/Card";
-import { Check, Copy, Download, ShieldCheck, Smartphone } from "lucide-react";
+import { Check, Copy, Download, ShieldCheck, Smartphone } from "@/components/icons/lucide-compat";
 
 import { HomeButton } from "@/components/home/home-astryx";
 import { ANDROID_APP_RELEASE } from "@/lib/mobile-app-release";

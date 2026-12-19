@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertTriangle, Check, ChevronDown } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown } from "@/components/icons/lucide-compat";
 
 import { cn } from "@/lib/utils";
 

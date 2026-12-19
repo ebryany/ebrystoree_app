@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@/components/icons/lucide-compat";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 import { SeeAllLink, type ProductTileItem } from "@/components/ebry/product-shelf";

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowRight, Bell, Clock, Info, Megaphone, Tag, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowRight, Bell, Clock, Info, Megaphone, Tag, Wrench, type LucideIcon } from "@/components/icons/lucide-compat";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useSession } from "@/hooks/use-session";

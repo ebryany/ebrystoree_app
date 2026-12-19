@@ -1,4 +1,4 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@/components/icons/lucide-compat";
 
 import { HomeButton } from "@/components/home/home-astryx";
 

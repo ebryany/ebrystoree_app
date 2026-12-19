@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Star } from "lucide-react";
+import { Star } from "@/components/icons/lucide-compat";
 
 import { cn } from "@/lib/utils";
 

@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { CheckCircle2, Lock, Package, Trash2, UploadCloud } from "lucide-react";
+import { CheckCircle2, Lock, Package, Trash2, UploadCloud } from "@/components/icons/lucide-compat";
 
 import { useCan } from "@/components/admin/admin-ui";
 import { toSafeUiErrorMessage } from "@/lib/utils";

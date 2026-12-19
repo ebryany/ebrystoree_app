@@ -11,7 +11,7 @@ import {
   TrendingUp,
   Users,
   Wallet,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { AdminError, AdminLoading } from "@/components/admin/admin-ui";
 import {

@@ -11,7 +11,7 @@ import {
   RefreshCw,
   Send,
   Store,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { AdminError, AdminLoading, EmptyRow, SearchField } from "@/components/admin/admin-ui";
 import { getPublicWebsiteHref } from "@/lib/portal-domains";

@@ -8,7 +8,7 @@ import {
   ListChecks,
   MessagesSquare,
   Wallet,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { PageShell } from "@/components/page-shell";
 import { RouteError } from "@/components/route-fallback";

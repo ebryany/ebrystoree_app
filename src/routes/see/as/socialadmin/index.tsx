@@ -10,7 +10,7 @@ import {
   RefreshCw,
   ShieldAlert,
   Users,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import {
   formatAdminDateTime,

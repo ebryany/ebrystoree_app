@@ -15,7 +15,7 @@ import {
   Search,
   Sun,
   User,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";

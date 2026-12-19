@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronDown, Download, Search } from "lucide-react";
+import { ChevronDown, Download, Search } from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import {

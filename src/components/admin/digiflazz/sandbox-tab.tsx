@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { FlaskConical, Play, RefreshCw } from "lucide-react";
+import { FlaskConical, Play, RefreshCw } from "@/components/icons/lucide-compat";
 
 import { AdminTableEmptyRow } from "@/components/admin/admin-ui";
 import { DetailCard } from "@/components/admin/tx-ui";

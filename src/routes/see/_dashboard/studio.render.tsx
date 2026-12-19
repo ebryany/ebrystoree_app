@@ -1,7 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Layers, RotateCcw, XCircle } from "lucide-react";
+import { Layers, RotateCcw, XCircle } from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import type { LucideIcon } from "lucide-react";
-import { ChevronRight, Package } from "lucide-react";
+import type { LucideIcon } from "@/components/icons/lucide-compat";
+import { ChevronRight, Package } from "@/components/icons/lucide-compat";
 import type { ComponentType, ReactNode } from "react";
 
 import { InlineToasts } from "@/components/ebry/inline-toasts";

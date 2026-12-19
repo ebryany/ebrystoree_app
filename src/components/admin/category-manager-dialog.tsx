@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Pencil } from "lucide-react";
+import { Check, Pencil } from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";

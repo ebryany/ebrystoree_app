@@ -11,7 +11,7 @@ import {
   RefreshCw,
   Scale,
   Wallet,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";

@@ -9,7 +9,7 @@ import {
   Loader2,
   Share2,
   X,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { formatRupiah } from "@/lib/format";
 import { buildPublicThreadUrl, type ThreadPostItem } from "@/lib/social-threads.shared";

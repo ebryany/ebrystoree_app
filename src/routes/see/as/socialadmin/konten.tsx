@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Film, Pin, PinOff, RotateCcw, Search, Trash2 } from "lucide-react";
+import { Film, Pin, PinOff, RotateCcw, Search, Trash2 } from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { AdminLoading } from "@/components/admin/admin-ui";

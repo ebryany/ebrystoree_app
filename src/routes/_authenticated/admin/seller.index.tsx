@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Check, ChevronLeft, ChevronRight, Search, Store, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Search, Store, X } from "@/components/icons/lucide-compat";
 
 import {
   AdminError,

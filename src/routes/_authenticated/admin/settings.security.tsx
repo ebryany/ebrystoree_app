@@ -14,7 +14,7 @@ import {
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import {
   AdminError,

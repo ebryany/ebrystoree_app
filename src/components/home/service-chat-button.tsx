@@ -5,7 +5,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Loader2, MessagesSquare } from "lucide-react";
+import { Loader2, MessagesSquare } from "@/components/icons/lucide-compat";
 
 import { Button } from "@/components/ui/button";
 import {

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronRight, RefreshCw } from "lucide-react";
+import { ChevronRight, RefreshCw } from "@/components/icons/lucide-compat";
 
 import { AdminError, AdminLoading, ForbiddenState, useAccess } from "@/components/admin/admin-ui";
 import { StatusBadge, formatDateTime } from "@/components/admin/tx-ui";

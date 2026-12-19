@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowUpRight, Package, ShoppingBag, Store } from "lucide-react";
+import { ArrowUpRight, Package, ShoppingBag, Store } from "@/components/icons/lucide-compat";
 
 import { openQuickCheckout } from "@/components/ebry/quick-checkout-sheet";
 import { listProductShelves, type ShelfProduct } from "@/lib/catalog.functions";

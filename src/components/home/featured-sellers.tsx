@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowRight, Star } from "lucide-react";
+import { ArrowRight, Star } from "@/components/icons/lucide-compat";
 
 import { OnlineDot, PresenceLabel } from "@/components/ebry/online-status";
 import { HomeButton } from "@/components/home/home-astryx";

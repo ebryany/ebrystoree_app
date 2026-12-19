@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Store } from "lucide-react";
+import { Store } from "@/components/icons/lucide-compat";
 
 import { getMyStore } from "@/lib/seller.functions";
 

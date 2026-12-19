@@ -2,6 +2,12 @@
 
 ## Belum dirilis
 
+### Library Ikon Original Precision Duotone `@ebrystore/icons` untuk Seluruh Website (`ebrystore-20261219-02`)
+
+- **Library 200 ikon original ([src/components/icons/ebry](src/components/icons/ebry))**: digambar dengan skill [`sergiobanhos/generate-icons`](https://github.com/sergiobanhos/generate-icons) (terpasang di `.agents/skills/generate-icons`) dalam gaya Precision Duotone (grid 24, live area 20, radius 2.6 / 1.1) yang diturunkan dari token Ebrystore (Manrope, radius 12px, Electric Lime `#C6F432`, Porcelain / Obsidian). Sumber `icons.json` + `icon-style.json`, komponen React tree-shakeable, `svg/`, `sprite.svg`, `catalog.html`, `manifest.json`; lulus `validate.py --strict` (0 error, 0 warning).
+- **Migrasi 100% ikon website**: 314 file yang mengimpor `lucide-react` kini memakai [lucide-compat.tsx](src/components/icons/lucide-compat.tsx) (246 nama dipetakan ke library baru) dan [meta-icons.tsx](src/components/icons/meta-icons.tsx) (127 ikon `Meta*Icon`, sebelumnya Phosphor) dipetakan ke library yang sama. Tidak ada lagi ikon lucide / Phosphor yang dirender di `src/`. Ikon berwarna `currentColor` (detail 100%, body 30%); prop `active` menebalkan body, dan item navigasi Seller aktif memakai body Electric Lime.
+- **Verifikasi**: `tsc --noEmit` tidak menambah error baru (sisa error sudah ada sebelumnya pada `seo-*` dan `digiflazz-runtime`), tes kontrak Seller lulus.
+
 ### Redesain Dashboard Seller ke Tema Dark Precision SaaS (Astryx Neutral + Electric Lime & Ikon Meta) (`ebrystore-20261219-01`)
 
 - **Fondasi Tema Dark Precision SaaS & Shell Seller ([seller.tsx](src/routes/_authenticated/seller.tsx), [seller-sidebar.tsx](src/components/seller/seller-sidebar.tsx), [seller-bottom-nav.tsx](src/components/seller/seller-bottom-nav.tsx), [seller-ui.tsx](src/components/seller/seller-ui.tsx), [meta-icons.tsx](src/components/icons/meta-icons.tsx), [styles.css](src/styles.css))**:

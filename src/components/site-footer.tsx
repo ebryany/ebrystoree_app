@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, ShoppingBag } from "lucide-react";
+import { ArrowUpRight, ShoppingBag } from "@/components/icons/lucide-compat";
 
 import { useSession } from "@/hooks/use-session";
 import { useSiteNav, useWebsiteSettings } from "@/hooks/use-website-settings";

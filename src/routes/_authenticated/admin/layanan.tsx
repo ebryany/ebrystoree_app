@@ -14,7 +14,7 @@ import {
   Trash2,
   Upload,
   Undo2,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import {

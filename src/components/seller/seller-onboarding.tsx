@@ -14,7 +14,7 @@ import {
   Store,
   TriangleAlert,
   Wallet,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import {
   SellerAlertBanner,

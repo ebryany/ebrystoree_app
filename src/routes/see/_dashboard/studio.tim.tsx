@@ -1,7 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { BookOpen, CheckCircle2, Users } from "lucide-react";
+import { BookOpen, CheckCircle2, Users } from "@/components/icons/lucide-compat";
 
 import { Button } from "@/components/ui/button";
 import { AdminLoading } from "@/components/admin/admin-ui";

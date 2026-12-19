@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy } from "@/components/icons/lucide-compat";
 import { cn, safeExternalHref, safeInternalPath } from "@/lib/utils";
 import { getPublicWebsiteHref } from "@/lib/portal-domains";
 

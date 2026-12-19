@@ -10,7 +10,7 @@ import {
   ShieldAlert,
   TrendingUp,
   Wallet,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 import {
   Bar,
   BarChart,

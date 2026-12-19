@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "@/components/icons/lucide-compat";
 
 import { PageShell } from "@/components/page-shell";
 import { ArticleContent, extractArticleHeadings } from "@/components/ebry/article-content";

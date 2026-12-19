@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Calculator, Download, Landmark, Plus, Printer, Scale, TrendingUp } from "lucide-react";
+import { Calculator, Download, Landmark, Plus, Printer, Scale, TrendingUp } from "@/components/icons/lucide-compat";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { toast } from "sonner";
 import { Badge } from "@astryxdesign/core/Badge";

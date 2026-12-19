@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Video } from "lucide-react";
+import { Video } from "@/components/icons/lucide-compat";
 
 import {
   MetaCaretDownIcon,
@@ -355,7 +355,7 @@ function ServiceCard({
         ) : listing.media[0] ? (
           <Video className="size-7 text-muted-foreground" aria-hidden="true" />
         ) : (
-          <FileText className="size-7 text-muted-foreground" aria-hidden="true" />
+          <MetaFileTextIcon className="size-7 text-muted-foreground" aria-hidden="true" />
         )}
         <span className="absolute left-2.5 top-2.5">
           <StatusPill
@@ -433,7 +433,7 @@ function ServiceCard({
           aria-expanded={open}
           className="flex min-h-11 w-full items-center gap-2 border-t border-border/70 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
         >
-          <ChevronDown
+          <MetaCaretDownIcon
             className={cn(
               "size-4 shrink-0 transition-transform duration-200 motion-reduce:transition-none",
               open && "rotate-180",

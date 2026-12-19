@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ExternalLink, ShieldAlert, ShieldCheck, Wallet } from "lucide-react";
+import { ExternalLink, ShieldAlert, ShieldCheck, Wallet } from "@/components/icons/lucide-compat";
 
 import { AdminError, AdminLoading } from "@/components/admin/admin-ui";
 import {

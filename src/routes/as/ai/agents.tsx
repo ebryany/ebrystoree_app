@@ -29,7 +29,7 @@ import {
   SlidersHorizontal,
   Smartphone,
   Wrench,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { useCan } from "@/components/admin/admin-ui";

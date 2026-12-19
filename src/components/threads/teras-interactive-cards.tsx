@@ -6,7 +6,7 @@ import {
   EyeOff,
   MoveHorizontal,
   Ticket,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import type {
   ThreadBeforeAfterPayload,

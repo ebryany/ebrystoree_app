@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@/components/icons/lucide-compat";
 
 import { ShelfArrows, type ProductTileItem } from "@/components/ebry/product-shelf";
 import { HomeButton } from "@/components/home/home-astryx";

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { PackageOpen, TriangleAlert } from "lucide-react";
+import { PackageOpen, TriangleAlert } from "@/components/icons/lucide-compat";
 
 function Shimmer({ className }: { className?: string }) {
   return <div className={`animate-pulse rounded-md bg-muted ${className ?? ""}`} />;

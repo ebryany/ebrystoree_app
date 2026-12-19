@@ -12,7 +12,7 @@ import {
   Plus,
   Search,
   Trash2,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { AdminError, AdminLoading, useCan } from "@/components/admin/admin-ui";
 import { EmptyWell, SectionCard, StatusPill } from "@/components/growth/primitives";

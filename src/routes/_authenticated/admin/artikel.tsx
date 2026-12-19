@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ExternalLink, Eye, EyeOff, Pencil, Plus, Trash2 } from "lucide-react";
+import { ExternalLink, Eye, EyeOff, Pencil, Plus, Trash2 } from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import {

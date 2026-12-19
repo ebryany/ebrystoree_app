@@ -25,7 +25,7 @@ import {
   Volume2,
   VolumeX,
   X,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { openMiniChat } from "@/components/chat/mini-chat-dock";
 import { openQuickCheckout } from "@/components/ebry/quick-checkout-sheet";

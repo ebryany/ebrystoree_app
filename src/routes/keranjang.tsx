@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowRight, ShoppingCart, Store, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowRight, ShoppingCart, Store, Trash2, TriangleAlert } from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { PageShell } from "@/components/page-shell";

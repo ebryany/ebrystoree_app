@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   Trash2,
   Zap,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { DetailCard } from "@/components/admin/tx-ui";
 import {

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Camera, Loader2, Pencil, Trash2, UserRound } from "lucide-react";
+import { Camera, Loader2, Pencil, Trash2, UserRound } from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";

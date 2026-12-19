@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ExternalLink, Loader2, RefreshCw, Trash2 } from "lucide-react";
+import { ExternalLink, Loader2, RefreshCw, Trash2 } from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { fmtCompactUsd, shortAddr, useTrences } from "@/components/trences/trences-context";

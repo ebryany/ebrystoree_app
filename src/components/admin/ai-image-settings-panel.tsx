@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { CheckCircle2, Eye, EyeOff, ImageIcon, Loader2, PlugZap } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, ImageIcon, Loader2, PlugZap } from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 import { toSafeUiErrorMessage } from "@/lib/utils";
 

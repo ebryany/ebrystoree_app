@@ -13,7 +13,7 @@ import {
   Store,
   X,
   ZoomIn,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { HomeButton } from "@/components/home/home-astryx";
 import {

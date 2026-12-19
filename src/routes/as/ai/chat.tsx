@@ -31,7 +31,7 @@ import {
   SlidersHorizontal,
   Trash2,
   X,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { AiMarkdown } from "@/components/ai-system/ai-markdown";

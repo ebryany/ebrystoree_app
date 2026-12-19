@@ -1,0 +1,6321 @@
+{
+ "package": {
+  "name": "@ebrystore/icons",
+  "version": "1.0.0"
+ },
+ "framework": "react",
+ "style": "./icon-style.json",
+ "icons": [
+  {
+   "name": "arrow-right",
+   "label": "Panah kanan",
+   "group": "navigation",
+   "tags": [
+    "arrow right"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5 12h14",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M13.6 6.6L19 12l-5.4 5.4",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "arrow-left",
+   "label": "Panah kiri",
+   "group": "navigation",
+   "tags": [
+    "arrow left"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M19 12H5",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M10.4 6.6L5 12l5.4 5.4",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "arrow-up",
+   "label": "Panah atas",
+   "group": "navigation",
+   "tags": [
+    "arrow up"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 19V5",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M6.6 10.4L12 5l5.4 5.4",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "arrow-down",
+   "label": "Panah bawah",
+   "group": "navigation",
+   "tags": [
+    "arrow down"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 5v14",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M6.6 13.6L12 19l5.4-5.4",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "arrow-up-right",
+   "label": "Panah kanan atas",
+   "group": "navigation",
+   "tags": [
+    "arrow up right"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M7 17L17 7",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.8 7H17v8.2",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "arrow-down-left",
+   "label": "Panah kiri bawah",
+   "group": "navigation",
+   "tags": [
+    "arrow down left"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M17 7L7 17",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M15.2 17H7V8.8",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "arrows-left-right",
+   "label": "Tukar arah",
+   "group": "navigation",
+   "tags": [
+    "arrows left right"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.6 8h14.8",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M15.6 4.4L19.4 8l-3.8 3.6",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M19.4 16H4.6",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.4 12.4L4.6 16l3.8 3.6",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "download",
+   "label": "Unduh",
+   "group": "navigation",
+   "tags": [
+    "download"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 4.6v10",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M7.6 10.6l4.4 4.4 4.4-4.4",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5 19.4h14",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "upload",
+   "label": "Unggah",
+   "group": "navigation",
+   "tags": [
+    "upload"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 15V5",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M7.6 9l4.4-4.4L16.4 9",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5 19.4h14",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "chevron-right",
+   "label": "Panah lipat kanan",
+   "group": "navigation",
+   "tags": [
+    "chevron right"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M9.5 5.6l6.4 6.4-6.4 6.4",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "chevron-left",
+   "label": "Panah lipat kiri",
+   "group": "navigation",
+   "tags": [
+    "chevron left"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M14.5 5.6L8.1 12l6.4 6.4",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "chevron-up",
+   "label": "Panah lipat atas",
+   "group": "navigation",
+   "tags": [
+    "chevron up"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5.6 14.5L12 8.1l6.4 6.4",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "chevron-down",
+   "label": "Panah lipat bawah",
+   "group": "navigation",
+   "tags": [
+    "chevron down"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5.6 9.5l6.4 6.4 6.4-6.4",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "check",
+   "label": "Centang",
+   "group": "navigation",
+   "tags": [
+    "check"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5.4 12.6l4.4 4.4L18.6 7.8",
+     "bar": 2.6
+    }
+   ]
+  },
+  {
+   "name": "check-check",
+   "label": "Centang ganda",
+   "group": "navigation",
+   "tags": [
+    "check check"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.2 12.8l3.6 3.6 7.8-7.8",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12.6 16.2l.8.8 7.2-7.4",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "x",
+   "label": "Tutup",
+   "group": "navigation",
+   "tags": [
+    "x"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M6.6 6.6l10.8 10.8",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M17.4 6.6L6.6 17.4",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "plus",
+   "label": "Tambah",
+   "group": "navigation",
+   "tags": [
+    "plus"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 5.6v12.8",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5.6 12h12.8",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "minus",
+   "label": "Kurangi",
+   "group": "navigation",
+   "tags": [
+    "minus"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5.6 12h12.8",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "menu",
+   "label": "Menu",
+   "group": "navigation",
+   "tags": [
+    "menu"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.6 7h14.8",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.6 12h14.8",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.6 17h14.8",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "more-horizontal",
+   "label": "Lainnya",
+   "group": "navigation",
+   "tags": [
+    "more horizontal"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 5.6,
+     "cy": 12,
+     "r": 1.9
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 1.9
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 18.4,
+     "cy": 12,
+     "r": 1.9
+    }
+   ]
+  },
+  {
+   "name": "more-vertical",
+   "label": "Lainnya vertikal",
+   "group": "navigation",
+   "tags": [
+    "more vertical"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 5.6,
+     "r": 1.9
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 1.9
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 18.4,
+     "r": 1.9
+    }
+   ]
+  },
+  {
+   "name": "grip-vertical",
+   "label": "Pegangan geser",
+   "group": "navigation",
+   "tags": [
+    "grip vertical"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 9,
+     "cy": 6,
+     "r": 1.4
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 15,
+     "cy": 6,
+     "r": 1.4
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 9,
+     "cy": 12,
+     "r": 1.4
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 15,
+     "cy": 12,
+     "r": 1.4
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 9,
+     "cy": 18,
+     "r": 1.4
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 15,
+     "cy": 18,
+     "r": 1.4
+    }
+   ]
+  },
+  {
+   "name": "maximize",
+   "label": "Perbesar",
+   "group": "navigation",
+   "tags": [
+    "maximize"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M14.6 4.6h4.8v4.8",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M19.4 4.6l-6 6",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M9.4 19.4H4.6v-4.8",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.6 19.4l6-6",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "move-horizontal",
+   "label": "Geser horizontal",
+   "group": "navigation",
+   "tags": [
+    "move horizontal"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.6 12h14.8",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8 8.6L4.6 12 8 15.4",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M16 8.6l3.4 3.4-3.4 3.4",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "panel-left",
+   "label": "Panel kiri",
+   "group": "navigation",
+   "tags": [
+    "panel left"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 3,
+     "y": 4,
+     "width": 18,
+     "height": 16,
+     "rx": 3
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M6 4h3.4v16H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z"
+    }
+   ]
+  },
+  {
+   "name": "panel-left-close",
+   "label": "Tutup panel kiri",
+   "group": "navigation",
+   "tags": [
+    "panel left close"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 3,
+     "y": 4,
+     "width": 18,
+     "height": 16,
+     "rx": 3
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M6 4h3.4v16H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M16.6 9.6L14.2 12l2.4 2.4",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "panel-left-open",
+   "label": "Buka panel kiri",
+   "group": "navigation",
+   "tags": [
+    "panel left open"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 3,
+     "y": 4,
+     "width": 18,
+     "height": 16,
+     "rx": 3
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M6 4h3.4v16H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M13.8 9.6l2.4 2.4-2.4 2.4",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "panel-right",
+   "label": "Panel kanan",
+   "group": "navigation",
+   "tags": [
+    "panel right"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 3,
+     "y": 4,
+     "width": 18,
+     "height": 16,
+     "rx": 3
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M18 4h-3.4v16H18a3 3 0 0 0 3-3V7a3 3 0 0 0-3-3z"
+    }
+   ]
+  },
+  {
+   "name": "home",
+   "label": "Beranda",
+   "group": "navigation",
+   "tags": [
+    "home"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 4,
+     "y": 10,
+     "width": 16,
+     "height": 12,
+     "rx": 3
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M10.7 2.5a2 2 0 0 1 2.6 0l8 6.6c.7.6.3 1.9-.65 1.9H3.35c-.95 0-1.35-1.3-.65-1.9z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M10 22v-4a2 2 0 0 1 4 0v4z"
+    }
+   ]
+  },
+  {
+   "name": "search",
+   "label": "Cari",
+   "group": "navigation",
+   "tags": [
+    "search"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 10.6,
+     "cy": 10.6,
+     "r": 7.6
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M10.6 3a7.6 7.6 0 1 0 0 15.2 7.6 7.6 0 0 0 0-15.2zm0 2.5a5.1 5.1 0 1 1 0 10.2 5.1 5.1 0 0 1 0-10.2z",
+     "fillRule": "evenodd"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M16.2 16.2l4.4 4.4",
+     "bar": 2.6
+    }
+   ]
+  },
+  {
+   "name": "zoom-in",
+   "label": "Perbesar tampilan",
+   "group": "navigation",
+   "tags": [
+    "zoom in"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 10.6,
+     "cy": 10.6,
+     "r": 7.6
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M10.6 3a7.6 7.6 0 1 0 0 15.2 7.6 7.6 0 0 0 0-15.2zm0 2.5a5.1 5.1 0 1 1 0 10.2 5.1 5.1 0 0 1 0-10.2z",
+     "fillRule": "evenodd"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M16.2 16.2l4.4 4.4",
+     "bar": 2.6
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M10.6 8.2v4.8",
+     "bar": 1.8
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.2 10.6H13",
+     "bar": 1.8
+    }
+   ]
+  },
+  {
+   "name": "zoom-out",
+   "label": "Perkecil tampilan",
+   "group": "navigation",
+   "tags": [
+    "zoom out"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 10.6,
+     "cy": 10.6,
+     "r": 7.6
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M10.6 3a7.6 7.6 0 1 0 0 15.2 7.6 7.6 0 0 0 0-15.2zm0 2.5a5.1 5.1 0 1 1 0 10.2 5.1 5.1 0 0 1 0-10.2z",
+     "fillRule": "evenodd"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M16.2 16.2l4.4 4.4",
+     "bar": 2.6
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.2 10.6H13",
+     "bar": 1.8
+    }
+   ]
+  },
+  {
+   "name": "loader",
+   "label": "Memuat",
+   "group": "navigation",
+   "tags": [
+    "loader"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 10
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 3.6a8.4 8.4 0 0 1 8.4 8.4",
+     "bar": 2.6
+    }
+   ]
+  },
+  {
+   "name": "refresh",
+   "label": "Segarkan",
+   "group": "navigation",
+   "tags": [
+    "refresh"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5.4 11.2A6.8 6.8 0 0 1 17 7",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M17.6 3.8v3.9h-3.9",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M18.6 12.8A6.8 6.8 0 0 1 7 17",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M6.4 20.2v-3.9h3.9",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "rotate-ccw",
+   "label": "Putar balik",
+   "group": "navigation",
+   "tags": [
+    "rotate ccw"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5.2 12.4a7 7 0 1 0 2.2-5.1",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5.4 3.8v4.2h4.2",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "history",
+   "label": "Riwayat",
+   "group": "navigation",
+   "tags": [
+    "history"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5.2 12.4a7 7 0 1 0 2.2-5.1",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5.4 3.8v4.2h4.2",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 8.6v3.8l2.6 1.6",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "log-out",
+   "label": "Keluar",
+   "group": "navigation",
+   "tags": [
+    "log out"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 3,
+     "y": 3,
+     "width": 11,
+     "height": 18,
+     "rx": 3
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M10.6 12H20",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M17 8.8l3.2 3.2-3.2 3.2",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "external-link",
+   "label": "Tautan luar",
+   "group": "navigation",
+   "tags": [
+    "external link"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 3,
+     "y": 6.4,
+     "width": 14.6,
+     "height": 14.6,
+     "rx": 3.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M13 4h7v7",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M20 4l-8.4 8.4",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "compass",
+   "label": "Jelajah",
+   "group": "navigation",
+   "tags": [
+    "compass"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 10
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M16 8l-2 5.9L8 16l2-5.9z"
+    }
+   ]
+  },
+  {
+   "name": "layout-dashboard",
+   "label": "Dasbor",
+   "group": "navigation",
+   "tags": [
+    "layout dashboard"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 3.5,
+     "y": 3.5,
+     "width": 7.5,
+     "height": 10,
+     "rx": 2.2
+    },
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 13,
+     "y": 3.5,
+     "width": 7.5,
+     "height": 5.5,
+     "rx": 2.2
+    },
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 3.5,
+     "y": 15.5,
+     "width": 7.5,
+     "height": 5,
+     "rx": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 13,
+     "y": 11,
+     "width": 7.5,
+     "height": 9.5,
+     "rx": 2.2
+    }
+   ]
+  },
+  {
+   "name": "layout-grid",
+   "label": "Kisi",
+   "group": "navigation",
+   "tags": [
+    "layout grid"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 3.5,
+     "y": 3.5,
+     "width": 7.5,
+     "height": 7.5,
+     "rx": 2.2
+    },
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 13,
+     "y": 3.5,
+     "width": 7.5,
+     "height": 7.5,
+     "rx": 2.2
+    },
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 3.5,
+     "y": 13,
+     "width": 7.5,
+     "height": 7.5,
+     "rx": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 13,
+     "y": 13,
+     "width": 7.5,
+     "height": 7.5,
+     "rx": 2.2
+    }
+   ]
+  },
+  {
+   "name": "layers",
+   "label": "Lapisan",
+   "group": "navigation",
+   "tags": [
+    "layers"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M3 11.6l9 4.5 9-4.5v2.6l-9 4.5-9-4.5z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 2.8l9 4.5-9 4.5-9-4.5z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M3.8 16.8L12 20.8l8.2-4",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "globe",
+   "label": "Dunia",
+   "group": "navigation",
+   "tags": [
+    "globe"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 10
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M3.4 12h17.2",
+     "bar": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 3.6c2.2 2.2 3.4 5.2 3.4 8.4s-1.2 6.2-3.4 8.4c-2.2-2.2-3.4-5.2-3.4-8.4S9.8 5.8 12 3.6z",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "map-pin",
+   "label": "Lokasi",
+   "group": "navigation",
+   "tags": [
+    "map pin"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M12 2.5a7.2 7.2 0 0 1 7.2 7.2c0 5-4.6 9.4-6.7 11.4a.8.8 0 0 1-1 0C9.4 19.1 4.8 14.7 4.8 9.7A7.2 7.2 0 0 1 12 2.5z"
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 9.7,
+     "r": 2.8
+    }
+   ]
+  },
+  {
+   "name": "check-circle",
+   "label": "Berhasil",
+   "group": "status",
+   "tags": [
+    "check circle"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 10
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M7.8 12.3l2.8 2.8 5.6-5.6",
+     "bar": 2.6
+    }
+   ]
+  },
+  {
+   "name": "x-circle",
+   "label": "Gagal",
+   "group": "status",
+   "tags": [
+    "x circle"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 10
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M9 9l6 6",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M15 9l-6 6",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "alert-circle",
+   "label": "Peringatan",
+   "group": "status",
+   "tags": [
+    "alert circle"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 10
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 7.2v5.4",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 16.4,
+     "r": 1.4
+    }
+   ]
+  },
+  {
+   "name": "alert-triangle",
+   "label": "Waspada",
+   "group": "status",
+   "tags": [
+    "alert triangle"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M10.2 3.8a2.1 2.1 0 0 1 3.6 0l8 13.9A2.1 2.1 0 0 1 20 20.8H4a2.1 2.1 0 0 1-1.8-3.1z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 9.4v4.6",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 17.2,
+     "r": 1.3
+    }
+   ]
+  },
+  {
+   "name": "info",
+   "label": "Informasi",
+   "group": "status",
+   "tags": [
+    "info"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 10
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 7.9,
+     "r": 1.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 11.4v5.4",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "help-circle",
+   "label": "Bantuan",
+   "group": "status",
+   "tags": [
+    "help circle"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 10
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M9.4 9.6a2.7 2.7 0 1 1 3.9 2.4c-.9.5-1.3 1.1-1.3 1.9",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 17,
+     "r": 1.3
+    }
+   ]
+  },
+  {
+   "name": "pause-circle",
+   "label": "Jeda",
+   "group": "status",
+   "tags": [
+    "pause circle"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 10
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M10 9v6",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M14 9v6",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "play-circle",
+   "label": "Putar",
+   "group": "status",
+   "tags": [
+    "play circle"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 10
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M10.2 8.6v6.8a.7.7 0 0 0 1.07.6l5.4-3.4a.7.7 0 0 0 0-1.2l-5.4-3.4a.7.7 0 0 0-1.07.6z"
+    }
+   ]
+  },
+  {
+   "name": "plus-circle",
+   "label": "Tambah lingkaran",
+   "group": "status",
+   "tags": [
+    "plus circle"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 10
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 8v8",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8 12h8",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "ban",
+   "label": "Dilarang",
+   "group": "status",
+   "tags": [
+    "ban"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 10
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0zM4.2 12a7.8 7.8 0 1 0 15.6 0a7.8 7.8 0 1 0 -15.6 0z",
+     "fillRule": "evenodd"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M6.8 6.8l10.4 10.4",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "circle",
+   "label": "Lingkaran",
+   "group": "status",
+   "tags": [
+    "circle"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 9.5
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M2.5 12a9.5 9.5 0 1 0 19 0a9.5 9.5 0 1 0 -19 0zM4.4 12a7.6 7.6 0 1 0 15.2 0a7.6 7.6 0 1 0 -15.2 0z",
+     "fillRule": "evenodd"
+    }
+   ]
+  },
+  {
+   "name": "square",
+   "label": "Kotak",
+   "group": "status",
+   "tags": [
+    "square"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 4,
+     "y": 4,
+     "width": 16,
+     "height": 16,
+     "rx": 3.2
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 8,
+     "y": 8,
+     "width": 8,
+     "height": 8,
+     "rx": 1.6
+    }
+   ]
+  },
+  {
+   "name": "badge-check",
+   "label": "Terverifikasi",
+   "group": "trust",
+   "tags": [
+    "badge check"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 3,
+     "y": 3,
+     "width": 18,
+     "height": 18,
+     "rx": 7
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8 12.2l2.8 2.8 5.2-5.6",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "shield",
+   "label": "Perisai",
+   "group": "trust",
+   "tags": [
+    "shield"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M12 2.5l7.8 2.8a1.4 1.4 0 0 1 .9 1.3v4.9c0 4.9-3.2 8.7-8.1 10.1a2 2 0 0 1-1.2 0c-4.9-1.4-8.1-5.2-8.1-10.1V6.6a1.4 1.4 0 0 1 .9-1.3z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M9 12l3 3 3-3",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "shield-check",
+   "label": "Escrow & Keamanan",
+   "group": "trust",
+   "tags": [
+    "shield check"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M12 2.5l7.8 2.8a1.4 1.4 0 0 1 .9 1.3v4.9c0 4.9-3.2 8.7-8.1 10.1a2 2 0 0 1-1.2 0c-4.9-1.4-8.1-5.2-8.1-10.1V6.6a1.4 1.4 0 0 1 .9-1.3z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.3 12.1l2.5 2.5 5-5.2",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "shield-alert",
+   "label": "Perisai waspada",
+   "group": "trust",
+   "tags": [
+    "shield alert"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M12 2.5l7.8 2.8a1.4 1.4 0 0 1 .9 1.3v4.9c0 4.9-3.2 8.7-8.1 10.1a2 2 0 0 1-1.2 0c-4.9-1.4-8.1-5.2-8.1-10.1V6.6a1.4 1.4 0 0 1 .9-1.3z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 8.4v4",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 15.6,
+     "r": 1.3
+    }
+   ]
+  },
+  {
+   "name": "shield-off",
+   "label": "Perisai nonaktif",
+   "group": "trust",
+   "tags": [
+    "shield off"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M12 2.5l7.8 2.8a1.4 1.4 0 0 1 .9 1.3v4.9c0 4.9-3.2 8.7-8.1 10.1a2 2 0 0 1-1.2 0c-4.9-1.4-8.1-5.2-8.1-10.1V6.6a1.4 1.4 0 0 1 .9-1.3z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M6.2 5.4l11.6 12.8",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "lock",
+   "label": "Kunci",
+   "group": "trust",
+   "tags": [
+    "lock"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 4.5,
+     "y": 10.5,
+     "width": 15,
+     "height": 11,
+     "rx": 3.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8 10.5V7.6a4 4 0 0 1 8 0v2.9",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 15.6,
+     "r": 1.7
+    }
+   ]
+  },
+  {
+   "name": "unlock",
+   "label": "Buka kunci",
+   "group": "trust",
+   "tags": [
+    "unlock"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 4.5,
+     "y": 10.5,
+     "width": 15,
+     "height": 11,
+     "rx": 3.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8 10.5V7.6a4 4 0 0 1 7.6-1.7",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 15.6,
+     "r": 1.7
+    }
+   ]
+  },
+  {
+   "name": "key",
+   "label": "Kunci akses",
+   "group": "trust",
+   "tags": [
+    "key"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 8.4,
+     "cy": 15.6,
+     "r": 5.8
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12.8 11.2L20 4",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M16.4 7.6l2.4 2.4",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 8,
+     "cy": 16,
+     "r": 2
+    }
+   ]
+  },
+  {
+   "name": "eye",
+   "label": "Lihat",
+   "group": "trust",
+   "tags": [
+    "eye"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M2.5 12S6 5.2 12 5.2 21.5 12 21.5 12 18 18.8 12 18.8 2.5 12 2.5 12z"
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 3.2
+    }
+   ]
+  },
+  {
+   "name": "eye-off",
+   "label": "Sembunyikan",
+   "group": "trust",
+   "tags": [
+    "eye off"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M2.5 12S6 5.2 12 5.2 21.5 12 21.5 12 18 18.8 12 18.8 2.5 12 2.5 12z"
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 3.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.8 4.8l14.4 14.4",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "flag",
+   "label": "Bendera",
+   "group": "trust",
+   "tags": [
+    "flag"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M5.5 4.4h11.6a1 1 0 0 1 .8 1.6l-1.9 2.6 1.9 2.6a1 1 0 0 1-.8 1.6H5.5z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5.5 3.8v16.4",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "award",
+   "label": "Penghargaan",
+   "group": "trust",
+   "tags": [
+    "award"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 9.4,
+     "r": 6.8
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 9.4,
+     "r": 2.6
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.4 14.6L7 21.4l5-2.6 5 2.6-1.4-6.8z"
+    }
+   ]
+  },
+  {
+   "name": "crown",
+   "label": "Mahkota",
+   "group": "trust",
+   "tags": [
+    "crown"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M3.5 8.5l4.6 4 3.9-6.3 3.9 6.3 4.6-4-1.8 10H5.3z"
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 5,
+     "y": 19.4,
+     "width": 14,
+     "height": 2.4,
+     "rx": 1.2
+    }
+   ]
+  },
+  {
+   "name": "store",
+   "label": "Toko & Etalase",
+   "group": "commerce",
+   "tags": [
+    "store"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M4 9.5h16v9.8a2.2 2.2 0 0 1-2.2 2.2H6.2A2.2 2.2 0 0 1 4 19.3z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.8 3h14.4a1.6 1.6 0 0 1 1.5 1.05l1.1 3.35A2.1 2.1 0 0 1 19.8 10H4.2a2.1 2.1 0 0 1-2-2.6l1.1-3.35A1.6 1.6 0 0 1 4.8 3z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M9.6 21.5v-5.2a2.4 2.4 0 0 1 4.8 0v5.2z"
+    }
+   ]
+  },
+  {
+   "name": "shopping-bag",
+   "label": "Tas belanja",
+   "group": "commerce",
+   "tags": [
+    "shopping bag"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M5.2 7.5h13.6a1.2 1.2 0 0 1 1.2 1.1l.9 10.4a2.5 2.5 0 0 1-2.5 2.7H5.6A2.5 2.5 0 0 1 3.1 19l.9-10.4a1.2 1.2 0 0 1 1.2-1.1z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.6 10V6.9a3.4 3.4 0 0 1 6.8 0V10",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "shopping-cart",
+   "label": "Keranjang",
+   "group": "commerce",
+   "tags": [
+    "shopping cart"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M6 7h14.2a1 1 0 0 1 1 1.25l-1.6 6.4a1.8 1.8 0 0 1-1.75 1.35H8.7a1.8 1.8 0 0 1-1.75-1.4z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M3.4 4.2h1.8a1 1 0 0 1 1 .8l2.2 10.6",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 9.4,
+     "cy": 19.4,
+     "r": 1.6
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 17.2,
+     "cy": 19.4,
+     "r": 1.6
+    }
+   ]
+  },
+  {
+   "name": "wallet",
+   "label": "Saldo & Penarikan",
+   "group": "finance",
+   "tags": [
+    "wallet"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 2.5,
+     "y": 5.5,
+     "width": 18.5,
+     "height": 14,
+     "rx": 2.8
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5 3.5h12.2a1.8 1.8 0 0 1 1.8 1.8v1.2H5.2A2.7 2.7 0 0 0 2.5 9.2V6A2.5 2.5 0 0 1 5 3.5z"
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 14.5,
+     "y": 10.2,
+     "width": 7,
+     "height": 4.6,
+     "rx": 2.3
+    }
+   ]
+  },
+  {
+   "name": "receipt",
+   "label": "Pesanan & Struk",
+   "group": "commerce",
+   "tags": [
+    "receipt"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M4.5 4.4A2.2 2.2 0 0 1 6.7 2.2h10.6a2.2 2.2 0 0 1 2.2 2.2v16.7a.7.7 0 0 1-1.1.56L16.5 20l-2.2 1.7a.7.7 0 0 1-.86 0L12 20.5l-1.44 1.2a.7.7 0 0 1-.86 0L7.5 20l-1.9 1.66a.7.7 0 0 1-1.1-.56z"
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 7.6,
+     "y": 6.4,
+     "width": 8.8,
+     "height": 2.2,
+     "rx": 1.1
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 7.6,
+     "y": 10.7,
+     "width": 8.8,
+     "height": 2.2,
+     "rx": 1.1
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 7.6,
+     "y": 15,
+     "width": 5.4,
+     "height": 2.2,
+     "rx": 1.1
+    }
+   ]
+  },
+  {
+   "name": "package",
+   "label": "Produk Digital",
+   "group": "commerce",
+   "tags": [
+    "package"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 3,
+     "y": 7.2,
+     "width": 18,
+     "height": 13.8,
+     "rx": 2.6
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5.4 3h13.2a1.8 1.8 0 0 1 1.66 1.1l1.24 3.1a1 1 0 0 1-.93 1.35H3.43A1 1 0 0 1 2.5 7.2l1.24-3.1A1.8 1.8 0 0 1 5.4 3z"
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 10.6,
+     "y": 7.5,
+     "width": 2.8,
+     "height": 6.4,
+     "rx": 1.2
+    }
+   ]
+  },
+  {
+   "name": "package-check",
+   "label": "Produk siap",
+   "group": "commerce",
+   "tags": [
+    "package check"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 3,
+     "y": 7.2,
+     "width": 18,
+     "height": 13.8,
+     "rx": 2.6
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5.4 3h13.2a1.8 1.8 0 0 1 1.66 1.1l1.24 3.1a1 1 0 0 1-.93 1.35H3.43A1 1 0 0 1 2.5 7.2l1.24-3.1A1.8 1.8 0 0 1 5.4 3z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.6 14.6l2.4 2.4 4.6-4.8",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "package-plus",
+   "label": "Tambah produk",
+   "group": "commerce",
+   "tags": [
+    "package plus"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 3,
+     "y": 7.2,
+     "width": 18,
+     "height": 13.8,
+     "rx": 2.6
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5.4 3h13.2a1.8 1.8 0 0 1 1.66 1.1l1.24 3.1a1 1 0 0 1-.93 1.35H3.43A1 1 0 0 1 2.5 7.2l1.24-3.1A1.8 1.8 0 0 1 5.4 3z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 11.6v6",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M9 14.6h6",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "package-search",
+   "label": "Cari produk",
+   "group": "commerce",
+   "tags": [
+    "package search"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 3,
+     "y": 7.2,
+     "width": 18,
+     "height": 13.8,
+     "rx": 2.6
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5.4 3h13.2a1.8 1.8 0 0 1 1.66 1.1l1.24 3.1a1 1 0 0 1-.93 1.35H3.43A1 1 0 0 1 2.5 7.2l1.24-3.1A1.8 1.8 0 0 1 5.4 3z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M7.8 14a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0zM9.6 14a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0z",
+     "fillRule": "evenodd"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M14.2 16.8l2.6 2.6",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "package-open",
+   "label": "Paket dibuka",
+   "group": "commerce",
+   "tags": [
+    "package open"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 3,
+     "y": 11,
+     "width": 18,
+     "height": 10,
+     "rx": 2.6
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M3.2 11L6 4.6a1.5 1.5 0 0 1 1.4-.9h9.2a1.5 1.5 0 0 1 1.4.9L20.8 11z"
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 10,
+     "y": 14.4,
+     "width": 4,
+     "height": 2.2,
+     "rx": 1.1
+    }
+   ]
+  },
+  {
+   "name": "boxes",
+   "label": "Tumpukan produk",
+   "group": "commerce",
+   "tags": [
+    "boxes"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 2.5,
+     "y": 12.5,
+     "width": 8.5,
+     "height": 8.5,
+     "rx": 2
+    },
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 13,
+     "y": 12.5,
+     "width": 8.5,
+     "height": 8.5,
+     "rx": 2
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 7.7,
+     "y": 3,
+     "width": 8.6,
+     "height": 8.6,
+     "rx": 2
+    }
+   ]
+  },
+  {
+   "name": "tag",
+   "label": "Label harga",
+   "group": "commerce",
+   "tags": [
+    "tag"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M3 4.5A1.5 1.5 0 0 1 4.5 3h6.3a2 2 0 0 1 1.4.6l8.2 8.2a2 2 0 0 1 0 2.8l-6.3 6.3a2 2 0 0 1-2.8 0L3.6 12.6A2 2 0 0 1 3 11.2z"
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 8,
+     "cy": 8,
+     "r": 1.9
+    }
+   ]
+  },
+  {
+   "name": "ticket",
+   "label": "Tiket & Voucher",
+   "group": "commerce",
+   "tags": [
+    "ticket"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 2.5,
+     "y": 5.5,
+     "width": 19,
+     "height": 13,
+     "rx": 3
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 13.6,
+     "y": 7.8,
+     "width": 2,
+     "height": 2.4,
+     "rx": 1
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 13.6,
+     "y": 10.9,
+     "width": 2,
+     "height": 2.4,
+     "rx": 1
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 13.6,
+     "y": 14,
+     "width": 2,
+     "height": 2.4,
+     "rx": 1
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 5.6,
+     "y": 9.4,
+     "width": 5.4,
+     "height": 2.2,
+     "rx": 1.1
+    }
+   ]
+  },
+  {
+   "name": "gift",
+   "label": "Hadiah",
+   "group": "commerce",
+   "tags": [
+    "gift"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 3.5,
+     "y": 10,
+     "width": 17,
+     "height": 11.5,
+     "rx": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 2.5,
+     "y": 6.4,
+     "width": 19,
+     "height": 4.4,
+     "rx": 2
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 10.6,
+     "y": 6.4,
+     "width": 2.8,
+     "height": 15,
+     "rx": 1
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 7.6,
+     "y": 3,
+     "width": 4.4,
+     "height": 3.2,
+     "rx": 1.6
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 12,
+     "y": 3,
+     "width": 4.4,
+     "height": 3.2,
+     "rx": 1.6
+    }
+   ]
+  },
+  {
+   "name": "credit-card",
+   "label": "Kartu",
+   "group": "finance",
+   "tags": [
+    "credit card"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 2.5,
+     "y": 5,
+     "width": 19,
+     "height": 14,
+     "rx": 3
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 2.5,
+     "y": 8.8,
+     "width": 19,
+     "height": 2.8
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 5.6,
+     "y": 14.6,
+     "width": 5,
+     "height": 2,
+     "rx": 1
+    }
+   ]
+  },
+  {
+   "name": "banknote",
+   "label": "Uang",
+   "group": "finance",
+   "tags": [
+    "banknote"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 2.5,
+     "y": 6,
+     "width": 19,
+     "height": 12,
+     "rx": 2.6
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 2.9
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 6.2,
+     "cy": 12,
+     "r": 1.1
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 17.8,
+     "cy": 12,
+     "r": 1.1
+    }
+   ]
+  },
+  {
+   "name": "coins",
+   "label": "Koin",
+   "group": "finance",
+   "tags": [
+    "coins"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 9,
+     "cy": 9,
+     "r": 6.5
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.5 15a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0 -13 0zM11 15a4 4 0 1 0 8 0a4 4 0 1 0 -8 0z",
+     "fillRule": "evenodd"
+    }
+   ]
+  },
+  {
+   "name": "landmark",
+   "label": "Bank",
+   "group": "finance",
+   "tags": [
+    "landmark"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 4.5,
+     "y": 11,
+     "width": 3.4,
+     "height": 7.6,
+     "rx": 1
+    },
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 10.3,
+     "y": 11,
+     "width": 3.4,
+     "height": 7.6,
+     "rx": 1
+    },
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 16.1,
+     "y": 11,
+     "width": 3.4,
+     "height": 7.6,
+     "rx": 1
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 2.6l9.4 5.1a1 1 0 0 1-.4 1.8H3a1 1 0 0 1-.4-1.8z"
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 2.5,
+     "y": 19.4,
+     "width": 19,
+     "height": 2.4,
+     "rx": 1.2
+    }
+   ]
+  },
+  {
+   "name": "piggy-bank",
+   "label": "Tabungan",
+   "group": "finance",
+   "tags": [
+    "piggy bank"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "ellipse",
+     "cx": 11.5,
+     "cy": 12.5,
+     "rx": 8.5,
+     "ry": 6.4
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 8,
+     "y": 6.9,
+     "width": 5.4,
+     "height": 2,
+     "rx": 1
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 6.8,
+     "y": 17.6,
+     "width": 2.6,
+     "height": 3.8,
+     "rx": 1.2
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 14,
+     "y": 17.6,
+     "width": 2.6,
+     "height": 3.8,
+     "rx": 1.2
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 15.4,
+     "cy": 11,
+     "r": 1.1
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 19.2,
+     "y": 11,
+     "width": 2.4,
+     "height": 3.6,
+     "rx": 1.2
+    }
+   ]
+  },
+  {
+   "name": "calculator",
+   "label": "Kalkulator",
+   "group": "finance",
+   "tags": [
+    "calculator"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 4.5,
+     "y": 2.5,
+     "width": 15,
+     "height": 19,
+     "rx": 3
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 7.5,
+     "y": 5.5,
+     "width": 9,
+     "height": 3.6,
+     "rx": 1.2
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 8.8,
+     "cy": 13,
+     "r": 1.2
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 13,
+     "r": 1.2
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 15.2,
+     "cy": 13,
+     "r": 1.2
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 8.8,
+     "cy": 17,
+     "r": 1.2
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 17,
+     "r": 1.2
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 15.2,
+     "cy": 17,
+     "r": 1.2
+    }
+   ]
+  },
+  {
+   "name": "scale",
+   "label": "Timbangan",
+   "group": "finance",
+   "tags": [
+    "scale"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 4.4V19",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M7 19.6h10",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5 7.6h14",
+     "bar": 2.2
+    },
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M5 8.4l-2.7 5.4h5.4z"
+    },
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M19 8.4l-2.7 5.4h5.4z"
+    }
+   ]
+  },
+  {
+   "name": "qr-code",
+   "label": "Kode QR",
+   "group": "finance",
+   "tags": [
+    "qr code"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 3,
+     "y": 3,
+     "width": 18,
+     "height": 18,
+     "rx": 3
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 5.5,
+     "y": 5.5,
+     "width": 5,
+     "height": 5,
+     "rx": 1.2
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 13.5,
+     "y": 5.5,
+     "width": 5,
+     "height": 5,
+     "rx": 1.2
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 5.5,
+     "y": 13.5,
+     "width": 5,
+     "height": 5,
+     "rx": 1.2
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 13.6,
+     "y": 13.6,
+     "width": 2.2,
+     "height": 2.2,
+     "rx": 0.6
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 16.6,
+     "y": 16.6,
+     "width": 1.9,
+     "height": 1.9,
+     "rx": 0.6
+    }
+   ]
+  },
+  {
+   "name": "repeat",
+   "label": "Ulangi",
+   "group": "finance",
+   "tags": [
+    "repeat"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.6 11.6V10A3 3 0 0 1 7.6 7H19",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M16.2 4.2L19 7l-2.8 2.8",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M19.4 12.4V14a3 3 0 0 1-3 3H5",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M7.8 14.2L5 17l2.8 2.8",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "briefcase",
+   "label": "Jasa & Bisnis",
+   "group": "commerce",
+   "tags": [
+    "briefcase"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 2.5,
+     "y": 7.5,
+     "width": 19,
+     "height": 13.5,
+     "rx": 3
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.6 7.5V6a2.5 2.5 0 0 1 2.5-2.5h1.8A2.5 2.5 0 0 1 15.4 6v1.5",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 2.5,
+     "y": 12.2,
+     "width": 19,
+     "height": 2
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 10.4,
+     "y": 11.4,
+     "width": 3.2,
+     "height": 3.6,
+     "rx": 1
+    }
+   ]
+  },
+  {
+   "name": "trending-up",
+   "label": "Tren naik",
+   "group": "finance",
+   "tags": [
+    "trending up"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M3.8 17l5.6-5.8 3.6 3.6 7-7.4",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M15 7.4h5.2v5.2",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "bar-chart",
+   "label": "Grafik batang",
+   "group": "finance",
+   "tags": [
+    "bar chart"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 2.5,
+     "y": 2.5,
+     "width": 19,
+     "height": 19,
+     "rx": 4
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 6.5,
+     "y": 12,
+     "width": 2.6,
+     "height": 6,
+     "rx": 1.3
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 10.7,
+     "y": 8.5,
+     "width": 2.6,
+     "height": 9.5,
+     "rx": 1.3
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 14.9,
+     "y": 6,
+     "width": 2.6,
+     "height": 12,
+     "rx": 1.3
+    }
+   ]
+  },
+  {
+   "name": "line-chart",
+   "label": "Grafik garis",
+   "group": "finance",
+   "tags": [
+    "line chart"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4 3.8v14.6A1.8 1.8 0 0 0 5.8 20.2H20",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.4 15l3.6-4.4 3 2.6 4-5.4",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "pie-chart",
+   "label": "Grafik lingkaran",
+   "group": "finance",
+   "tags": [
+    "pie chart"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 10
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 12V3.6A8.4 8.4 0 0 1 20.4 12z"
+    }
+   ]
+  },
+  {
+   "name": "activity",
+   "label": "Aktivitas",
+   "group": "finance",
+   "tags": [
+    "activity"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M3.8 12h4l2.4-6.4 3.8 12.8 2.4-6.4h3.8",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "gauge",
+   "label": "Pengukur",
+   "group": "finance",
+   "tags": [
+    "gauge"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 10
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 12l4-3.8",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 1.9
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5.8 15.6a6.6 6.6 0 0 1 .4-5",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "chat",
+   "label": "Chat Pembeli",
+   "group": "communication",
+   "tags": [
+    "chat"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M5.2 3.5h13.6A2.7 2.7 0 0 1 21.5 6.2v9a2.7 2.7 0 0 1-2.7 2.7H9.6l-4.6 3.2a.9.9 0 0 1-1.4-.74V17.9h-.1a1 1 0 0 1-1-1V6.2A2.7 2.7 0 0 1 5.2 3.5z"
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 6.8,
+     "y": 8,
+     "width": 10.4,
+     "height": 2.2,
+     "rx": 1.1
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 6.8,
+     "y": 11.8,
+     "width": 6.8,
+     "height": 2.2,
+     "rx": 1.1
+    }
+   ]
+  },
+  {
+   "name": "chat-dots",
+   "label": "Chat titik",
+   "group": "communication",
+   "tags": [
+    "chat dots"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M5.2 3.5h13.6A2.7 2.7 0 0 1 21.5 6.2v9a2.7 2.7 0 0 1-2.7 2.7H9.6l-4.6 3.2a.9.9 0 0 1-1.4-.74V17.9h-.1a1 1 0 0 1-1-1V6.2A2.7 2.7 0 0 1 5.2 3.5z"
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 8,
+     "cy": 10.6,
+     "r": 1.4
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 10.6,
+     "r": 1.4
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 16,
+     "cy": 10.6,
+     "r": 1.4
+    }
+   ]
+  },
+  {
+   "name": "chat-text",
+   "label": "Chat teks",
+   "group": "communication",
+   "tags": [
+    "chat text"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M5.2 3.5h13.6A2.7 2.7 0 0 1 21.5 6.2v9a2.7 2.7 0 0 1-2.7 2.7H9.6l-4.6 3.2a.9.9 0 0 1-1.4-.74V17.9h-.1a1 1 0 0 1-1-1V6.2A2.7 2.7 0 0 1 5.2 3.5z"
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 6.8,
+     "y": 7.2,
+     "width": 10.4,
+     "height": 2,
+     "rx": 1
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 6.8,
+     "y": 10.6,
+     "width": 10.4,
+     "height": 2,
+     "rx": 1
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 6.8,
+     "y": 14,
+     "width": 5.4,
+     "height": 1.8,
+     "rx": 0.9
+    }
+   ]
+  },
+  {
+   "name": "chat-plus",
+   "label": "Chat baru",
+   "group": "communication",
+   "tags": [
+    "chat plus"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M5.2 3.5h13.6A2.7 2.7 0 0 1 21.5 6.2v9a2.7 2.7 0 0 1-2.7 2.7H9.6l-4.6 3.2a.9.9 0 0 1-1.4-.74V17.9h-.1a1 1 0 0 1-1-1V6.2A2.7 2.7 0 0 1 5.2 3.5z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 7v6.4",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.8 10.2h6.4",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "chat-alert",
+   "label": "Chat peringatan",
+   "group": "communication",
+   "tags": [
+    "chat alert"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M5.2 3.5h13.6A2.7 2.7 0 0 1 21.5 6.2v9a2.7 2.7 0 0 1-2.7 2.7H9.6l-4.6 3.2a.9.9 0 0 1-1.4-.74V17.9h-.1a1 1 0 0 1-1-1V6.2A2.7 2.7 0 0 1 5.2 3.5z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 6.8v4",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 14,
+     "r": 1.2
+    }
+   ]
+  },
+  {
+   "name": "chat-off",
+   "label": "Chat nonaktif",
+   "group": "communication",
+   "tags": [
+    "chat off"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M5.2 3.5h13.6A2.7 2.7 0 0 1 21.5 6.2v9a2.7 2.7 0 0 1-2.7 2.7H9.6l-4.6 3.2a.9.9 0 0 1-1.4-.74V17.9h-.1a1 1 0 0 1-1-1V6.2A2.7 2.7 0 0 1 5.2 3.5z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.4 4.4l15.2 13.2",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "chats",
+   "label": "Percakapan",
+   "group": "communication",
+   "tags": [
+    "chats"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M3 5.6A2.6 2.6 0 0 1 5.6 3H15a2.6 2.6 0 0 1 2.6 2.6v5A2.6 2.6 0 0 1 15 13.2H8.4l-3.1 2.4a.8.8 0 0 1-1.3-.6v-1.8A2.6 2.6 0 0 1 3 10.6z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M10.6 14.4h6a2.4 2.4 0 0 0 2.4-2.4V9.6h.6A2.4 2.4 0 0 1 22 12v4.6a2.4 2.4 0 0 1-2.4 2.4h-.4v1.8a.8.8 0 0 1-1.3.6L15.4 19H13a2.4 2.4 0 0 1-2.4-2.4z"
+    }
+   ]
+  },
+  {
+   "name": "bell",
+   "label": "Notifikasi",
+   "group": "communication",
+   "tags": [
+    "bell"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M12 2.8a6.4 6.4 0 0 1 6.4 6.4v3.1H5.6V9.2A6.4 6.4 0 0 1 12 2.8z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5.6 11.4h12.8v2l1.5 2.4a1.4 1.4 0 0 1-1.2 2.1H5.3a1.4 1.4 0 0 1-1.2-2.1l1.5-2.4z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M9.3 19.2h5.4a2.7 2.7 0 0 1-5.4 0z"
+    }
+   ]
+  },
+  {
+   "name": "bell-off",
+   "label": "Notifikasi mati",
+   "group": "communication",
+   "tags": [
+    "bell off"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M12 2.8a6.4 6.4 0 0 1 6.4 6.4v3.1H5.6V9.2A6.4 6.4 0 0 1 12 2.8z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5.6 11.4h12.8v2l1.5 2.4a1.4 1.4 0 0 1-1.2 2.1H5.3a1.4 1.4 0 0 1-1.2-2.1l1.5-2.4z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.6 4.2l14.8 15.2",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "bell-ring",
+   "label": "Notifikasi aktif",
+   "group": "communication",
+   "tags": [
+    "bell ring"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M12 3.4a6 6 0 0 1 6 6v3H6v-3a6 6 0 0 1 6-6z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M6 11.6h12v1.9l1.4 2.2a1.3 1.3 0 0 1-1.1 2H5.7a1.3 1.3 0 0 1-1.1-2L6 13.5z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M9.5 19.4h5a2.5 2.5 0 0 1-5 0z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M3.6 8.6a8.8 8.8 0 0 1 2-4.2",
+     "bar": 1.8
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M20.4 8.6a8.8 8.8 0 0 0-2-4.2",
+     "bar": 1.8
+    }
+   ]
+  },
+  {
+   "name": "send",
+   "label": "Kirim",
+   "group": "communication",
+   "tags": [
+    "send"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M21 3.6L3.6 10.4a1 1 0 0 0 .05 1.9l6.1 2.1 2.1 6.1a1 1 0 0 0 1.9.05z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M10.2 13.8L15.4 8.6",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "mail",
+   "label": "Surel",
+   "group": "communication",
+   "tags": [
+    "mail"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 2.5,
+     "y": 5,
+     "width": 19,
+     "height": 14,
+     "rx": 3
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.4 8.4l6.6 4.6a1.7 1.7 0 0 0 2 0l6.6-4.6",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "mail-check",
+   "label": "Surel terkirim",
+   "group": "communication",
+   "tags": [
+    "mail check"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 2.5,
+     "y": 5,
+     "width": 19,
+     "height": 14,
+     "rx": 3
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.4 8.4l6.6 4.6a1.7 1.7 0 0 0 2 0l6.6-4.6",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M14.6 16.4l1.8 1.8 3.4-3.6",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "phone",
+   "label": "Telepon",
+   "group": "communication",
+   "tags": [
+    "phone"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M5.6 3h3a1.6 1.6 0 0 1 1.5 1.1l1 3a1.6 1.6 0 0 1-.4 1.6l-1.6 1.5a11 11 0 0 0 5.2 5.2l1.5-1.6a1.6 1.6 0 0 1 1.6-.4l3 1a1.6 1.6 0 0 1 1.1 1.5v3A1.9 1.9 0 0 1 19 21C10.7 21 3 13.3 3 5a2 2 0 0 1 2.6-2z"
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 15.6,
+     "cy": 8.4,
+     "r": 1.4
+    }
+   ]
+  },
+  {
+   "name": "megaphone",
+   "label": "Promosi",
+   "group": "communication",
+   "tags": [
+    "megaphone"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M3.5 9.5h4.2l8.7-4.6a1 1 0 0 1 1.5.9v12.4a1 1 0 0 1-1.5.9l-8.7-4.6H3.5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z"
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 6.2,
+     "y": 14.4,
+     "width": 3.2,
+     "height": 6.4,
+     "rx": 1.6
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M20.4 9.2v5.6",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "at-sign",
+   "label": "Sebut",
+   "group": "communication",
+   "tags": [
+    "at sign"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 10
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.4 12a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0zM10.2 12a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0z",
+     "fillRule": "evenodd"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M15.6 8.4v5.4a2.2 2.2 0 0 0 4.4 0V12",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "hash",
+   "label": "Tagar",
+   "group": "communication",
+   "tags": [
+    "hash"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M9 4.6L7.4 19.4",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M16.6 4.6L15 19.4",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.6 9h15",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.2 15h15",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "mic",
+   "label": "Mikrofon",
+   "group": "communication",
+   "tags": [
+    "mic"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 8.4,
+     "y": 2.6,
+     "width": 7.2,
+     "height": 12,
+     "rx": 3.6
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5.4 11.6a6.6 6.6 0 0 0 13.2 0",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 18.6v1.8",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "smile",
+   "label": "Senyum",
+   "group": "communication",
+   "tags": [
+    "smile"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 10
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 8.8,
+     "cy": 9.8,
+     "r": 1.3
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 15.2,
+     "cy": 9.8,
+     "r": 1.3
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.2 14.4a4.4 4.4 0 0 0 7.6 0",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "heart",
+   "label": "Suka",
+   "group": "communication",
+   "tags": [
+    "heart"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M12 20.8C6.4 16.6 3 13.3 3 9.4A4.9 4.9 0 0 1 7.9 4.5c1.7 0 3.2.9 4.1 2.2.9-1.3 2.4-2.2 4.1-2.2A4.9 4.9 0 0 1 21 9.4c0 3.9-3.4 7.2-9 11.4z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 16.5c-2.8-2.2-4.6-3.9-4.6-5.9A2.4 2.4 0 0 1 9.8 8.2c.9 0 1.7.5 2.2 1.2.5-.7 1.3-1.2 2.2-1.2a2.4 2.4 0 0 1 2.4 2.4c0 2-1.8 3.7-4.6 5.9z"
+    }
+   ]
+  },
+  {
+   "name": "star",
+   "label": "Bintang",
+   "group": "communication",
+   "tags": [
+    "star"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M12 2.8l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17l-5.6 3.1 1.2-6.3L3 9.4l6.3-.8z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 7l1.3 2.9 3.2.4-2.3 2.2.6 3.2L12 14.1l-2.8 1.6.6-3.2-2.3-2.2 3.2-.4z"
+    }
+   ]
+  },
+  {
+   "name": "bookmark",
+   "label": "Simpan",
+   "group": "communication",
+   "tags": [
+    "bookmark"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M6.5 3h11a1.8 1.8 0 0 1 1.8 1.8v16.2l-7.3-4.4-7.3 4.4V4.8A1.8 1.8 0 0 1 6.5 3z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M9 7.6h6",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "user",
+   "label": "Pengguna",
+   "group": "people",
+   "tags": [
+    "user"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M4.5 20.5a7.5 7.5 0 0 1 15 0v.3a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1z"
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 8,
+     "r": 4.4
+    }
+   ]
+  },
+  {
+   "name": "users",
+   "label": "Pengguna banyak",
+   "group": "people",
+   "tags": [
+    "users"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M2.8 20.4a6.2 6.2 0 0 1 12.4 0v.4a1 1 0 0 1-1 1H3.8a1 1 0 0 1-1-1z"
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 9,
+     "cy": 8.2,
+     "r": 3.8
+    },
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M16 14.2a5 5 0 0 1 5.2 4.8v1.4a1 1 0 0 1-1 1H17"
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 16.8,
+     "cy": 8.6,
+     "r": 2.8
+    }
+   ]
+  },
+  {
+   "name": "user-plus",
+   "label": "Tambah pengguna",
+   "group": "people",
+   "tags": [
+    "user plus"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M2.8 20.4a6.4 6.4 0 0 1 12.8 0v.4a1 1 0 0 1-1 1H3.8a1 1 0 0 1-1-1z"
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 9.2,
+     "cy": 8,
+     "r": 4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M18.4 8v6",
+     "bar": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M15.2 11h5.6",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "user-minus",
+   "label": "Kurangi pengguna",
+   "group": "people",
+   "tags": [
+    "user minus"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M2.8 20.4a6.4 6.4 0 0 1 12.8 0v.4a1 1 0 0 1-1 1H3.8a1 1 0 0 1-1-1z"
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 9.2,
+     "cy": 8,
+     "r": 4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M15.2 11h5.6",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "user-check",
+   "label": "Pengguna terverifikasi",
+   "group": "people",
+   "tags": [
+    "user check"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M2.8 20.4a6.4 6.4 0 0 1 12.8 0v.4a1 1 0 0 1-1 1H3.8a1 1 0 0 1-1-1z"
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 9.2,
+     "cy": 8,
+     "r": 4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M15.6 11.4l1.9 1.9 3.2-3.4",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "graduation-cap",
+   "label": "Akademik",
+   "group": "people",
+   "tags": [
+    "graduation cap"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M6.2 12.4v4.2c0 1.2 2.6 3 5.8 3s5.8-1.8 5.8-3v-4.2L12 15z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 4l10 5-10 5L2 9z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M21 9.6v5.2",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "image",
+   "label": "Gambar",
+   "group": "media",
+   "tags": [
+    "image"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 2.5,
+     "y": 3.5,
+     "width": 19,
+     "height": 17,
+     "rx": 3.4
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 8.4,
+     "cy": 9,
+     "r": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M3 17.4l4.6-4.4a1.4 1.4 0 0 1 2 0l3.2 3.2 2.4-2.4a1.4 1.4 0 0 1 2 0L21 15.6v1.6A3.3 3.3 0 0 1 17.7 20.5H6.3A3.3 3.3 0 0 1 3 17.4z"
+    }
+   ]
+  },
+  {
+   "name": "image-off",
+   "label": "Tanpa gambar",
+   "group": "media",
+   "tags": [
+    "image off"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 2.5,
+     "y": 3.5,
+     "width": 19,
+     "height": 17,
+     "rx": 3.4
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 8.4,
+     "cy": 9,
+     "r": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.4 4.4l15.2 15.2",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "image-plus",
+   "label": "Tambah gambar",
+   "group": "media",
+   "tags": [
+    "image plus"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 2.5,
+     "y": 3.5,
+     "width": 19,
+     "height": 17,
+     "rx": 3.4
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 8.4,
+     "cy": 9,
+     "r": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M16.4 9.6v6.4",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M13.2 12.8h6.4",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "camera",
+   "label": "Kamera",
+   "group": "media",
+   "tags": [
+    "camera"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 2.5,
+     "y": 6.5,
+     "width": 19,
+     "height": 14,
+     "rx": 3.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.6 6.5l1.1-2a1.6 1.6 0 0 1 1.4-.8h1.8a1.6 1.6 0 0 1 1.4.8l1.1 2z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M7.6 13.4a4.4 4.4 0 1 0 8.8 0a4.4 4.4 0 1 0 -8.8 0zM9.6 13.4a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0z",
+     "fillRule": "evenodd"
+    }
+   ]
+  },
+  {
+   "name": "film",
+   "label": "Video & Reels",
+   "group": "media",
+   "tags": [
+    "film"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 2.5,
+     "y": 3.5,
+     "width": 19,
+     "height": 17,
+     "rx": 3.4
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 2.5,
+     "y": 7.6,
+     "width": 19,
+     "height": 1.8
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 2.5,
+     "y": 14.6,
+     "width": 19,
+     "height": 1.8
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 8.2,
+     "y": 3.5,
+     "width": 1.8,
+     "height": 17
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 14,
+     "y": 3.5,
+     "width": 1.8,
+     "height": 17
+    }
+   ]
+  },
+  {
+   "name": "video",
+   "label": "Rekaman video",
+   "group": "media",
+   "tags": [
+    "video"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 2.5,
+     "y": 5.5,
+     "width": 13.5,
+     "height": 13,
+     "rx": 3.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M17.4 10l3-2.1a.9.9 0 0 1 1.4.7v6.8a.9.9 0 0 1-1.4.7l-3-2.1z"
+    }
+   ]
+  },
+  {
+   "name": "music",
+   "label": "Musik",
+   "group": "media",
+   "tags": [
+    "music"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 7,
+     "cy": 17.4,
+     "r": 3.6
+    },
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 17,
+     "cy": 15.4,
+     "r": 3.6
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M10.6 17.4V5.4l10-2.2v12.2",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "play",
+   "label": "Putar media",
+   "group": "media",
+   "tags": [
+    "play"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M7 4.6v14.8a1.4 1.4 0 0 0 2.1 1.2l12-7.4a1.4 1.4 0 0 0 0-2.4L9.1 3.4A1.4 1.4 0 0 0 7 4.6z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M10 9.2v5.6l4.6-2.8z"
+    }
+   ]
+  },
+  {
+   "name": "pause",
+   "label": "Jeda media",
+   "group": "media",
+   "tags": [
+    "pause"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 5.6,
+     "y": 4,
+     "width": 4.4,
+     "height": 16,
+     "rx": 1.6
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 14,
+     "y": 4,
+     "width": 4.4,
+     "height": 16,
+     "rx": 1.6
+    }
+   ]
+  },
+  {
+   "name": "volume",
+   "label": "Suara nyala",
+   "group": "media",
+   "tags": [
+    "volume"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M3.6 9.6h3.6L12 5.6a1 1 0 0 1 1.6.8v11.2a1 1 0 0 1-1.6.8l-4.8-4H3.6a1 1 0 0 1-1-1v-2.8a1 1 0 0 1 1-1z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M16.8 9.2a4 4 0 0 1 0 5.6",
+     "bar": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M19 7.6a6.2 6.2 0 0 1 0 8.8",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "volume-off",
+   "label": "Suara mati",
+   "group": "media",
+   "tags": [
+    "volume off"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M3.6 9.6h3.6L12 5.6a1 1 0 0 1 1.6.8v11.2a1 1 0 0 1-1.6.8l-4.8-4H3.6a1 1 0 0 1-1-1v-2.8a1 1 0 0 1 1-1z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M17 9.6l4 4.8",
+     "bar": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M21 9.6l-4 4.8",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "paperclip",
+   "label": "Lampiran",
+   "group": "media",
+   "tags": [
+    "paperclip"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M19.4 11.2l-7.6 7.6a4.6 4.6 0 0 1-6.5-6.5l8-8a3 3 0 0 1 4.3 4.3l-8 8a1.5 1.5 0 0 1-2.2-2.2l7.2-7.2",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "file-text",
+   "label": "Dokumen",
+   "group": "files",
+   "tags": [
+    "file text"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M4.5 5A2.5 2.5 0 0 1 7 2.5h6.8l5.7 5.7V19a2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 19z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M13.8 2.5V6a2.2 2.2 0 0 0 2.2 2.2h3.5z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.6 13h6.8",
+     "bar": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.6 16.8h4.6",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "file-archive",
+   "label": "Arsip",
+   "group": "files",
+   "tags": [
+    "file archive"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M4.5 5A2.5 2.5 0 0 1 7 2.5h6.8l5.7 5.7V19a2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 19z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M13.8 2.5V6a2.2 2.2 0 0 0 2.2 2.2h3.5z"
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 10.8,
+     "y": 9.6,
+     "width": 2.4,
+     "height": 1.8,
+     "rx": 0.5
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 10.8,
+     "y": 12.8,
+     "width": 2.4,
+     "height": 1.8,
+     "rx": 0.5
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 10.8,
+     "y": 16,
+     "width": 2.4,
+     "height": 1.8,
+     "rx": 0.5
+    }
+   ]
+  },
+  {
+   "name": "file-check",
+   "label": "Dokumen valid",
+   "group": "files",
+   "tags": [
+    "file check"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M4.5 5A2.5 2.5 0 0 1 7 2.5h6.8l5.7 5.7V19a2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 19z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M13.8 2.5V6a2.2 2.2 0 0 0 2.2 2.2h3.5z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M9 15.2l2.2 2.2 4-4.2",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "file-clock",
+   "label": "Dokumen menunggu",
+   "group": "files",
+   "tags": [
+    "file clock"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M4.5 5A2.5 2.5 0 0 1 7 2.5h6.8l5.7 5.7V19a2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 19z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M13.8 2.5V6a2.2 2.2 0 0 0 2.2 2.2h3.5z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.4 15.2a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0zM10.1 15.2a1.9 1.9 0 1 0 3.8 0a1.9 1.9 0 1 0 -3.8 0z",
+     "fillRule": "evenodd"
+    }
+   ]
+  },
+  {
+   "name": "file-code",
+   "label": "Dokumen kode",
+   "group": "files",
+   "tags": [
+    "file code"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M4.5 5A2.5 2.5 0 0 1 7 2.5h6.8l5.7 5.7V19a2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 19z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M13.8 2.5V6a2.2 2.2 0 0 0 2.2 2.2h3.5z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M10 13l-2 2 2 2",
+     "bar": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M14.2 13l2 2-2 2",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "file-pen",
+   "label": "Dokumen sunting",
+   "group": "files",
+   "tags": [
+    "file pen"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M4.5 5A2.5 2.5 0 0 1 7 2.5h6.8l5.7 5.7V19a2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 19z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M13.8 2.5V6a2.2 2.2 0 0 0 2.2 2.2h3.5z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M9 17.6l5.6-5.6",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "file-search",
+   "label": "Cari dokumen",
+   "group": "files",
+   "tags": [
+    "file search"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M4.5 5A2.5 2.5 0 0 1 7 2.5h6.8l5.7 5.7V19a2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 19z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M13.8 2.5V6a2.2 2.2 0 0 0 2.2 2.2h3.5z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.4 14.6a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0 -6.4 0zM10.1 14.6a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0z",
+     "fillRule": "evenodd"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M14.2 17.2l2.2 2.2",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "file-spreadsheet",
+   "label": "Spreadsheet",
+   "group": "files",
+   "tags": [
+    "file spreadsheet"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M4.5 5A2.5 2.5 0 0 1 7 2.5h6.8l5.7 5.7V19a2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 19z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M13.8 2.5V6a2.2 2.2 0 0 0 2.2 2.2h3.5z"
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 8.4,
+     "y": 12,
+     "width": 3,
+     "height": 2.2,
+     "rx": 0.6
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 12.6,
+     "y": 12,
+     "width": 3,
+     "height": 2.2,
+     "rx": 0.6
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 8.4,
+     "y": 15.4,
+     "width": 3,
+     "height": 2.2,
+     "rx": 0.6
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 12.6,
+     "y": 15.4,
+     "width": 3,
+     "height": 2.2,
+     "rx": 0.6
+    }
+   ]
+  },
+  {
+   "name": "file-audio",
+   "label": "Dokumen audio",
+   "group": "files",
+   "tags": [
+    "file audio"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M4.5 5A2.5 2.5 0 0 1 7 2.5h6.8l5.7 5.7V19a2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 19z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M13.8 2.5V6a2.2 2.2 0 0 0 2.2 2.2h3.5z"
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 10.4,
+     "cy": 17,
+     "r": 1.8
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12.2 17V12.2l3.4-.8",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "folder-open",
+   "label": "Folder",
+   "group": "files",
+   "tags": [
+    "folder open"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M3 7a2.5 2.5 0 0 1 2.5-2.5h3.6l2 2.4h7.4A2.5 2.5 0 0 1 21 9.4V18a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M2.8 11.6h18.4l-1.2 6.9a2 2 0 0 1-2 1.7H6a2 2 0 0 1-2-1.7z"
+    }
+   ]
+  },
+  {
+   "name": "clipboard",
+   "label": "Daftar tugas",
+   "group": "files",
+   "tags": [
+    "clipboard"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 4.5,
+     "y": 4,
+     "width": 15,
+     "height": 17.5,
+     "rx": 3
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 8.5,
+     "y": 2.5,
+     "width": 7,
+     "height": 4,
+     "rx": 1.8
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.6 11.6h6.8",
+     "bar": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.6 15.6h4.4",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "clipboard-check",
+   "label": "Tugas selesai",
+   "group": "files",
+   "tags": [
+    "clipboard check"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 4.5,
+     "y": 4,
+     "width": 15,
+     "height": 17.5,
+     "rx": 3
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 8.5,
+     "y": 2.5,
+     "width": 7,
+     "height": 4,
+     "rx": 1.8
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.8 13.4l2.4 2.4 4.2-4.4",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "book-open",
+   "label": "Buku",
+   "group": "files",
+   "tags": [
+    "book open"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M2.8 5.2a1.5 1.5 0 0 1 1.7-1.5C7.8 4 10.4 5 12 6.7v13.7c-1.8-1.5-4.3-2.3-7.3-2.5a1.5 1.5 0 0 1-1.4-1.5z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M21.2 5.2a1.5 1.5 0 0 0-1.7-1.5C16.2 4 13.6 5 12 6.7v13.7c1.8-1.5 4.3-2.3 7.3-2.5a1.5 1.5 0 0 0 1.4-1.5z"
+    }
+   ]
+  },
+  {
+   "name": "copy",
+   "label": "Salin",
+   "group": "files",
+   "tags": [
+    "copy"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 8.5,
+     "y": 8.5,
+     "width": 12.5,
+     "height": 12.5,
+     "rx": 3
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M6 3h6.5a3 3 0 0 1 3 3v6.5a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zm0 2.2a.8.8 0 0 0-.8.8v6.5c0 .44.36.8.8.8h6.5a.8.8 0 0 0 .8-.8V6a.8.8 0 0 0-.8-.8z",
+     "fillRule": "evenodd"
+    }
+   ]
+  },
+  {
+   "name": "save",
+   "label": "Simpan berkas",
+   "group": "files",
+   "tags": [
+    "save"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 3,
+     "y": 3,
+     "width": 18,
+     "height": 18,
+     "rx": 3.4
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 7,
+     "y": 3,
+     "width": 9,
+     "height": 5.6,
+     "rx": 1
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 6.8,
+     "y": 13.2,
+     "width": 10.4,
+     "height": 7.8,
+     "rx": 1.5
+    }
+   ]
+  },
+  {
+   "name": "printer",
+   "label": "Cetak",
+   "group": "files",
+   "tags": [
+    "printer"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 3,
+     "y": 8.5,
+     "width": 18,
+     "height": 9,
+     "rx": 2.8
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 6.5,
+     "y": 3,
+     "width": 11,
+     "height": 5.5,
+     "rx": 1.4
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 6.5,
+     "y": 14.5,
+     "width": 11,
+     "height": 6.5,
+     "rx": 1.4
+    }
+   ]
+  },
+  {
+   "name": "quote",
+   "label": "Kutipan",
+   "group": "files",
+   "tags": [
+    "quote"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 3,
+     "y": 8.5,
+     "width": 7.8,
+     "height": 9.5,
+     "rx": 2.4
+    },
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 13.2,
+     "y": 8.5,
+     "width": 7.8,
+     "height": 9.5,
+     "rx": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M6.9 18.2c0 1.6-.9 2.6-2.4 2.8",
+     "bar": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M17.1 18.2c0 1.6-.9 2.6-2.4 2.8",
+     "bar": 2
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 5.4,
+     "y": 11.4,
+     "width": 3.6,
+     "height": 2,
+     "rx": 1
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 15.6,
+     "y": 11.4,
+     "width": 3.6,
+     "height": 2,
+     "rx": 1
+    }
+   ]
+  },
+  {
+   "name": "list-checks",
+   "label": "Daftar centang",
+   "group": "files",
+   "tags": [
+    "list checks"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.4 6.4l1.6 1.6 3-3.2",
+     "bar": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.4 15.6l1.6 1.6 3-3.2",
+     "bar": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12.6 6.6H20",
+     "bar": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12.6 15.8H20",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "list-ordered",
+   "label": "Daftar urut",
+   "group": "files",
+   "tags": [
+    "list ordered"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M11 6.8h9",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M11 12h9",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M11 17.2h9",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5.4 5.4v5",
+     "bar": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.6 17.8h2.6",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "align-left",
+   "label": "Rata kiri",
+   "group": "files",
+   "tags": [
+    "align left"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.6 6.6h14.8",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.6 11h9.4",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.6 15.4h14.8",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.6 19.4h8",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "align-center",
+   "label": "Rata tengah",
+   "group": "files",
+   "tags": [
+    "align center"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.6 6.6h14.8",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M7.8 11h8.4",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.6 15.4h14.8",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.6 19.4h6.8",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "type",
+   "label": "Teks",
+   "group": "files",
+   "tags": [
+    "type"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5.8 6.6h12.4",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 6.6v11.8",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M9 18.4h6",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "edit",
+   "label": "Sunting",
+   "group": "files",
+   "tags": [
+    "edit"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M4 20.2l.8-4.2L16.4 4.4a2.2 2.2 0 0 1 3.1 0l.1.1a2.2 2.2 0 0 1 0 3.1L8 19.2z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M14.6 6.4l3 3",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "trash",
+   "label": "Hapus",
+   "group": "files",
+   "tags": [
+    "trash"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 5,
+     "y": 7.5,
+     "width": 14,
+     "height": 14,
+     "rx": 3
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 2.8,
+     "y": 4.2,
+     "width": 18.4,
+     "height": 3,
+     "rx": 1.5
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 9,
+     "y": 2.4,
+     "width": 6,
+     "height": 2.4,
+     "rx": 1.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M10 11.6v6",
+     "bar": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M14 11.6v6",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "pin",
+   "label": "Sematkan",
+   "group": "files",
+   "tags": [
+    "pin"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M8.4 3h7.2l-.8 6.2 3.2 3.2v1.6H6v-1.6l3.2-3.2z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 14.4v5.6",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "pin-off",
+   "label": "Lepas sematan",
+   "group": "files",
+   "tags": [
+    "pin off"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M8.4 3h7.2l-.8 6.2 3.2 3.2v1.6H6v-1.6l3.2-3.2z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 14.4v5.6",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.6 4.6l14.8 14.8",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "link",
+   "label": "Tautan",
+   "group": "files",
+   "tags": [
+    "link"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "link-off",
+   "label": "Tautan putus",
+   "group": "files",
+   "tags": [
+    "link off"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.8 4.8l14.4 14.4",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "inbox",
+   "label": "Kotak masuk",
+   "group": "files",
+   "tags": [
+    "inbox"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M3 13.5l2.6-8.2A2.4 2.4 0 0 1 7.9 3.6h8.2a2.4 2.4 0 0 1 2.3 1.7L21 13.5v4.6a2.9 2.9 0 0 1-2.9 2.9H5.9A2.9 2.9 0 0 1 3 18.1z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M3.6 13.5h5.2l.8 2a2.8 2.8 0 0 0 4.8 0l.8-2h5.2",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "archive",
+   "label": "Arsipkan",
+   "group": "files",
+   "tags": [
+    "archive"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 3,
+     "y": 9.5,
+     "width": 18,
+     "height": 11.5,
+     "rx": 2.6
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 2.5,
+     "y": 3,
+     "width": 19,
+     "height": 5.6,
+     "rx": 2
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 9,
+     "y": 13.2,
+     "width": 6,
+     "height": 2.2,
+     "rx": 1.1
+    }
+   ]
+  },
+  {
+   "name": "database",
+   "label": "Basis data",
+   "group": "dev",
+   "tags": [
+    "database"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6z"
+    },
+    {
+     "tone": "detail",
+     "type": "ellipse",
+     "cx": 12,
+     "cy": 6,
+     "rx": 7.5,
+     "ry": 3
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.8 12.2c0 1.5 3.2 2.8 7.2 2.8s7.2-1.3 7.2-2.8",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "server",
+   "label": "Server",
+   "group": "dev",
+   "tags": [
+    "server"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 3,
+     "y": 3.5,
+     "width": 18,
+     "height": 7,
+     "rx": 2.4
+    },
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 3,
+     "y": 13.5,
+     "width": 18,
+     "height": 7,
+     "rx": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 7,
+     "cy": 7,
+     "r": 1.3
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 7,
+     "cy": 17,
+     "r": 1.3
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 10.5,
+     "y": 6.1,
+     "width": 6.5,
+     "height": 1.8,
+     "rx": 0.9
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 10.5,
+     "y": 16.1,
+     "width": 6.5,
+     "height": 1.8,
+     "rx": 0.9
+    }
+   ]
+  },
+  {
+   "name": "cpu",
+   "label": "Prosesor",
+   "group": "dev",
+   "tags": [
+    "cpu"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 5.5,
+     "y": 5.5,
+     "width": 13,
+     "height": 13,
+     "rx": 3
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 9,
+     "y": 9,
+     "width": 6,
+     "height": 6,
+     "rx": 1.5
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 8.9,
+     "y": 2.6,
+     "width": 1.8,
+     "height": 2.4,
+     "rx": 0.9
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 13.3,
+     "y": 2.6,
+     "width": 1.8,
+     "height": 2.4,
+     "rx": 0.9
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 8.9,
+     "y": 19,
+     "width": 1.8,
+     "height": 2.4,
+     "rx": 0.9
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 13.3,
+     "y": 19,
+     "width": 1.8,
+     "height": 2.4,
+     "rx": 0.9
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 2.6,
+     "y": 8.9,
+     "width": 2.4,
+     "height": 1.8,
+     "rx": 0.9
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 2.6,
+     "y": 13.3,
+     "width": 2.4,
+     "height": 1.8,
+     "rx": 0.9
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 19,
+     "y": 8.9,
+     "width": 2.4,
+     "height": 1.8,
+     "rx": 0.9
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 19,
+     "y": 13.3,
+     "width": 2.4,
+     "height": 1.8,
+     "rx": 0.9
+    }
+   ]
+  },
+  {
+   "name": "cloud",
+   "label": "Awan",
+   "group": "dev",
+   "tags": [
+    "cloud"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M7.5 19.5a4.5 4.5 0 0 1 0-9h.2a5.5 5.5 0 0 1 10.6 1.6 3.9 3.9 0 0 1-.8 7.4z"
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 8,
+     "y": 14.8,
+     "width": 8,
+     "height": 2.2,
+     "rx": 1.1
+    }
+   ]
+  },
+  {
+   "name": "upload-cloud",
+   "label": "Unggah awan",
+   "group": "dev",
+   "tags": [
+    "upload cloud"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M7.5 19.5a4.5 4.5 0 0 1 0-9h.2a5.5 5.5 0 0 1 10.6 1.6 3.9 3.9 0 0 1-.8 7.4z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 17V9.8",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.8 12.4L12 9.2l3.2 3.2",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "code",
+   "label": "Kode",
+   "group": "dev",
+   "tags": [
+    "code"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 2.5,
+     "y": 4.5,
+     "width": 19,
+     "height": 15,
+     "rx": 3.5
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.8 8.6L5.4 12l3.4 3.4",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M15.2 8.6l3.4 3.4-3.4 3.4",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "bot",
+   "label": "Asisten AI",
+   "group": "dev",
+   "tags": [
+    "bot"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 4,
+     "y": 7.5,
+     "width": 16,
+     "height": 12.5,
+     "rx": 4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 4v3.6",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 3.8,
+     "r": 1.4
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 9,
+     "cy": 13.2,
+     "r": 1.5
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 15,
+     "cy": 13.2,
+     "r": 1.5
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 9.5,
+     "y": 16.4,
+     "width": 5,
+     "height": 1.8,
+     "rx": 0.9
+    }
+   ]
+  },
+  {
+   "name": "crosshair",
+   "label": "Bidik",
+   "group": "dev",
+   "tags": [
+    "crosshair"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 8.6
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M3.4 12a8.6 8.6 0 1 0 17.2 0a8.6 8.6 0 1 0 -17.2 0zM5.2 12a6.8 6.8 0 1 0 13.6 0a6.8 6.8 0 1 0 -13.6 0z",
+     "fillRule": "evenodd"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 3v3.6",
+     "bar": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 17.4V21",
+     "bar": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M3 12h3.6",
+     "bar": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M17.4 12H21",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "lightbulb",
+   "label": "Ide",
+   "group": "dev",
+   "tags": [
+    "lightbulb"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 9.4,
+     "r": 7
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 9,
+     "y": 17.6,
+     "width": 6,
+     "height": 2.2,
+     "rx": 1.1
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 10,
+     "y": 20.2,
+     "width": 4,
+     "height": 1.8,
+     "rx": 0.9
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M10.2 11.4l1.8-1.8 1.8 1.8",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "flask",
+   "label": "Eksperimen",
+   "group": "dev",
+   "tags": [
+    "flask"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M9 3h6v6l4.6 8.4A2.4 2.4 0 0 1 17.5 21h-11a2.4 2.4 0 0 1-2.1-3.6L9 9z"
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 8,
+     "y": 2.6,
+     "width": 8,
+     "height": 2,
+     "rx": 1
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M7.2 15.4h9.6",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "palette",
+   "label": "Palet warna",
+   "group": "dev",
+   "tags": [
+    "palette"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 10
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 8,
+     "cy": 10,
+     "r": 1.7
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 7.4,
+     "r": 1.7
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 16,
+     "cy": 10,
+     "r": 1.7
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 8.4,
+     "cy": 14.6,
+     "r": 1.7
+    }
+   ]
+  },
+  {
+   "name": "wand",
+   "label": "Otomatisasi AI",
+   "group": "dev",
+   "tags": [
+    "wand"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.6 19.4l9.4-9.4",
+     "bar": 3
+    },
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 18,
+     "cy": 6,
+     "r": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 18,
+     "cy": 6,
+     "r": 1.4
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12.4,
+     "cy": 4.6,
+     "r": 1.2
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 19.4,
+     "cy": 12.4,
+     "r": 1.2
+    }
+   ]
+  },
+  {
+   "name": "zap",
+   "label": "Kilat",
+   "group": "dev",
+   "tags": [
+    "zap"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 10
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M13.2 5L8 12.8h3.6l-.8 6.2 5.2-7.8h-3.6z"
+    }
+   ]
+  },
+  {
+   "name": "power",
+   "label": "Daya",
+   "group": "dev",
+   "tags": [
+    "power"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 3.6v8",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M7.2 7a7.6 7.6 0 1 0 9.6 0",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "flame",
+   "label": "Populer",
+   "group": "dev",
+   "tags": [
+    "flame"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M12 2.5c.5 3.6 5.8 6.1 5.8 11.2a5.8 5.8 0 0 1-11.6 0c0-2.4 1.2-4 2.4-5.4.5 1.2 1 1.9 1.7 2.3.6-2.6.3-5.2 1.7-8.1z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 21.5a3.2 3.2 0 0 1-3.2-3.2c0-1.9 1.6-3 3.2-4.9 1.6 1.9 3.2 3 3.2 4.9A3.2 3.2 0 0 1 12 21.5z"
+    }
+   ]
+  },
+  {
+   "name": "check-square",
+   "label": "Kotak centang",
+   "group": "status",
+   "tags": [
+    "check square"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 3.5,
+     "y": 3.5,
+     "width": 17,
+     "height": 17,
+     "rx": 4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8 12.2l2.8 2.8 5.2-5.6",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "reply",
+   "label": "Balas",
+   "group": "communication",
+   "tags": [
+    "reply"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M9.6 6.2L4.8 11l4.8 4.8",
+     "bar": 2.4
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M5 11h8.4a6 6 0 0 1 6 6v1.2",
+     "bar": 2.4
+    }
+   ]
+  },
+  {
+   "name": "clock",
+   "label": "Waktu",
+   "group": "system",
+   "tags": [
+    "clock"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 10
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 6.8V12l3.4 2.2",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "calendar",
+   "label": "Kalender",
+   "group": "system",
+   "tags": [
+    "calendar"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 3,
+     "y": 4.5,
+     "width": 18,
+     "height": 16.5,
+     "rx": 3
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M6 4.5h12a3 3 0 0 1 3 3V9H3V7.5a3 3 0 0 1 3-3z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8 3.6v2",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M16 3.6v2",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 7.4,
+     "y": 12.6,
+     "width": 2.6,
+     "height": 2.6,
+     "rx": 0.8
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 10.7,
+     "y": 12.6,
+     "width": 2.6,
+     "height": 2.6,
+     "rx": 0.8
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 14,
+     "y": 12.6,
+     "width": 2.6,
+     "height": 2.6,
+     "rx": 0.8
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 7.4,
+     "y": 16.4,
+     "width": 2.6,
+     "height": 2.6,
+     "rx": 0.8
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 10.7,
+     "y": 16.4,
+     "width": 2.6,
+     "height": 2.6,
+     "rx": 0.8
+    }
+   ]
+  },
+  {
+   "name": "calendar-clock",
+   "label": "Jadwal",
+   "group": "system",
+   "tags": [
+    "calendar clock"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 3,
+     "y": 4.5,
+     "width": 18,
+     "height": 16.5,
+     "rx": 3
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M6 4.5h12a3 3 0 0 1 3 3V9H3V7.5a3 3 0 0 1 3-3z"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8 3.6v2",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M16 3.6v2",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M11 15.6a4.6 4.6 0 1 0 9.2 0a4.6 4.6 0 1 0 -9.2 0zM12.8 15.6a2.8 2.8 0 1 0 5.6 0a2.8 2.8 0 1 0 -5.6 0z",
+     "fillRule": "evenodd"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M15.6 13.8v1.9l1.2.8",
+     "bar": 1.8
+    }
+   ]
+  },
+  {
+   "name": "hourglass",
+   "label": "Menunggu",
+   "group": "system",
+   "tags": [
+    "hourglass"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M7.5 5h9v2.6a4 4 0 0 1-1.6 3.2L13 12l1.9 1.2a4 4 0 0 1 1.6 3.2V19h-9v-2.6a4 4 0 0 1 1.6-3.2L11 12l-1.9-1.2A4 4 0 0 1 7.5 7.6z"
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 5.5,
+     "y": 2.6,
+     "width": 13,
+     "height": 2.4,
+     "rx": 1.2
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 5.5,
+     "y": 19,
+     "width": 13,
+     "height": 2.4,
+     "rx": 1.2
+    }
+   ]
+  },
+  {
+   "name": "sun",
+   "label": "Mode terang",
+   "group": "system",
+   "tags": [
+    "sun"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 5
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 3.4v1.8",
+     "bar": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 18.8v1.8",
+     "bar": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M3.4 12h1.8",
+     "bar": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M18.8 12h1.8",
+     "bar": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M6.2 6.2l1.3 1.3",
+     "bar": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M16.5 16.5l1.3 1.3",
+     "bar": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M17.8 6.2l-1.3 1.3",
+     "bar": 2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M7.5 16.5l-1.3 1.3",
+     "bar": 2
+    }
+   ]
+  },
+  {
+   "name": "moon",
+   "label": "Mode gelap",
+   "group": "system",
+   "tags": [
+    "moon"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 9.5
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M20.5 14.2A8.6 8.6 0 1 1 9.8 3.5a6.8 6.8 0 0 0 10.7 10.7z"
+    }
+   ]
+  },
+  {
+   "name": "monitor",
+   "label": "Layar",
+   "group": "system",
+   "tags": [
+    "monitor"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 2.5,
+     "y": 4,
+     "width": 19,
+     "height": 12.5,
+     "rx": 2.6
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 5.5,
+     "y": 7,
+     "width": 13,
+     "height": 6.6,
+     "rx": 1.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8 20.4h8",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 16.5v3.8",
+     "bar": 2.2
+    }
+   ]
+  },
+  {
+   "name": "smartphone",
+   "label": "Ponsel",
+   "group": "system",
+   "tags": [
+    "smartphone"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "rect",
+     "x": 6,
+     "y": 2.5,
+     "width": 12,
+     "height": 19,
+     "rx": 3
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 9.6,
+     "y": 4.6,
+     "width": 4.8,
+     "height": 1.4,
+     "rx": 0.7
+    },
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 10,
+     "y": 18.6,
+     "width": 4,
+     "height": 1.4,
+     "rx": 0.7
+    }
+   ]
+  },
+  {
+   "name": "settings",
+   "label": "Pengaturan",
+   "group": "system",
+   "tags": [
+    "settings"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "circle",
+     "cx": 12,
+     "cy": 12,
+     "r": 7.8
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.2 12a7.8 7.8 0 1 0 15.6 0a7.8 7.8 0 1 0 -15.6 0zM6.2 12a5.8 5.8 0 1 0 11.6 0a5.8 5.8 0 1 0 -11.6 0z",
+     "fillRule": "evenodd"
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 3.2v1.7",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M12 19.1v1.7",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M3.2 12h1.7",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M19.1 12h1.7",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M8.6 12a3.4 3.4 0 1 0 6.8 0a3.4 3.4 0 1 0 -6.8 0zM10.3 12a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0z",
+     "fillRule": "evenodd"
+    }
+   ]
+  },
+  {
+   "name": "sliders",
+   "label": "Penyetel",
+   "group": "system",
+   "tags": [
+    "sliders"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.6 7h9.4",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M18 7h1.4",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.6 17h1.4",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M10 17h9.4",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 16,
+     "cy": 7,
+     "r": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 8,
+     "cy": 17,
+     "r": 2.2
+    }
+   ]
+  },
+  {
+   "name": "wrench",
+   "label": "Perkakas",
+   "group": "system",
+   "tags": [
+    "wrench"
+   ],
+   "shapes": [
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M14.4 3.4a5.2 5.2 0 0 0-4.7 7.2L3.8 16.5a2.2 2.2 0 0 0 3.1 3.1l5.9-5.9a5.2 5.2 0 0 0 7.2-4.7l-3.3 3.3-2.8-.8-.8-2.8 3.3-3.3a5.2 5.2 0 0 0-2.1-.1z"
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 6.6,
+     "cy": 17.2,
+     "r": 1.2
+    }
+   ]
+  },
+  {
+   "name": "hammer",
+   "label": "Palu",
+   "group": "system",
+   "tags": [
+    "hammer"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "rect",
+     "x": 3.4,
+     "y": 4.6,
+     "width": 12.4,
+     "height": 5.2,
+     "rx": 1.8
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M9.6 9.8l7.8 9.4",
+     "bar": 2.8
+    },
+    {
+     "tone": "body",
+     "type": "path",
+     "d": "M14.6 4.6h2.8a2 2 0 0 1 2 2v1.4a2 2 0 0 1-2 2h-2.8z"
+    }
+   ]
+  },
+  {
+   "name": "wifi",
+   "label": "Sinyal",
+   "group": "system",
+   "tags": [
+    "wifi"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M3.6 9.6a12 12 0 0 1 16.8 0",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M6.8 13a7.6 7.6 0 0 1 10.4 0",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M9.8 16.2a3.4 3.4 0 0 1 4.4 0",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 19.2,
+     "r": 1.5
+    }
+   ]
+  },
+  {
+   "name": "wifi-off",
+   "label": "Tanpa sinyal",
+   "group": "system",
+   "tags": [
+    "wifi off"
+   ],
+   "shapes": [
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M6.8 13a7.6 7.6 0 0 1 10.4 0",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M9.8 16.2a3.4 3.4 0 0 1 4.4 0",
+     "bar": 2.2
+    },
+    {
+     "tone": "detail",
+     "type": "circle",
+     "cx": 12,
+     "cy": 19.2,
+     "r": 1.5
+    },
+    {
+     "tone": "detail",
+     "type": "path",
+     "d": "M4.4 4.4l15.2 15.2",
+     "bar": 2.2
+    }
+   ]
+  }
+ ]
+}

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Button } from "@astryxdesign/core/Button";
 import { Badge } from "@astryxdesign/core/Badge";
-import { Crosshair, ExternalLink, ShieldCheck } from "lucide-react";
+import { Crosshair, ExternalLink, ShieldCheck } from "@/components/icons/lucide-compat";
 
 import { usePortalSwitch } from "@/components/security/portal-switcher";
 

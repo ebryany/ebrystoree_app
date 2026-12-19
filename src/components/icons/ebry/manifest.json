@@ -1,0 +1,1808 @@
+{
+  "name": "@ebrystore/icons",
+  "style": "ebry-precision-duotone",
+  "framework": "react",
+  "grid": 24,
+  "icons": [
+    {
+      "name": "arrow-right",
+      "label": "Panah kanan",
+      "group": "navigation",
+      "tags": [
+        "arrow right"
+      ],
+      "component": "ArrowRightIcon"
+    },
+    {
+      "name": "arrow-left",
+      "label": "Panah kiri",
+      "group": "navigation",
+      "tags": [
+        "arrow left"
+      ],
+      "component": "ArrowLeftIcon"
+    },
+    {
+      "name": "arrow-up",
+      "label": "Panah atas",
+      "group": "navigation",
+      "tags": [
+        "arrow up"
+      ],
+      "component": "ArrowUpIcon"
+    },
+    {
+      "name": "arrow-down",
+      "label": "Panah bawah",
+      "group": "navigation",
+      "tags": [
+        "arrow down"
+      ],
+      "component": "ArrowDownIcon"
+    },
+    {
+      "name": "arrow-up-right",
+      "label": "Panah kanan atas",
+      "group": "navigation",
+      "tags": [
+        "arrow up right"
+      ],
+      "component": "ArrowUpRightIcon"
+    },
+    {
+      "name": "arrow-down-left",
+      "label": "Panah kiri bawah",
+      "group": "navigation",
+      "tags": [
+        "arrow down left"
+      ],
+      "component": "ArrowDownLeftIcon"
+    },
+    {
+      "name": "arrows-left-right",
+      "label": "Tukar arah",
+      "group": "navigation",
+      "tags": [
+        "arrows left right"
+      ],
+      "component": "ArrowsLeftRightIcon"
+    },
+    {
+      "name": "download",
+      "label": "Unduh",
+      "group": "navigation",
+      "tags": [
+        "download"
+      ],
+      "component": "DownloadIcon"
+    },
+    {
+      "name": "upload",
+      "label": "Unggah",
+      "group": "navigation",
+      "tags": [
+        "upload"
+      ],
+      "component": "UploadIcon"
+    },
+    {
+      "name": "chevron-right",
+      "label": "Panah lipat kanan",
+      "group": "navigation",
+      "tags": [
+        "chevron right"
+      ],
+      "component": "ChevronRightIcon"
+    },
+    {
+      "name": "chevron-left",
+      "label": "Panah lipat kiri",
+      "group": "navigation",
+      "tags": [
+        "chevron left"
+      ],
+      "component": "ChevronLeftIcon"
+    },
+    {
+      "name": "chevron-up",
+      "label": "Panah lipat atas",
+      "group": "navigation",
+      "tags": [
+        "chevron up"
+      ],
+      "component": "ChevronUpIcon"
+    },
+    {
+      "name": "chevron-down",
+      "label": "Panah lipat bawah",
+      "group": "navigation",
+      "tags": [
+        "chevron down"
+      ],
+      "component": "ChevronDownIcon"
+    },
+    {
+      "name": "check",
+      "label": "Centang",
+      "group": "navigation",
+      "tags": [
+        "check"
+      ],
+      "component": "CheckIcon"
+    },
+    {
+      "name": "check-check",
+      "label": "Centang ganda",
+      "group": "navigation",
+      "tags": [
+        "check check"
+      ],
+      "component": "CheckCheckIcon"
+    },
+    {
+      "name": "x",
+      "label": "Tutup",
+      "group": "navigation",
+      "tags": [
+        "x"
+      ],
+      "component": "XIcon"
+    },
+    {
+      "name": "plus",
+      "label": "Tambah",
+      "group": "navigation",
+      "tags": [
+        "plus"
+      ],
+      "component": "PlusIcon"
+    },
+    {
+      "name": "minus",
+      "label": "Kurangi",
+      "group": "navigation",
+      "tags": [
+        "minus"
+      ],
+      "component": "MinusIcon"
+    },
+    {
+      "name": "menu",
+      "label": "Menu",
+      "group": "navigation",
+      "tags": [
+        "menu"
+      ],
+      "component": "MenuIcon"
+    },
+    {
+      "name": "more-horizontal",
+      "label": "Lainnya",
+      "group": "navigation",
+      "tags": [
+        "more horizontal"
+      ],
+      "component": "MoreHorizontalIcon"
+    },
+    {
+      "name": "more-vertical",
+      "label": "Lainnya vertikal",
+      "group": "navigation",
+      "tags": [
+        "more vertical"
+      ],
+      "component": "MoreVerticalIcon"
+    },
+    {
+      "name": "grip-vertical",
+      "label": "Pegangan geser",
+      "group": "navigation",
+      "tags": [
+        "grip vertical"
+      ],
+      "component": "GripVerticalIcon"
+    },
+    {
+      "name": "maximize",
+      "label": "Perbesar",
+      "group": "navigation",
+      "tags": [
+        "maximize"
+      ],
+      "component": "MaximizeIcon"
+    },
+    {
+      "name": "move-horizontal",
+      "label": "Geser horizontal",
+      "group": "navigation",
+      "tags": [
+        "move horizontal"
+      ],
+      "component": "MoveHorizontalIcon"
+    },
+    {
+      "name": "panel-left",
+      "label": "Panel kiri",
+      "group": "navigation",
+      "tags": [
+        "panel left"
+      ],
+      "component": "PanelLeftIcon"
+    },
+    {
+      "name": "panel-left-close",
+      "label": "Tutup panel kiri",
+      "group": "navigation",
+      "tags": [
+        "panel left close"
+      ],
+      "component": "PanelLeftCloseIcon"
+    },
+    {
+      "name": "panel-left-open",
+      "label": "Buka panel kiri",
+      "group": "navigation",
+      "tags": [
+        "panel left open"
+      ],
+      "component": "PanelLeftOpenIcon"
+    },
+    {
+      "name": "panel-right",
+      "label": "Panel kanan",
+      "group": "navigation",
+      "tags": [
+        "panel right"
+      ],
+      "component": "PanelRightIcon"
+    },
+    {
+      "name": "home",
+      "label": "Beranda",
+      "group": "navigation",
+      "tags": [
+        "home"
+      ],
+      "component": "HomeIcon"
+    },
+    {
+      "name": "search",
+      "label": "Cari",
+      "group": "navigation",
+      "tags": [
+        "search"
+      ],
+      "component": "SearchIcon"
+    },
+    {
+      "name": "zoom-in",
+      "label": "Perbesar tampilan",
+      "group": "navigation",
+      "tags": [
+        "zoom in"
+      ],
+      "component": "ZoomInIcon"
+    },
+    {
+      "name": "zoom-out",
+      "label": "Perkecil tampilan",
+      "group": "navigation",
+      "tags": [
+        "zoom out"
+      ],
+      "component": "ZoomOutIcon"
+    },
+    {
+      "name": "loader",
+      "label": "Memuat",
+      "group": "navigation",
+      "tags": [
+        "loader"
+      ],
+      "component": "LoaderIcon"
+    },
+    {
+      "name": "refresh",
+      "label": "Segarkan",
+      "group": "navigation",
+      "tags": [
+        "refresh"
+      ],
+      "component": "RefreshIcon"
+    },
+    {
+      "name": "rotate-ccw",
+      "label": "Putar balik",
+      "group": "navigation",
+      "tags": [
+        "rotate ccw"
+      ],
+      "component": "RotateCcwIcon"
+    },
+    {
+      "name": "history",
+      "label": "Riwayat",
+      "group": "navigation",
+      "tags": [
+        "history"
+      ],
+      "component": "HistoryIcon"
+    },
+    {
+      "name": "log-out",
+      "label": "Keluar",
+      "group": "navigation",
+      "tags": [
+        "log out"
+      ],
+      "component": "LogOutIcon"
+    },
+    {
+      "name": "external-link",
+      "label": "Tautan luar",
+      "group": "navigation",
+      "tags": [
+        "external link"
+      ],
+      "component": "ExternalLinkIcon"
+    },
+    {
+      "name": "compass",
+      "label": "Jelajah",
+      "group": "navigation",
+      "tags": [
+        "compass"
+      ],
+      "component": "CompassIcon"
+    },
+    {
+      "name": "layout-dashboard",
+      "label": "Dasbor",
+      "group": "navigation",
+      "tags": [
+        "layout dashboard"
+      ],
+      "component": "LayoutDashboardIcon"
+    },
+    {
+      "name": "layout-grid",
+      "label": "Kisi",
+      "group": "navigation",
+      "tags": [
+        "layout grid"
+      ],
+      "component": "LayoutGridIcon"
+    },
+    {
+      "name": "layers",
+      "label": "Lapisan",
+      "group": "navigation",
+      "tags": [
+        "layers"
+      ],
+      "component": "LayersIcon"
+    },
+    {
+      "name": "globe",
+      "label": "Dunia",
+      "group": "navigation",
+      "tags": [
+        "globe"
+      ],
+      "component": "GlobeIcon"
+    },
+    {
+      "name": "map-pin",
+      "label": "Lokasi",
+      "group": "navigation",
+      "tags": [
+        "map pin"
+      ],
+      "component": "MapPinIcon"
+    },
+    {
+      "name": "check-circle",
+      "label": "Berhasil",
+      "group": "status",
+      "tags": [
+        "check circle"
+      ],
+      "component": "CheckCircleIcon"
+    },
+    {
+      "name": "x-circle",
+      "label": "Gagal",
+      "group": "status",
+      "tags": [
+        "x circle"
+      ],
+      "component": "XCircleIcon"
+    },
+    {
+      "name": "alert-circle",
+      "label": "Peringatan",
+      "group": "status",
+      "tags": [
+        "alert circle"
+      ],
+      "component": "AlertCircleIcon"
+    },
+    {
+      "name": "alert-triangle",
+      "label": "Waspada",
+      "group": "status",
+      "tags": [
+        "alert triangle"
+      ],
+      "component": "AlertTriangleIcon"
+    },
+    {
+      "name": "info",
+      "label": "Informasi",
+      "group": "status",
+      "tags": [
+        "info"
+      ],
+      "component": "InfoIcon"
+    },
+    {
+      "name": "help-circle",
+      "label": "Bantuan",
+      "group": "status",
+      "tags": [
+        "help circle"
+      ],
+      "component": "HelpCircleIcon"
+    },
+    {
+      "name": "pause-circle",
+      "label": "Jeda",
+      "group": "status",
+      "tags": [
+        "pause circle"
+      ],
+      "component": "PauseCircleIcon"
+    },
+    {
+      "name": "play-circle",
+      "label": "Putar",
+      "group": "status",
+      "tags": [
+        "play circle"
+      ],
+      "component": "PlayCircleIcon"
+    },
+    {
+      "name": "plus-circle",
+      "label": "Tambah lingkaran",
+      "group": "status",
+      "tags": [
+        "plus circle"
+      ],
+      "component": "PlusCircleIcon"
+    },
+    {
+      "name": "ban",
+      "label": "Dilarang",
+      "group": "status",
+      "tags": [
+        "ban"
+      ],
+      "component": "BanIcon"
+    },
+    {
+      "name": "circle",
+      "label": "Lingkaran",
+      "group": "status",
+      "tags": [
+        "circle"
+      ],
+      "component": "CircleIcon"
+    },
+    {
+      "name": "square",
+      "label": "Kotak",
+      "group": "status",
+      "tags": [
+        "square"
+      ],
+      "component": "SquareIcon"
+    },
+    {
+      "name": "badge-check",
+      "label": "Terverifikasi",
+      "group": "trust",
+      "tags": [
+        "badge check"
+      ],
+      "component": "BadgeCheckIcon"
+    },
+    {
+      "name": "shield",
+      "label": "Perisai",
+      "group": "trust",
+      "tags": [
+        "shield"
+      ],
+      "component": "ShieldIcon"
+    },
+    {
+      "name": "shield-check",
+      "label": "Escrow & Keamanan",
+      "group": "trust",
+      "tags": [
+        "shield check"
+      ],
+      "component": "ShieldCheckIcon"
+    },
+    {
+      "name": "shield-alert",
+      "label": "Perisai waspada",
+      "group": "trust",
+      "tags": [
+        "shield alert"
+      ],
+      "component": "ShieldAlertIcon"
+    },
+    {
+      "name": "shield-off",
+      "label": "Perisai nonaktif",
+      "group": "trust",
+      "tags": [
+        "shield off"
+      ],
+      "component": "ShieldOffIcon"
+    },
+    {
+      "name": "lock",
+      "label": "Kunci",
+      "group": "trust",
+      "tags": [
+        "lock"
+      ],
+      "component": "LockIcon"
+    },
+    {
+      "name": "unlock",
+      "label": "Buka kunci",
+      "group": "trust",
+      "tags": [
+        "unlock"
+      ],
+      "component": "UnlockIcon"
+    },
+    {
+      "name": "key",
+      "label": "Kunci akses",
+      "group": "trust",
+      "tags": [
+        "key"
+      ],
+      "component": "KeyIcon"
+    },
+    {
+      "name": "eye",
+      "label": "Lihat",
+      "group": "trust",
+      "tags": [
+        "eye"
+      ],
+      "component": "EyeIcon"
+    },
+    {
+      "name": "eye-off",
+      "label": "Sembunyikan",
+      "group": "trust",
+      "tags": [
+        "eye off"
+      ],
+      "component": "EyeOffIcon"
+    },
+    {
+      "name": "flag",
+      "label": "Bendera",
+      "group": "trust",
+      "tags": [
+        "flag"
+      ],
+      "component": "FlagIcon"
+    },
+    {
+      "name": "award",
+      "label": "Penghargaan",
+      "group": "trust",
+      "tags": [
+        "award"
+      ],
+      "component": "AwardIcon"
+    },
+    {
+      "name": "crown",
+      "label": "Mahkota",
+      "group": "trust",
+      "tags": [
+        "crown"
+      ],
+      "component": "CrownIcon"
+    },
+    {
+      "name": "store",
+      "label": "Toko & Etalase",
+      "group": "commerce",
+      "tags": [
+        "store"
+      ],
+      "component": "StoreIcon"
+    },
+    {
+      "name": "shopping-bag",
+      "label": "Tas belanja",
+      "group": "commerce",
+      "tags": [
+        "shopping bag"
+      ],
+      "component": "ShoppingBagIcon"
+    },
+    {
+      "name": "shopping-cart",
+      "label": "Keranjang",
+      "group": "commerce",
+      "tags": [
+        "shopping cart"
+      ],
+      "component": "ShoppingCartIcon"
+    },
+    {
+      "name": "wallet",
+      "label": "Saldo & Penarikan",
+      "group": "finance",
+      "tags": [
+        "wallet"
+      ],
+      "component": "WalletIcon"
+    },
+    {
+      "name": "receipt",
+      "label": "Pesanan & Struk",
+      "group": "commerce",
+      "tags": [
+        "receipt"
+      ],
+      "component": "ReceiptIcon"
+    },
+    {
+      "name": "package",
+      "label": "Produk Digital",
+      "group": "commerce",
+      "tags": [
+        "package"
+      ],
+      "component": "PackageIcon"
+    },
+    {
+      "name": "package-check",
+      "label": "Produk siap",
+      "group": "commerce",
+      "tags": [
+        "package check"
+      ],
+      "component": "PackageCheckIcon"
+    },
+    {
+      "name": "package-plus",
+      "label": "Tambah produk",
+      "group": "commerce",
+      "tags": [
+        "package plus"
+      ],
+      "component": "PackagePlusIcon"
+    },
+    {
+      "name": "package-search",
+      "label": "Cari produk",
+      "group": "commerce",
+      "tags": [
+        "package search"
+      ],
+      "component": "PackageSearchIcon"
+    },
+    {
+      "name": "package-open",
+      "label": "Paket dibuka",
+      "group": "commerce",
+      "tags": [
+        "package open"
+      ],
+      "component": "PackageOpenIcon"
+    },
+    {
+      "name": "boxes",
+      "label": "Tumpukan produk",
+      "group": "commerce",
+      "tags": [
+        "boxes"
+      ],
+      "component": "BoxesIcon"
+    },
+    {
+      "name": "tag",
+      "label": "Label harga",
+      "group": "commerce",
+      "tags": [
+        "tag"
+      ],
+      "component": "TagIcon"
+    },
+    {
+      "name": "ticket",
+      "label": "Tiket & Voucher",
+      "group": "commerce",
+      "tags": [
+        "ticket"
+      ],
+      "component": "TicketIcon"
+    },
+    {
+      "name": "gift",
+      "label": "Hadiah",
+      "group": "commerce",
+      "tags": [
+        "gift"
+      ],
+      "component": "GiftIcon"
+    },
+    {
+      "name": "credit-card",
+      "label": "Kartu",
+      "group": "finance",
+      "tags": [
+        "credit card"
+      ],
+      "component": "CreditCardIcon"
+    },
+    {
+      "name": "banknote",
+      "label": "Uang",
+      "group": "finance",
+      "tags": [
+        "banknote"
+      ],
+      "component": "BanknoteIcon"
+    },
+    {
+      "name": "coins",
+      "label": "Koin",
+      "group": "finance",
+      "tags": [
+        "coins"
+      ],
+      "component": "CoinsIcon"
+    },
+    {
+      "name": "landmark",
+      "label": "Bank",
+      "group": "finance",
+      "tags": [
+        "landmark"
+      ],
+      "component": "LandmarkIcon"
+    },
+    {
+      "name": "piggy-bank",
+      "label": "Tabungan",
+      "group": "finance",
+      "tags": [
+        "piggy bank"
+      ],
+      "component": "PiggyBankIcon"
+    },
+    {
+      "name": "calculator",
+      "label": "Kalkulator",
+      "group": "finance",
+      "tags": [
+        "calculator"
+      ],
+      "component": "CalculatorIcon"
+    },
+    {
+      "name": "scale",
+      "label": "Timbangan",
+      "group": "finance",
+      "tags": [
+        "scale"
+      ],
+      "component": "ScaleIcon"
+    },
+    {
+      "name": "qr-code",
+      "label": "Kode QR",
+      "group": "finance",
+      "tags": [
+        "qr code"
+      ],
+      "component": "QrCodeIcon"
+    },
+    {
+      "name": "repeat",
+      "label": "Ulangi",
+      "group": "finance",
+      "tags": [
+        "repeat"
+      ],
+      "component": "RepeatIcon"
+    },
+    {
+      "name": "briefcase",
+      "label": "Jasa & Bisnis",
+      "group": "commerce",
+      "tags": [
+        "briefcase"
+      ],
+      "component": "BriefcaseIcon"
+    },
+    {
+      "name": "trending-up",
+      "label": "Tren naik",
+      "group": "finance",
+      "tags": [
+        "trending up"
+      ],
+      "component": "TrendingUpIcon"
+    },
+    {
+      "name": "bar-chart",
+      "label": "Grafik batang",
+      "group": "finance",
+      "tags": [
+        "bar chart"
+      ],
+      "component": "BarChartIcon"
+    },
+    {
+      "name": "line-chart",
+      "label": "Grafik garis",
+      "group": "finance",
+      "tags": [
+        "line chart"
+      ],
+      "component": "LineChartIcon"
+    },
+    {
+      "name": "pie-chart",
+      "label": "Grafik lingkaran",
+      "group": "finance",
+      "tags": [
+        "pie chart"
+      ],
+      "component": "PieChartIcon"
+    },
+    {
+      "name": "activity",
+      "label": "Aktivitas",
+      "group": "finance",
+      "tags": [
+        "activity"
+      ],
+      "component": "ActivityIcon"
+    },
+    {
+      "name": "gauge",
+      "label": "Pengukur",
+      "group": "finance",
+      "tags": [
+        "gauge"
+      ],
+      "component": "GaugeIcon"
+    },
+    {
+      "name": "chat",
+      "label": "Chat Pembeli",
+      "group": "communication",
+      "tags": [
+        "chat"
+      ],
+      "component": "ChatIcon"
+    },
+    {
+      "name": "chat-dots",
+      "label": "Chat titik",
+      "group": "communication",
+      "tags": [
+        "chat dots"
+      ],
+      "component": "ChatDotsIcon"
+    },
+    {
+      "name": "chat-text",
+      "label": "Chat teks",
+      "group": "communication",
+      "tags": [
+        "chat text"
+      ],
+      "component": "ChatTextIcon"
+    },
+    {
+      "name": "chat-plus",
+      "label": "Chat baru",
+      "group": "communication",
+      "tags": [
+        "chat plus"
+      ],
+      "component": "ChatPlusIcon"
+    },
+    {
+      "name": "chat-alert",
+      "label": "Chat peringatan",
+      "group": "communication",
+      "tags": [
+        "chat alert"
+      ],
+      "component": "ChatAlertIcon"
+    },
+    {
+      "name": "chat-off",
+      "label": "Chat nonaktif",
+      "group": "communication",
+      "tags": [
+        "chat off"
+      ],
+      "component": "ChatOffIcon"
+    },
+    {
+      "name": "chats",
+      "label": "Percakapan",
+      "group": "communication",
+      "tags": [
+        "chats"
+      ],
+      "component": "ChatsIcon"
+    },
+    {
+      "name": "bell",
+      "label": "Notifikasi",
+      "group": "communication",
+      "tags": [
+        "bell"
+      ],
+      "component": "BellIcon"
+    },
+    {
+      "name": "bell-off",
+      "label": "Notifikasi mati",
+      "group": "communication",
+      "tags": [
+        "bell off"
+      ],
+      "component": "BellOffIcon"
+    },
+    {
+      "name": "bell-ring",
+      "label": "Notifikasi aktif",
+      "group": "communication",
+      "tags": [
+        "bell ring"
+      ],
+      "component": "BellRingIcon"
+    },
+    {
+      "name": "send",
+      "label": "Kirim",
+      "group": "communication",
+      "tags": [
+        "send"
+      ],
+      "component": "SendIcon"
+    },
+    {
+      "name": "mail",
+      "label": "Surel",
+      "group": "communication",
+      "tags": [
+        "mail"
+      ],
+      "component": "MailIcon"
+    },
+    {
+      "name": "mail-check",
+      "label": "Surel terkirim",
+      "group": "communication",
+      "tags": [
+        "mail check"
+      ],
+      "component": "MailCheckIcon"
+    },
+    {
+      "name": "phone",
+      "label": "Telepon",
+      "group": "communication",
+      "tags": [
+        "phone"
+      ],
+      "component": "PhoneIcon"
+    },
+    {
+      "name": "megaphone",
+      "label": "Promosi",
+      "group": "communication",
+      "tags": [
+        "megaphone"
+      ],
+      "component": "MegaphoneIcon"
+    },
+    {
+      "name": "at-sign",
+      "label": "Sebut",
+      "group": "communication",
+      "tags": [
+        "at sign"
+      ],
+      "component": "AtSignIcon"
+    },
+    {
+      "name": "hash",
+      "label": "Tagar",
+      "group": "communication",
+      "tags": [
+        "hash"
+      ],
+      "component": "HashIcon"
+    },
+    {
+      "name": "mic",
+      "label": "Mikrofon",
+      "group": "communication",
+      "tags": [
+        "mic"
+      ],
+      "component": "MicIcon"
+    },
+    {
+      "name": "smile",
+      "label": "Senyum",
+      "group": "communication",
+      "tags": [
+        "smile"
+      ],
+      "component": "SmileIcon"
+    },
+    {
+      "name": "heart",
+      "label": "Suka",
+      "group": "communication",
+      "tags": [
+        "heart"
+      ],
+      "component": "HeartIcon"
+    },
+    {
+      "name": "star",
+      "label": "Bintang",
+      "group": "communication",
+      "tags": [
+        "star"
+      ],
+      "component": "StarIcon"
+    },
+    {
+      "name": "bookmark",
+      "label": "Simpan",
+      "group": "communication",
+      "tags": [
+        "bookmark"
+      ],
+      "component": "BookmarkIcon"
+    },
+    {
+      "name": "user",
+      "label": "Pengguna",
+      "group": "people",
+      "tags": [
+        "user"
+      ],
+      "component": "UserIcon"
+    },
+    {
+      "name": "users",
+      "label": "Pengguna banyak",
+      "group": "people",
+      "tags": [
+        "users"
+      ],
+      "component": "UsersIcon"
+    },
+    {
+      "name": "user-plus",
+      "label": "Tambah pengguna",
+      "group": "people",
+      "tags": [
+        "user plus"
+      ],
+      "component": "UserPlusIcon"
+    },
+    {
+      "name": "user-minus",
+      "label": "Kurangi pengguna",
+      "group": "people",
+      "tags": [
+        "user minus"
+      ],
+      "component": "UserMinusIcon"
+    },
+    {
+      "name": "user-check",
+      "label": "Pengguna terverifikasi",
+      "group": "people",
+      "tags": [
+        "user check"
+      ],
+      "component": "UserCheckIcon"
+    },
+    {
+      "name": "graduation-cap",
+      "label": "Akademik",
+      "group": "people",
+      "tags": [
+        "graduation cap"
+      ],
+      "component": "GraduationCapIcon"
+    },
+    {
+      "name": "image",
+      "label": "Gambar",
+      "group": "media",
+      "tags": [
+        "image"
+      ],
+      "component": "ImageIcon"
+    },
+    {
+      "name": "image-off",
+      "label": "Tanpa gambar",
+      "group": "media",
+      "tags": [
+        "image off"
+      ],
+      "component": "ImageOffIcon"
+    },
+    {
+      "name": "image-plus",
+      "label": "Tambah gambar",
+      "group": "media",
+      "tags": [
+        "image plus"
+      ],
+      "component": "ImagePlusIcon"
+    },
+    {
+      "name": "camera",
+      "label": "Kamera",
+      "group": "media",
+      "tags": [
+        "camera"
+      ],
+      "component": "CameraIcon"
+    },
+    {
+      "name": "film",
+      "label": "Video & Reels",
+      "group": "media",
+      "tags": [
+        "film"
+      ],
+      "component": "FilmIcon"
+    },
+    {
+      "name": "video",
+      "label": "Rekaman video",
+      "group": "media",
+      "tags": [
+        "video"
+      ],
+      "component": "VideoIcon"
+    },
+    {
+      "name": "music",
+      "label": "Musik",
+      "group": "media",
+      "tags": [
+        "music"
+      ],
+      "component": "MusicIcon"
+    },
+    {
+      "name": "play",
+      "label": "Putar media",
+      "group": "media",
+      "tags": [
+        "play"
+      ],
+      "component": "PlayIcon"
+    },
+    {
+      "name": "pause",
+      "label": "Jeda media",
+      "group": "media",
+      "tags": [
+        "pause"
+      ],
+      "component": "PauseIcon"
+    },
+    {
+      "name": "volume",
+      "label": "Suara nyala",
+      "group": "media",
+      "tags": [
+        "volume"
+      ],
+      "component": "VolumeIcon"
+    },
+    {
+      "name": "volume-off",
+      "label": "Suara mati",
+      "group": "media",
+      "tags": [
+        "volume off"
+      ],
+      "component": "VolumeOffIcon"
+    },
+    {
+      "name": "paperclip",
+      "label": "Lampiran",
+      "group": "media",
+      "tags": [
+        "paperclip"
+      ],
+      "component": "PaperclipIcon"
+    },
+    {
+      "name": "file-text",
+      "label": "Dokumen",
+      "group": "files",
+      "tags": [
+        "file text"
+      ],
+      "component": "FileTextIcon"
+    },
+    {
+      "name": "file-archive",
+      "label": "Arsip",
+      "group": "files",
+      "tags": [
+        "file archive"
+      ],
+      "component": "FileArchiveIcon"
+    },
+    {
+      "name": "file-check",
+      "label": "Dokumen valid",
+      "group": "files",
+      "tags": [
+        "file check"
+      ],
+      "component": "FileCheckIcon"
+    },
+    {
+      "name": "file-clock",
+      "label": "Dokumen menunggu",
+      "group": "files",
+      "tags": [
+        "file clock"
+      ],
+      "component": "FileClockIcon"
+    },
+    {
+      "name": "file-code",
+      "label": "Dokumen kode",
+      "group": "files",
+      "tags": [
+        "file code"
+      ],
+      "component": "FileCodeIcon"
+    },
+    {
+      "name": "file-pen",
+      "label": "Dokumen sunting",
+      "group": "files",
+      "tags": [
+        "file pen"
+      ],
+      "component": "FilePenIcon"
+    },
+    {
+      "name": "file-search",
+      "label": "Cari dokumen",
+      "group": "files",
+      "tags": [
+        "file search"
+      ],
+      "component": "FileSearchIcon"
+    },
+    {
+      "name": "file-spreadsheet",
+      "label": "Spreadsheet",
+      "group": "files",
+      "tags": [
+        "file spreadsheet"
+      ],
+      "component": "FileSpreadsheetIcon"
+    },
+    {
+      "name": "file-audio",
+      "label": "Dokumen audio",
+      "group": "files",
+      "tags": [
+        "file audio"
+      ],
+      "component": "FileAudioIcon"
+    },
+    {
+      "name": "folder-open",
+      "label": "Folder",
+      "group": "files",
+      "tags": [
+        "folder open"
+      ],
+      "component": "FolderOpenIcon"
+    },
+    {
+      "name": "clipboard",
+      "label": "Daftar tugas",
+      "group": "files",
+      "tags": [
+        "clipboard"
+      ],
+      "component": "ClipboardIcon"
+    },
+    {
+      "name": "clipboard-check",
+      "label": "Tugas selesai",
+      "group": "files",
+      "tags": [
+        "clipboard check"
+      ],
+      "component": "ClipboardCheckIcon"
+    },
+    {
+      "name": "book-open",
+      "label": "Buku",
+      "group": "files",
+      "tags": [
+        "book open"
+      ],
+      "component": "BookOpenIcon"
+    },
+    {
+      "name": "copy",
+      "label": "Salin",
+      "group": "files",
+      "tags": [
+        "copy"
+      ],
+      "component": "CopyIcon"
+    },
+    {
+      "name": "save",
+      "label": "Simpan berkas",
+      "group": "files",
+      "tags": [
+        "save"
+      ],
+      "component": "SaveIcon"
+    },
+    {
+      "name": "printer",
+      "label": "Cetak",
+      "group": "files",
+      "tags": [
+        "printer"
+      ],
+      "component": "PrinterIcon"
+    },
+    {
+      "name": "quote",
+      "label": "Kutipan",
+      "group": "files",
+      "tags": [
+        "quote"
+      ],
+      "component": "QuoteIcon"
+    },
+    {
+      "name": "list-checks",
+      "label": "Daftar centang",
+      "group": "files",
+      "tags": [
+        "list checks"
+      ],
+      "component": "ListChecksIcon"
+    },
+    {
+      "name": "list-ordered",
+      "label": "Daftar urut",
+      "group": "files",
+      "tags": [
+        "list ordered"
+      ],
+      "component": "ListOrderedIcon"
+    },
+    {
+      "name": "align-left",
+      "label": "Rata kiri",
+      "group": "files",
+      "tags": [
+        "align left"
+      ],
+      "component": "AlignLeftIcon"
+    },
+    {
+      "name": "align-center",
+      "label": "Rata tengah",
+      "group": "files",
+      "tags": [
+        "align center"
+      ],
+      "component": "AlignCenterIcon"
+    },
+    {
+      "name": "type",
+      "label": "Teks",
+      "group": "files",
+      "tags": [
+        "type"
+      ],
+      "component": "TypeIcon"
+    },
+    {
+      "name": "edit",
+      "label": "Sunting",
+      "group": "files",
+      "tags": [
+        "edit"
+      ],
+      "component": "EditIcon"
+    },
+    {
+      "name": "trash",
+      "label": "Hapus",
+      "group": "files",
+      "tags": [
+        "trash"
+      ],
+      "component": "TrashIcon"
+    },
+    {
+      "name": "pin",
+      "label": "Sematkan",
+      "group": "files",
+      "tags": [
+        "pin"
+      ],
+      "component": "PinIcon"
+    },
+    {
+      "name": "pin-off",
+      "label": "Lepas sematan",
+      "group": "files",
+      "tags": [
+        "pin off"
+      ],
+      "component": "PinOffIcon"
+    },
+    {
+      "name": "link",
+      "label": "Tautan",
+      "group": "files",
+      "tags": [
+        "link"
+      ],
+      "component": "LinkIcon"
+    },
+    {
+      "name": "link-off",
+      "label": "Tautan putus",
+      "group": "files",
+      "tags": [
+        "link off"
+      ],
+      "component": "LinkOffIcon"
+    },
+    {
+      "name": "inbox",
+      "label": "Kotak masuk",
+      "group": "files",
+      "tags": [
+        "inbox"
+      ],
+      "component": "InboxIcon"
+    },
+    {
+      "name": "archive",
+      "label": "Arsipkan",
+      "group": "files",
+      "tags": [
+        "archive"
+      ],
+      "component": "ArchiveIcon"
+    },
+    {
+      "name": "database",
+      "label": "Basis data",
+      "group": "dev",
+      "tags": [
+        "database"
+      ],
+      "component": "DatabaseIcon"
+    },
+    {
+      "name": "server",
+      "label": "Server",
+      "group": "dev",
+      "tags": [
+        "server"
+      ],
+      "component": "ServerIcon"
+    },
+    {
+      "name": "cpu",
+      "label": "Prosesor",
+      "group": "dev",
+      "tags": [
+        "cpu"
+      ],
+      "component": "CpuIcon"
+    },
+    {
+      "name": "cloud",
+      "label": "Awan",
+      "group": "dev",
+      "tags": [
+        "cloud"
+      ],
+      "component": "CloudIcon"
+    },
+    {
+      "name": "upload-cloud",
+      "label": "Unggah awan",
+      "group": "dev",
+      "tags": [
+        "upload cloud"
+      ],
+      "component": "UploadCloudIcon"
+    },
+    {
+      "name": "code",
+      "label": "Kode",
+      "group": "dev",
+      "tags": [
+        "code"
+      ],
+      "component": "CodeIcon"
+    },
+    {
+      "name": "bot",
+      "label": "Asisten AI",
+      "group": "dev",
+      "tags": [
+        "bot"
+      ],
+      "component": "BotIcon"
+    },
+    {
+      "name": "crosshair",
+      "label": "Bidik",
+      "group": "dev",
+      "tags": [
+        "crosshair"
+      ],
+      "component": "CrosshairIcon"
+    },
+    {
+      "name": "lightbulb",
+      "label": "Ide",
+      "group": "dev",
+      "tags": [
+        "lightbulb"
+      ],
+      "component": "LightbulbIcon"
+    },
+    {
+      "name": "flask",
+      "label": "Eksperimen",
+      "group": "dev",
+      "tags": [
+        "flask"
+      ],
+      "component": "FlaskIcon"
+    },
+    {
+      "name": "palette",
+      "label": "Palet warna",
+      "group": "dev",
+      "tags": [
+        "palette"
+      ],
+      "component": "PaletteIcon"
+    },
+    {
+      "name": "wand",
+      "label": "Otomatisasi AI",
+      "group": "dev",
+      "tags": [
+        "wand"
+      ],
+      "component": "WandIcon"
+    },
+    {
+      "name": "zap",
+      "label": "Kilat",
+      "group": "dev",
+      "tags": [
+        "zap"
+      ],
+      "component": "ZapIcon"
+    },
+    {
+      "name": "power",
+      "label": "Daya",
+      "group": "dev",
+      "tags": [
+        "power"
+      ],
+      "component": "PowerIcon"
+    },
+    {
+      "name": "flame",
+      "label": "Populer",
+      "group": "dev",
+      "tags": [
+        "flame"
+      ],
+      "component": "FlameIcon"
+    },
+    {
+      "name": "check-square",
+      "label": "Kotak centang",
+      "group": "status",
+      "tags": [
+        "check square"
+      ],
+      "component": "CheckSquareIcon"
+    },
+    {
+      "name": "reply",
+      "label": "Balas",
+      "group": "communication",
+      "tags": [
+        "reply"
+      ],
+      "component": "ReplyIcon"
+    },
+    {
+      "name": "clock",
+      "label": "Waktu",
+      "group": "system",
+      "tags": [
+        "clock"
+      ],
+      "component": "ClockIcon"
+    },
+    {
+      "name": "calendar",
+      "label": "Kalender",
+      "group": "system",
+      "tags": [
+        "calendar"
+      ],
+      "component": "CalendarIcon"
+    },
+    {
+      "name": "calendar-clock",
+      "label": "Jadwal",
+      "group": "system",
+      "tags": [
+        "calendar clock"
+      ],
+      "component": "CalendarClockIcon"
+    },
+    {
+      "name": "hourglass",
+      "label": "Menunggu",
+      "group": "system",
+      "tags": [
+        "hourglass"
+      ],
+      "component": "HourglassIcon"
+    },
+    {
+      "name": "sun",
+      "label": "Mode terang",
+      "group": "system",
+      "tags": [
+        "sun"
+      ],
+      "component": "SunIcon"
+    },
+    {
+      "name": "moon",
+      "label": "Mode gelap",
+      "group": "system",
+      "tags": [
+        "moon"
+      ],
+      "component": "MoonIcon"
+    },
+    {
+      "name": "monitor",
+      "label": "Layar",
+      "group": "system",
+      "tags": [
+        "monitor"
+      ],
+      "component": "MonitorIcon"
+    },
+    {
+      "name": "smartphone",
+      "label": "Ponsel",
+      "group": "system",
+      "tags": [
+        "smartphone"
+      ],
+      "component": "SmartphoneIcon"
+    },
+    {
+      "name": "settings",
+      "label": "Pengaturan",
+      "group": "system",
+      "tags": [
+        "settings"
+      ],
+      "component": "SettingsIcon"
+    },
+    {
+      "name": "sliders",
+      "label": "Penyetel",
+      "group": "system",
+      "tags": [
+        "sliders"
+      ],
+      "component": "SlidersIcon"
+    },
+    {
+      "name": "wrench",
+      "label": "Perkakas",
+      "group": "system",
+      "tags": [
+        "wrench"
+      ],
+      "component": "WrenchIcon"
+    },
+    {
+      "name": "hammer",
+      "label": "Palu",
+      "group": "system",
+      "tags": [
+        "hammer"
+      ],
+      "component": "HammerIcon"
+    },
+    {
+      "name": "wifi",
+      "label": "Sinyal",
+      "group": "system",
+      "tags": [
+        "wifi"
+      ],
+      "component": "WifiIcon"
+    },
+    {
+      "name": "wifi-off",
+      "label": "Tanpa sinyal",
+      "group": "system",
+      "tags": [
+        "wifi off"
+      ],
+      "component": "WifiOffIcon"
+    }
+  ]
+}

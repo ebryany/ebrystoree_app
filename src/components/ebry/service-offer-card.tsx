@@ -10,7 +10,7 @@ import {
   RotateCcw,
   Send,
   ShieldCheck,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

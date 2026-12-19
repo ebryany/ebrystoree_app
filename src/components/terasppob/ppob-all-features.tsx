@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, ChevronRight, ChevronUp, Search } from "lucide-react";
+import { ArrowLeft, ChevronRight, ChevronUp, Search } from "@/components/icons/lucide-compat";
 
 import type { PpobGroupKey } from "@/lib/terasppob";
 import { cn } from "@/lib/utils";

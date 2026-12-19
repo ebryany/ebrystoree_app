@@ -9,7 +9,7 @@ import {
   ReceiptText,
   SlidersHorizontal,
   Wallet,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import {
   AdminError,

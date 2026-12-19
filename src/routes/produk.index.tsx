@@ -6,7 +6,7 @@ import {
   useSuspenseInfiniteQuery,
   useSuspenseQuery,
 } from "@tanstack/react-query";
-import { ArrowUpRight, BadgeCheck, RefreshCw, Tag, TriangleAlert } from "lucide-react";
+import { ArrowUpRight, BadgeCheck, RefreshCw, Tag, TriangleAlert } from "@/components/icons/lucide-compat";
 
 import { CatalogFilters } from "@/components/catalog-filters";
 import { HomeAstryxProvider, HomeButton } from "@/components/home/home-astryx";

@@ -14,7 +14,7 @@ import {
   Server,
   Shield,
   SlidersHorizontal,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 export type SocBadgeKey = "openAlerts" | "criticalHigh24h" | "webhookFailures" | "terasSignals";
 

@@ -7,7 +7,7 @@ import {
   PanelLeft,
   Search,
   Sun,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import {
   CommandDialog,

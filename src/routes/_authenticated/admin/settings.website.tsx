@@ -4,7 +4,7 @@ import { createFileRoute, useBlocker, useRouter } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { AlertTriangle, Eye, RotateCcw, Save, Search } from "lucide-react";
+import { AlertTriangle, Eye, RotateCcw, Save, Search } from "@/components/icons/lucide-compat";
 
 import {
   AdminError,

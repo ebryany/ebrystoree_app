@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy } from "@/components/icons/lucide-compat";
 
 import { cn } from "@/lib/utils";
 

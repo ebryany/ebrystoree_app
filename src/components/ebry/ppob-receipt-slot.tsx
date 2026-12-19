@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { AlertTriangle, Check, CheckCircle2, Clock, Copy, RotateCcw, Smartphone } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, Clock, Copy, RotateCcw, Smartphone } from "@/components/icons/lucide-compat";
 
 import type { BuyerPpobJob } from "@/lib/terasppob";
 import { cn } from "@/lib/utils";

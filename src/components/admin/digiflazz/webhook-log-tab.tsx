@@ -1,4 +1,4 @@
-import { ShieldCheck, ShieldX } from "lucide-react";
+import { ShieldCheck, ShieldX } from "@/components/icons/lucide-compat";
 
 import { AdminTableEmptyRow } from "@/components/admin/admin-ui";
 import { DetailCard } from "@/components/admin/tx-ui";

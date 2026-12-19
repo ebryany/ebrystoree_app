@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AtSign, BadgeCheck, Gavel, Search, ShieldOff } from "lucide-react";
+import { AtSign, BadgeCheck, Gavel, Search, ShieldOff } from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { AdminLoading } from "@/components/admin/admin-ui";

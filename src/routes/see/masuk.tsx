@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Loader2, Lock, Mail, ShieldCheck, TrendingUp } from "lucide-react";
+import { ArrowLeft, Loader2, Lock, Mail, ShieldCheck, TrendingUp } from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { TurnstileWidget } from "@/components/security/turnstile-widget";

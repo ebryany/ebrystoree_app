@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { RefreshCw, TriangleAlert } from "lucide-react";
+import { RefreshCw, TriangleAlert } from "@/components/icons/lucide-compat";
 
 import { Button } from "@/components/ui/button";
 

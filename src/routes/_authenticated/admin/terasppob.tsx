@@ -10,7 +10,7 @@ import {
   Settings2,
   TrendingUp,
   Wallet,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import {

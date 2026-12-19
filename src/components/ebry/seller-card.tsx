@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { BadgeCheck, Store } from "lucide-react";
+import { BadgeCheck, Store } from "@/components/icons/lucide-compat";
 
 import { Button } from "@/components/ui/button";
 import { OnlineDot, PresenceLabel } from "@/components/ebry/online-status";

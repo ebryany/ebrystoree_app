@@ -2,7 +2,7 @@ import { useId, useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, Plus } from "lucide-react";
+import { Loader2, Plus } from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { useCan } from "@/components/admin/admin-ui";

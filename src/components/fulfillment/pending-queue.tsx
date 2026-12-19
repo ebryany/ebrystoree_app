@@ -10,7 +10,7 @@ import {
   Inbox,
   ShieldCheck,
   XCircle,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { AdminError, useCan } from "@/components/admin/admin-ui";
 import { formatIDR } from "@/components/ebry/cards";

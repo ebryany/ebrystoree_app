@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Link, Outlet, createFileRoute, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Eye, EyeOff, Lock, Moon, RefreshCw, Search, ShieldAlert, Sun, Wallet, X } from "lucide-react";
+import { Eye, EyeOff, Lock, Moon, RefreshCw, Search, ShieldAlert, Sun, Wallet, X } from "@/components/icons/lucide-compat";
 
 import "@/components/trences/trences.css";
 import { TerasMark } from "@/components/threads/teras-brand";

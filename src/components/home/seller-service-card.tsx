@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Store, Timer, RotateCcw } from "lucide-react";
+import { Store, Timer, RotateCcw } from "@/components/icons/lucide-compat";
 
 import { Button } from "@/components/ui/button";
 import { ServiceChatButton } from "@/components/home/service-chat-button";

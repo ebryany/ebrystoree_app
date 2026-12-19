@@ -13,7 +13,7 @@ import {
   SlidersHorizontal,
   X,
   Zap,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import {
   detectIndonesianCarrier,

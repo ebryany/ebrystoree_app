@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "@/components/icons/lucide-compat";
 
 import { ReadingProgressBar } from "@/components/ebry/reading-progress";
 import { useSectionScrollspy } from "@/hooks/use-section-scrollspy";

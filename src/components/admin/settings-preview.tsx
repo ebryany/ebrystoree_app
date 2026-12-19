@@ -1,4 +1,4 @@
-import { Monitor, Smartphone } from "lucide-react";
+import { Monitor, Smartphone } from "@/components/icons/lucide-compat";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { BannerSlider } from "@/components/home/banner-slider";

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ChevronLeft, ChevronRight, ShieldCheck, Star } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, ShieldCheck, Star } from "@/components/icons/lucide-compat";
 
 import { HeroAppWindow } from "@/components/home/hero-app-window";
 import { HomeButton } from "@/components/home/home-astryx";

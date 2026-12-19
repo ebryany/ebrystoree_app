@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { HardDrive, Plus, Save, Shield, Trash2 } from "lucide-react";
+import { HardDrive, Plus, Save, Shield, Trash2 } from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { AdminLoading } from "@/components/admin/admin-ui";

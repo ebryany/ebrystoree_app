@@ -10,7 +10,7 @@ import {
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "@/components/icons/lucide-compat";
 import { motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
 

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import { AlertTriangle, CheckCircle2, Info, Loader2, ShieldAlert } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Info, Loader2, ShieldAlert } from "@/components/icons/lucide-compat";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 

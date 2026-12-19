@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Briefcase, Loader2, ShieldCheck, X } from "lucide-react";
+import { Briefcase, Loader2, ShieldCheck, X } from "@/components/icons/lucide-compat";
 
 import {
   BANTUAN_TUGAS_CATEGORIES,

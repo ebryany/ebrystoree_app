@@ -1,4 +1,4 @@
-import { Check, CheckCheck, Pin } from "lucide-react";
+import { Check, CheckCheck, Pin } from "@/components/icons/lucide-compat";
 
 import { cn, isRenderableImageUrl, optimizedMediaUrl } from "@/lib/utils";
 import { shortChatTime } from "./chat-time";

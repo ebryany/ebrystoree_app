@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Briefcase, Home, Package, ShoppingCart, UserRound } from "lucide-react";
+import { Briefcase, Home, Package, ShoppingCart, UserRound } from "@/components/icons/lucide-compat";
 
 import { TerasMark } from "@/components/threads/teras-brand";
 import { useSession } from "@/hooks/use-session";

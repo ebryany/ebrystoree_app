@@ -12,7 +12,7 @@ import {
   RefreshCw,
   RotateCcw,
   XCircle,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { formatRupiah } from "@/lib/format";
 import {

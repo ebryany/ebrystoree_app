@@ -17,7 +17,7 @@ import {
   RefreshCw,
   UserCheck,
   Wrench,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import {
   AdminPageHeader,

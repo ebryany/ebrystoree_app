@@ -12,8 +12,8 @@ import {
   Rocket,
   UserCheck,
   Wallet,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+} from "@/components/icons/lucide-compat";
+import type { LucideIcon } from "@/components/icons/lucide-compat";
 
 import { realtimeStatusKey, type RealtimeConnectionStatus } from "@/hooks/use-realtime-refresh";
 import { cn } from "@/lib/utils";

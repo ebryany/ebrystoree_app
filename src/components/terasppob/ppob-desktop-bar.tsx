@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Home, LayoutGrid, Plus, ReceiptText } from "lucide-react";
+import { Home, LayoutGrid, Plus, ReceiptText } from "@/components/icons/lucide-compat";
 
 import { TerasMark } from "@/components/threads/teras-brand";
 import { formatRupiah } from "@/lib/format";

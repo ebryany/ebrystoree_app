@@ -6,7 +6,7 @@ import {
   useSuspenseInfiniteQuery,
   useSuspenseQuery,
 } from "@tanstack/react-query";
-import { ArrowUpRight, Briefcase, RefreshCw, ShieldCheck, TriangleAlert } from "lucide-react";
+import { ArrowUpRight, Briefcase, RefreshCw, ShieldCheck, TriangleAlert } from "@/components/icons/lucide-compat";
 
 import { CatalogFilters } from "@/components/catalog-filters";
 import { ServiceBriefSheet } from "@/components/ebry/service-brief-sheet";

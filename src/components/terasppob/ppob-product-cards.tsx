@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { Clock, Info } from "lucide-react";
+import { Clock, Info } from "@/components/icons/lucide-compat";
 
 import { formatRupiah } from "@/lib/format";
 import {

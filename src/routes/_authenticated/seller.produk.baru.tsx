@@ -3,7 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ImageOff, PackagePlus, Repeat } from "lucide-react";
+import { ImageOff, PackagePlus, Repeat } from "@/components/icons/lucide-compat";
 
 import { ImageUploader } from "@/components/admin/image-uploader";
 import { SellerField, SellerPageHeader, SellerSectionCard } from "@/components/seller/seller-ui";

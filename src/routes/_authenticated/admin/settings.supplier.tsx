@@ -19,7 +19,7 @@ import {
   Trash2,
   Wallet,
   X,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 import {
   AdminLoading,
   AdminPageHeader,

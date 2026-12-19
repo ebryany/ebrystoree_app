@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { AlertTriangle, BadgeCheck, ChevronRight, Hand } from "lucide-react";
+import { AlertTriangle, BadgeCheck, ChevronRight, Hand } from "@/components/icons/lucide-compat";
 
 import {
   AdminError,

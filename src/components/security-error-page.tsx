@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Check, ChevronRight, Copy, RefreshCw } from "lucide-react";
+import { Check, ChevronRight, Copy, RefreshCw } from "@/components/icons/lucide-compat";
 
 import { MobileBottomNav } from "@/components/ebry/mobile-bottom-nav";
 import { SiteFooter } from "@/components/site-footer";

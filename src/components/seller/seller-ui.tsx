@@ -279,7 +279,7 @@ export function SellerKpiCard({
   const cellClass = cn(
     "group flex min-w-0 flex-col justify-between bg-card px-4 py-4 transition-colors sm:px-5 sm:py-5",
     to &&
-      "hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+    "hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
   );
 
   if (to) {

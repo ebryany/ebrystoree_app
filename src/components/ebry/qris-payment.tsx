@@ -10,7 +10,7 @@ import {
   ExternalLink,
   RefreshCw,
   ShieldCheck,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 import QRCode from "qrcode";
 
 import { Button } from "@/components/ui/button";

@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Outlet, createFileRoute, Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Bell, ClipboardList, Compass, Home } from "lucide-react";
+import { Bell, ClipboardList, Compass, Home } from "@/components/icons/lucide-compat";
 
 import { AdminLoading } from "@/components/admin/admin-ui";
 import { AnnouncementPopup } from "@/components/ebry/announcement-popup";

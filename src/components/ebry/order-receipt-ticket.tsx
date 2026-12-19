@@ -9,7 +9,7 @@ import {
   RotateCcw,
   X,
   XCircle,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { useWebsiteSettings } from "@/hooks/use-website-settings";
 import { formatRupiah } from "@/lib/format";

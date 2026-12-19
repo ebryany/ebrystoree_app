@@ -10,7 +10,7 @@ import {
   Save,
   ShieldCheck,
   Smartphone,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import {

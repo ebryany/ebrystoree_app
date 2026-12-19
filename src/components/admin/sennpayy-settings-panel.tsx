@@ -12,7 +12,7 @@ import {
   Save,
   ShieldCheck,
   Trash2,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { useCan } from "@/components/admin/admin-ui";
 import { Button } from "@/components/ui/button";

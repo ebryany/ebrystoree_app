@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AlertTriangle, CheckCircle2, ShieldAlert } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ShieldAlert } from "@/components/icons/lucide-compat";
 
 import { formatRupiah } from "@/lib/format";
 import type { PricingSimulationPoint } from "@/lib/scale-economics";

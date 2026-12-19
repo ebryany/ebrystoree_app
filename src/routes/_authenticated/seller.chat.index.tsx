@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { MessageSquare } from "lucide-react";
+import { MessageSquare } from "@/components/icons/lucide-compat";
 
 export const Route = createFileRoute("/_authenticated/seller/chat/")({
   head: () => ({

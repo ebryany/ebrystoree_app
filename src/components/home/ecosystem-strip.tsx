@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Download, MessagesSquare, ShieldCheck, Wallet, Zap } from "lucide-react";
+import { Download, MessagesSquare, ShieldCheck, Wallet, Zap } from "@/components/icons/lucide-compat";
 
 import { TerasMark } from "@/components/threads/teras-brand";
 

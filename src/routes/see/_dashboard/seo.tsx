@@ -18,7 +18,7 @@ import {
   RotateCcw,
   Search,
   Wand2,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { AdminError, AdminLoading } from "@/components/admin/admin-ui";
 import { EmptyWell, StatusPill } from "@/components/growth/primitives";

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Check, ChevronLeft, ChevronRight, Send } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Send } from "@/components/icons/lucide-compat";
 
 import { ServiceMediaEditor } from "@/components/seller/service-media-editor";
 import { Button } from "@/components/ui/button";

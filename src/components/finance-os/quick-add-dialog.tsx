@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Bot, Check, Loader2, Plus, Trash2, X } from "lucide-react";
+import { Bot, Check, Loader2, Plus, Trash2, X } from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";

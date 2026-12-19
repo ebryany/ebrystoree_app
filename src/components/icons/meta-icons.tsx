@@ -1,672 +1,651 @@
-import type { ComponentProps } from "react";
-import {
-  AddressBook,
-  Archive,
-  ArrowBendUpLeft,
-  ArrowCounterClockwise,
-  ArrowDownLeft,
-  ArrowFatUp,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
-  ArrowUpRight,
-  ArrowsClockwise,
-  ArrowsLeftRight,
-  ArrowsOutSimple,
-  At,
-  Bell,
-  BellSlash,
-  Binoculars,
-  BookOpen,
-  BookmarkSimple,
-  Briefcase,
-  CalendarBlank,
-  Camera,
-  CaretDown,
-  CaretLeft,
-  CaretRight,
-  CaretUp,
-  ChartBar,
-  ChatCircle,
-  ChatCircleDots,
-  ChatText,
-  ChatsCircle,
-  Check,
-  CheckCircle,
-  Checks,
-  Circle,
-  ClipboardText,
-  Clock,
-  ClockCounterClockwise,
-  Coins,
-  Compass,
-  Copy,
-  CreditCard,
-  DeviceMobile,
-  DotsThree,
-  DotsThreeVertical,
-  DownloadSimple,
-  EnvelopeSimple,
-  Eye,
-  EyeSlash,
-  FileArchive,
-  FileText,
-  FilmReel,
-  Flag,
-  Flame,
-  GearSix,
-  Gift,
-  Globe,
-  GraduationCap,
-  Hash,
-  Heart,
-  HourglassLow,
-  House,
-  Images,
-  Info,
-  Key,
-  Layout,
-  Lifebuoy,
-  Lightning,
-  LinkSimple,
-  List,
-  LockSimple,
-  LockSimpleOpen,
-  MagnifyingGlass,
-  MapPin,
-  Megaphone,
-  Microphone,
-  Minus,
-  Money,
-  Moon,
-  NotePencil,
-  Package,
-  PaperPlaneRight,
-  PaperPlaneTilt,
-  Paperclip,
-  PencilSimple,
-  Phone,
-  Play,
-  Plus,
-  PlusCircle,
-  Prohibit,
-  PushPin,
-  PushPinSlash,
-  QrCode,
-  Question,
-  Quotes,
-  Receipt,
-  Repeat,
-  SealCheck,
-  ShieldCheck,
-  ShieldSlash,
-  ShieldWarning,
-  ShoppingBag,
-  ShoppingCart,
-  SidebarSimple,
-  SignOut,
-  SlidersHorizontal,
-  Smiley,
-  SpeakerHigh,
-  SpeakerSlash,
-  SpinnerGap,
-  SquaresFour,
-  Star,
-  Storefront,
-  Sun,
-  Tag,
-  TextAa,
-  Ticket,
-  Trash,
-  TrendUp,
-  UserCheck,
-  UserCircle,
-  UserMinus,
-  UserPlus,
-  Users,
-  Wallet,
-  Warning,
-  WarningCircle,
-  WifiHigh,
-  WifiSlash,
-  Wrench,
-  X,
-  type IconWeight,
-} from "@phosphor-icons/react";
+import type { CSSProperties } from "react";
 
-export type MetaIconProps = Omit<ComponentProps<typeof House>, "weight"> & {
-  /** Saat aktif/terpilih, ikon otomatis beralih dari outline lembut ke solid fill ala Meta (Threads/IG/WA). */
+import type { IconProps } from "@/components/icons/ebry/src/create-icon";
+import {
+  AlertCircleIcon as EbryAlertCircleIcon,
+  AlertTriangleIcon as EbryAlertTriangleIcon,
+  ArrowDownLeftIcon as EbryArrowDownLeftIcon,
+  ArrowLeftIcon as EbryArrowLeftIcon,
+  ArrowRightIcon as EbryArrowRightIcon,
+  ArrowUpIcon as EbryArrowUpIcon,
+  ArrowUpRightIcon as EbryArrowUpRightIcon,
+  ArrowsLeftRightIcon as EbryArrowsLeftRightIcon,
+  AtSignIcon as EbryAtSignIcon,
+  BadgeCheckIcon as EbryBadgeCheckIcon,
+  BanIcon as EbryBanIcon,
+  BanknoteIcon as EbryBanknoteIcon,
+  BarChartIcon as EbryBarChartIcon,
+  BellIcon as EbryBellIcon,
+  BellOffIcon as EbryBellOffIcon,
+  BookOpenIcon as EbryBookOpenIcon,
+  BookmarkIcon as EbryBookmarkIcon,
+  BriefcaseIcon as EbryBriefcaseIcon,
+  CalendarIcon as EbryCalendarIcon,
+  CameraIcon as EbryCameraIcon,
+  ChatDotsIcon as EbryChatDotsIcon,
+  ChatIcon as EbryChatIcon,
+  ChatTextIcon as EbryChatTextIcon,
+  ChatsIcon as EbryChatsIcon,
+  CheckCheckIcon as EbryCheckCheckIcon,
+  CheckCircleIcon as EbryCheckCircleIcon,
+  CheckIcon as EbryCheckIcon,
+  ChevronDownIcon as EbryChevronDownIcon,
+  ChevronLeftIcon as EbryChevronLeftIcon,
+  ChevronRightIcon as EbryChevronRightIcon,
+  ChevronUpIcon as EbryChevronUpIcon,
+  CircleIcon as EbryCircleIcon,
+  ClipboardIcon as EbryClipboardIcon,
+  ClockIcon as EbryClockIcon,
+  CoinsIcon as EbryCoinsIcon,
+  CompassIcon as EbryCompassIcon,
+  CopyIcon as EbryCopyIcon,
+  CreditCardIcon as EbryCreditCardIcon,
+  DownloadIcon as EbryDownloadIcon,
+  EditIcon as EbryEditIcon,
+  EyeIcon as EbryEyeIcon,
+  EyeOffIcon as EbryEyeOffIcon,
+  FileArchiveIcon as EbryFileArchiveIcon,
+  FileTextIcon as EbryFileTextIcon,
+  FilmIcon as EbryFilmIcon,
+  FlagIcon as EbryFlagIcon,
+  FlameIcon as EbryFlameIcon,
+  GiftIcon as EbryGiftIcon,
+  GlobeIcon as EbryGlobeIcon,
+  GraduationCapIcon as EbryGraduationCapIcon,
+  HashIcon as EbryHashIcon,
+  HeartIcon as EbryHeartIcon,
+  HelpCircleIcon as EbryHelpCircleIcon,
+  HistoryIcon as EbryHistoryIcon,
+  HomeIcon as EbryHomeIcon,
+  HourglassIcon as EbryHourglassIcon,
+  ImagePlusIcon as EbryImagePlusIcon,
+  InfoIcon as EbryInfoIcon,
+  KeyIcon as EbryKeyIcon,
+  LayoutDashboardIcon as EbryLayoutDashboardIcon,
+  LayoutGridIcon as EbryLayoutGridIcon,
+  LinkIcon as EbryLinkIcon,
+  LoaderIcon as EbryLoaderIcon,
+  LockIcon as EbryLockIcon,
+  LogOutIcon as EbryLogOutIcon,
+  MailIcon as EbryMailIcon,
+  MapPinIcon as EbryMapPinIcon,
+  MaximizeIcon as EbryMaximizeIcon,
+  MegaphoneIcon as EbryMegaphoneIcon,
+  MenuIcon as EbryMenuIcon,
+  MicIcon as EbryMicIcon,
+  MinusIcon as EbryMinusIcon,
+  MoonIcon as EbryMoonIcon,
+  MoreHorizontalIcon as EbryMoreHorizontalIcon,
+  MoreVerticalIcon as EbryMoreVerticalIcon,
+  PackageIcon as EbryPackageIcon,
+  PanelRightIcon as EbryPanelRightIcon,
+  PhoneIcon as EbryPhoneIcon,
+  PinIcon as EbryPinIcon,
+  PinOffIcon as EbryPinOffIcon,
+  PlayIcon as EbryPlayIcon,
+  PlusCircleIcon as EbryPlusCircleIcon,
+  PlusIcon as EbryPlusIcon,
+  QrCodeIcon as EbryQrCodeIcon,
+  QuoteIcon as EbryQuoteIcon,
+  ReceiptIcon as EbryReceiptIcon,
+  RefreshIcon as EbryRefreshIcon,
+  RepeatIcon as EbryRepeatIcon,
+  ReplyIcon as EbryReplyIcon,
+  RotateCcwIcon as EbryRotateCcwIcon,
+  SearchIcon as EbrySearchIcon,
+  SendIcon as EbrySendIcon,
+  SettingsIcon as EbrySettingsIcon,
+  ShieldAlertIcon as EbryShieldAlertIcon,
+  ShieldCheckIcon as EbryShieldCheckIcon,
+  ShieldOffIcon as EbryShieldOffIcon,
+  ShoppingBagIcon as EbryShoppingBagIcon,
+  ShoppingCartIcon as EbryShoppingCartIcon,
+  SlidersIcon as EbrySlidersIcon,
+  SmartphoneIcon as EbrySmartphoneIcon,
+  SmileIcon as EbrySmileIcon,
+  StarIcon as EbryStarIcon,
+  StoreIcon as EbryStoreIcon,
+  SunIcon as EbrySunIcon,
+  TagIcon as EbryTagIcon,
+  TicketIcon as EbryTicketIcon,
+  TrashIcon as EbryTrashIcon,
+  TrendingUpIcon as EbryTrendingUpIcon,
+  TypeIcon as EbryTypeIcon,
+  UnlockIcon as EbryUnlockIcon,
+  UserCheckIcon as EbryUserCheckIcon,
+  UserIcon as EbryUserIcon,
+  UserMinusIcon as EbryUserMinusIcon,
+  UserPlusIcon as EbryUserPlusIcon,
+  UsersIcon as EbryUsersIcon,
+  VolumeIcon as EbryVolumeIcon,
+  VolumeOffIcon as EbryVolumeOffIcon,
+  WalletIcon as EbryWalletIcon,
+  WifiIcon as EbryWifiIcon,
+  WifiOffIcon as EbryWifiOffIcon,
+  WrenchIcon as EbryWrenchIcon,
+  XIcon as EbryXIcon,
+  ZapIcon as EbryZapIcon,
+} from "@/components/icons/ebry/src";
+
+export type MetaIconProps = IconProps & {
+  /** Saat aktif/terpilih, bagian body ikon duotone dipertegas (solid) agar status terpilih jelas tanpa mengubah warna. */
   active?: boolean;
-  weight?: IconWeight;
+  /** Dipertahankan demi kompatibilitas pemanggil lama; tidak dipakai oleh Precision Duotone. */
+  weight?: string;
 };
 
 export type MetaIconComponent = (props: MetaIconProps) => React.JSX.Element;
 
-function resolveWeight(active?: boolean, weight?: IconWeight): IconWeight {
-  if (weight) return weight;
-  return active ? "fill" : "regular";
-}
-
-export function MetaHomeIcon({ active, weight, ...props }: MetaIconProps) {
-  return <House weight={resolveWeight(active, weight)} {...props} />;
-}
-
-export function MetaSearchIcon({ active, weight, ...props }: MetaIconProps) {
-  return <MagnifyingGlass weight={weight ?? (active ? "bold" : "regular")} {...props} />;
-}
-
-export function MetaReelsIcon({ active, weight, ...props }: MetaIconProps) {
-  return <FilmReel weight={resolveWeight(active, weight)} {...props} />;
-}
+const ACTIVE_STYLE = { "--ebry-ic-body-opacity": 0.62 } as CSSProperties;
 
-export function MetaShopIcon({ active, weight, ...props }: MetaIconProps) {
-  return <ShoppingBag weight={resolveWeight(active, weight)} {...props} />;
+function activeStyle(active: boolean | undefined, style: CSSProperties | undefined) {
+  return active ? { ...ACTIVE_STYLE, ...style } : style;
 }
 
-export function MetaCartIcon({ active, weight, ...props }: MetaIconProps) {
-  return <ShoppingCart weight={resolveWeight(active, weight)} {...props} />;
+export function MetaArrowDownLeftIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryArrowDownLeftIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaChatIcon({ active, weight, ...props }: MetaIconProps) {
-  return <ChatCircle weight={resolveWeight(active, weight)} {...props} />;
+export function MetaArrowLeftIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryArrowLeftIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaChatsCircleIcon({ active, weight, ...props }: MetaIconProps) {
-  return <ChatsCircle weight={resolveWeight(active, weight)} {...props} />;
+export function MetaArrowRightIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryArrowRightIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaChatDotsIcon({ active, weight, ...props }: MetaIconProps) {
-  return <ChatCircleDots weight={resolveWeight(active, weight)} {...props} />;
+export function MetaArrowUpIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryArrowUpIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaChatTextIcon({ active, weight, ...props }: MetaIconProps) {
-  return <ChatText weight={resolveWeight(active, weight)} {...props} />;
+export function MetaArrowUpRightIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryArrowUpRightIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaBellIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Bell weight={resolveWeight(active, weight)} {...props} />;
+export function MetaArrowsLeftRightIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryArrowsLeftRightIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaBellSlashIcon({ active, weight, ...props }: MetaIconProps) {
-  return <BellSlash weight={resolveWeight(active, weight)} {...props} />;
+export function MetaAtSignIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryAtSignIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaHeartIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Heart weight={resolveWeight(active, weight)} {...props} />;
+export function MetaBanIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryBanIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaBookmarkIcon({ active, weight, ...props }: MetaIconProps) {
-  return <BookmarkSimple weight={resolveWeight(active, weight)} {...props} />;
+export function MetaBanknoteIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryBanknoteIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaRepostIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Repeat weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaBellIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryBellIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaShareIcon({ active, weight, ...props }: MetaIconProps) {
-  return <PaperPlaneTilt weight={resolveWeight(active, weight)} {...props} />;
+export function MetaBellSlashIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryBellOffIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaSendIcon({ active, weight, ...props }: MetaIconProps) {
-  return <PaperPlaneRight weight={resolveWeight(active, weight)} {...props} />;
+export function MetaBinocularsIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryEyeIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaUserIcon({ active, weight, ...props }: MetaIconProps) {
-  return <UserCircle weight={resolveWeight(active, weight)} {...props} />;
+export function MetaBookOpenIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryBookOpenIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaUserPlusIcon({ active, weight, ...props }: MetaIconProps) {
-  return <UserPlus weight={resolveWeight(active, weight)} {...props} />;
+export function MetaBookmarkIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryBookmarkIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaUserCheckIcon({ active, weight, ...props }: MetaIconProps) {
-  return <UserCheck weight={resolveWeight(active, weight)} {...props} />;
+export function MetaBriefcaseIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryBriefcaseIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaUserMinusIcon({ active, weight, ...props }: MetaIconProps) {
-  return <UserMinus weight={resolveWeight(active, weight)} {...props} />;
+export function MetaCalendarIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryCalendarIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaPlusIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Plus weight={weight ?? (active ? "bold" : "bold")} {...props} />;
+export function MetaCameraIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryCameraIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaMinusIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Minus weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaCaretDownIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryChevronDownIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaComposeIcon({ active, weight, ...props }: MetaIconProps) {
-  return <NotePencil weight={resolveWeight(active, weight)} {...props} />;
+export function MetaCaretUpIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryChevronUpIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaMenuIcon({ active, weight, ...props }: MetaIconProps) {
-  return <List weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaCartIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryShoppingCartIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaCloseIcon({ active, weight, ...props }: MetaIconProps) {
-  return <X weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaChartBarIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryBarChartIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaStoreIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Storefront weight={resolveWeight(active, weight)} {...props} />;
+export function MetaChatDotsIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryChatDotsIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaWalletIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Wallet weight={resolveWeight(active, weight)} {...props} />;
+export function MetaChatIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryChatIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaReceiptIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Receipt weight={resolveWeight(active, weight)} {...props} />;
+export function MetaChatTextIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryChatTextIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaDownloadIcon({ active, weight, ...props }: MetaIconProps) {
-  return <DownloadSimple weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaChatsCircleIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryChatsIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaSettingsIcon({ active, weight, ...props }: MetaIconProps) {
-  return <GearSix weight={resolveWeight(active, weight)} {...props} />;
+export function MetaCheckCircleIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryCheckCircleIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaHelpIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Question weight={resolveWeight(active, weight)} {...props} />;
+export function MetaCheckIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryCheckIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaLifebuoyIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Lifebuoy weight={resolveWeight(active, weight)} {...props} />;
+export function MetaChecksIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryCheckCheckIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaBookOpenIcon({ active, weight, ...props }: MetaIconProps) {
-  return <BookOpen weight={resolveWeight(active, weight)} {...props} />;
+export function MetaChevronLeftIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryChevronLeftIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaBriefcaseIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Briefcase weight={resolveWeight(active, weight)} {...props} />;
+export function MetaChevronRightIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryChevronRightIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaPackageIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Package weight={resolveWeight(active, weight)} {...props} />;
+export function MetaCircleIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryCircleIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaMobileIcon({ active, weight, ...props }: MetaIconProps) {
-  return <DeviceMobile weight={resolveWeight(active, weight)} {...props} />;
+export function MetaClipboardIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryClipboardIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaSunIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Sun weight={resolveWeight(active, weight)} {...props} />;
+export function MetaClockIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryHistoryIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaMoonIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Moon weight={resolveWeight(active, weight)} {...props} />;
+export function MetaCloseIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryXIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaSignOutIcon({ active, weight, ...props }: MetaIconProps) {
-  return <SignOut weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaCoinsIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryCoinsIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaArrowUpRightIcon({ active, weight, ...props }: MetaIconProps) {
-  return <ArrowUpRight weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaCompassIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryCompassIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaArrowRightIcon({ active, weight, ...props }: MetaIconProps) {
-  return <ArrowRight weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaComposeIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryEditIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaShieldIcon({ active, weight, ...props }: MetaIconProps) {
-  return <ShieldCheck weight={resolveWeight(active, weight)} {...props} />;
+export function MetaCopyIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryCopyIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaShieldSlashIcon({ active, weight, ...props }: MetaIconProps) {
-  return <ShieldSlash weight={resolveWeight(active, weight)} {...props} />;
+export function MetaCreditCardIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryCreditCardIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaShieldWarningIcon({ active, weight, ...props }: MetaIconProps) {
-  return <ShieldWarning weight={resolveWeight(active, weight)} {...props} />;
+export function MetaDotsThreeIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryMoreHorizontalIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaCheckCircleIcon({ active, weight, ...props }: MetaIconProps) {
-  return <CheckCircle weight={resolveWeight(active, weight)} {...props} />;
+export function MetaDotsThreeVerticalIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryMoreVerticalIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaChecksIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Checks weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaDownloadIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryDownloadIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaClipboardIcon({ active, weight, ...props }: MetaIconProps) {
-  return <ClipboardText weight={resolveWeight(active, weight)} {...props} />;
+export function MetaEyeIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryEyeIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaGridIcon({ active, weight, ...props }: MetaIconProps) {
-  return <SquaresFour weight={resolveWeight(active, weight)} {...props} />;
+export function MetaEyeSlashIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryEyeOffIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaCompassIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Compass weight={resolveWeight(active, weight)} {...props} />;
+export function MetaFileArchiveIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryFileArchiveIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaLayoutIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Layout weight={resolveWeight(active, weight)} {...props} />;
+export function MetaFileTextIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryFileTextIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaInstantIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Lightning weight={resolveWeight(active, weight)} {...props} />;
+export function MetaFlagIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryFlagIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaTagIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Tag weight={resolveWeight(active, weight)} {...props} />;
+export function MetaFlameIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryFlameIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaUsersIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Users weight={resolveWeight(active, weight)} {...props} />;
+export function MetaGiftIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryGiftIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaHashIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Hash weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaGlobeIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryGlobeIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaAtSignIcon({ active, weight, ...props }: MetaIconProps) {
-  return <At weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaGraduationCapIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryGraduationCapIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaRefreshIcon({ active, weight, ...props }: MetaIconProps) {
-  return <ArrowsClockwise weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaGridIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryLayoutGridIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaUndoIcon({ active, weight, ...props }: MetaIconProps) {
-  return <ArrowCounterClockwise weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaHashIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryHashIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaCopyIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Copy weight={resolveWeight(active, weight)} {...props} />;
+export function MetaHeartIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryHeartIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaCheckIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Check weight={weight ?? (active ? "bold" : "bold")} {...props} />;
+export function MetaHelpIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryHelpCircleIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaArrowLeftIcon({ active, weight, ...props }: MetaIconProps) {
-  return <ArrowLeft weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaHomeIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryHomeIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaArrowUpIcon({ active, weight, ...props }: MetaIconProps) {
-  return <ArrowUp weight={weight ?? (active ? "bold" : "bold")} {...props} />;
+export function MetaHourglassIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryHourglassIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaChevronLeftIcon({ active, weight, ...props }: MetaIconProps) {
-  return <CaretLeft weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaImagePlusIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryImagePlusIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaChevronRightIcon({ active, weight, ...props }: MetaIconProps) {
-  return <CaretRight weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaInfoIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryInfoIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaCaretUpIcon({ active, weight, ...props }: MetaIconProps) {
-  return <CaretUp weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaInstantIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryZapIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaCaretDownIcon({ active, weight, ...props }: MetaIconProps) {
-  return <CaretDown weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaKeyIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryKeyIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaCoinsIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Coins weight={resolveWeight(active, weight)} {...props} />;
+export function MetaLayoutIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryLayoutDashboardIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaCreditCardIcon({ active, weight, ...props }: MetaIconProps) {
-  return <CreditCard weight={resolveWeight(active, weight)} {...props} />;
+export function MetaLifebuoyIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryHelpCircleIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaBanknoteIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Money weight={resolveWeight(active, weight)} {...props} />;
+export function MetaLinkIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryLinkIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaQrCodeIcon({ active, weight, ...props }: MetaIconProps) {
-  return <QrCode weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaLockIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryLockIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaSealCheckIcon({ active, weight, ...props }: MetaIconProps) {
-  return <SealCheck weight={weight ?? (active ? "fill" : "fill")} {...props} />;
+export function MetaLockOpenIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryUnlockIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaEyeIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Eye weight={resolveWeight(active, weight)} {...props} />;
+export function MetaMailIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryMailIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaEyeSlashIcon({ active, weight, ...props }: MetaIconProps) {
-  return <EyeSlash weight={resolveWeight(active, weight)} {...props} />;
+export function MetaMapPinIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryMapPinIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaClockIcon({ active, weight, ...props }: MetaIconProps) {
-  return <ClockCounterClockwise weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaMaximizeIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryMaximizeIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaTimeIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Clock weight={resolveWeight(active, weight)} {...props} />;
+export function MetaMegaphoneIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryMegaphoneIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaCalendarIcon({ active, weight, ...props }: MetaIconProps) {
-  return <CalendarBlank weight={resolveWeight(active, weight)} {...props} />;
+export function MetaMenuIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryMenuIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaHourglassIcon({ active, weight, ...props }: MetaIconProps) {
-  return <HourglassLow weight={resolveWeight(active, weight)} {...props} />;
+export function MetaMicIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryMicIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaAddressBookIcon({ active, weight, ...props }: MetaIconProps) {
-  return <AddressBook weight={resolveWeight(active, weight)} {...props} />;
+export function MetaMinusIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryMinusIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaInfoIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Info weight={resolveWeight(active, weight)} {...props} />;
+export function MetaMobileIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbrySmartphoneIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaWarningIcon({ active, weight, ...props }: MetaIconProps) {
-  return <WarningCircle weight={resolveWeight(active, weight)} {...props} />;
+export function MetaMoonIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryMoonIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaWarningTriangleIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Warning weight={resolveWeight(active, weight)} {...props} />;
+export function MetaPackageIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryPackageIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaFlameIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Flame weight={resolveWeight(active, weight)} {...props} />;
+export function MetaPanelRightIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryPanelRightIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaHypeArrowIcon({ active, weight, ...props }: MetaIconProps) {
-  return <ArrowFatUp weight={resolveWeight(active, weight)} {...props} />;
+export function MetaPencilIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryEditIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaImagePlusIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Images weight={resolveWeight(active, weight)} {...props} />;
+export function MetaPhoneIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryPhoneIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaCameraIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Camera weight={resolveWeight(active, weight)} {...props} />;
+export function MetaPinIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryPinIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaTextAaIcon({ active, weight, ...props }: MetaIconProps) {
-  return <TextAa weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaPinSlashIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryPinOffIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaPlayIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Play weight={resolveWeight(active, weight)} {...props} />;
+export function MetaPlayIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryPlayIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaChartBarIcon({ active, weight, ...props }: MetaIconProps) {
-  return <ChartBar weight={resolveWeight(active, weight)} {...props} />;
+export function MetaPlusCircleIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryPlusCircleIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaQuotesIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Quotes weight={resolveWeight(active, weight)} {...props} />;
+export function MetaPlusIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryPlusIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaTicketIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Ticket weight={resolveWeight(active, weight)} {...props} />;
+export function MetaQrCodeIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryQrCodeIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaSlidersIcon({ active, weight, ...props }: MetaIconProps) {
-  return <SlidersHorizontal weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaQuotesIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryQuoteIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaGiftIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Gift weight={resolveWeight(active, weight)} {...props} />;
+export function MetaReceiptIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryReceiptIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaGlobeIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Globe weight={resolveWeight(active, weight)} {...props} />;
+export function MetaReelsIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryFilmIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaSmileyIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Smiley weight={resolveWeight(active, weight)} {...props} />;
+export function MetaRefreshIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryRefreshIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaDotsThreeIcon({ active, weight, ...props }: MetaIconProps) {
-  return <DotsThree weight={weight ?? (active ? "bold" : "bold")} {...props} />;
+export function MetaReplyIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryReplyIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaDotsThreeVerticalIcon({ active, weight, ...props }: MetaIconProps) {
-  return <DotsThreeVertical weight={weight ?? (active ? "bold" : "bold")} {...props} />;
+export function MetaRepostIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryRepeatIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaPinIcon({ active, weight, ...props }: MetaIconProps) {
-  return <PushPin weight={resolveWeight(active, weight)} {...props} />;
+export function MetaSealCheckIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryBadgeCheckIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaPinSlashIcon({ active, weight, ...props }: MetaIconProps) {
-  return <PushPinSlash weight={resolveWeight(active, weight)} {...props} />;
+export function MetaSearchIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbrySearchIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaFlagIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Flag weight={resolveWeight(active, weight)} {...props} />;
+export function MetaSendIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbrySendIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaTrashIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Trash weight={resolveWeight(active, weight)} {...props} />;
+export function MetaSettingsIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbrySettingsIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaPencilIcon({ active, weight, ...props }: MetaIconProps) {
-  return <PencilSimple weight={resolveWeight(active, weight)} {...props} />;
+export function MetaShareIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbrySendIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaLockIcon({ active, weight, ...props }: MetaIconProps) {
-  return <LockSimple weight={resolveWeight(active, weight)} {...props} />;
+export function MetaShieldIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryShieldCheckIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaLockOpenIcon({ active, weight, ...props }: MetaIconProps) {
-  return <LockSimpleOpen weight={resolveWeight(active, weight)} {...props} />;
+export function MetaShieldSlashIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryShieldOffIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaKeyIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Key weight={resolveWeight(active, weight)} {...props} />;
+export function MetaShieldWarningIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryShieldAlertIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaLinkIcon({ active, weight, ...props }: MetaIconProps) {
-  return <LinkSimple weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaShopIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryShoppingBagIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaMailIcon({ active, weight, ...props }: MetaIconProps) {
-  return <EnvelopeSimple weight={resolveWeight(active, weight)} {...props} />;
+export function MetaSignOutIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryLogOutIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaPhoneIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Phone weight={resolveWeight(active, weight)} {...props} />;
+export function MetaSlidersIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbrySlidersIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaMapPinIcon({ active, weight, ...props }: MetaIconProps) {
-  return <MapPin weight={resolveWeight(active, weight)} {...props} />;
+export function MetaSmileyIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbrySmileIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaMicIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Microphone weight={resolveWeight(active, weight)} {...props} />;
+export function MetaSpinnerIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryLoaderIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaPaperclipIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Paperclip weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaStarIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryStarIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaFileTextIcon({ active, weight, ...props }: MetaIconProps) {
-  return <FileText weight={resolveWeight(active, weight)} {...props} />;
+export function MetaStoreIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryStoreIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaFileArchiveIcon({ active, weight, ...props }: MetaIconProps) {
-  return <FileArchive weight={resolveWeight(active, weight)} {...props} />;
+export function MetaSunIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbrySunIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaReplyIcon({ active, weight, ...props }: MetaIconProps) {
-  return <ArrowBendUpLeft weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaTagIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryTagIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaBanIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Prohibit weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaTextAaIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryTypeIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaWifiIcon({ active, weight, ...props }: MetaIconProps) {
-  return <WifiHigh weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaTicketIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryTicketIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaWifiSlashIcon({ active, weight, ...props }: MetaIconProps) {
-  return <WifiSlash weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaTimeIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryClockIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaVolumeOnIcon({ active, weight, ...props }: MetaIconProps) {
-  return <SpeakerHigh weight={resolveWeight(active, weight)} {...props} />;
+export function MetaTrashIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryTrashIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaVolumeOffIcon({ active, weight, ...props }: MetaIconProps) {
-  return <SpeakerSlash weight={resolveWeight(active, weight)} {...props} />;
+export function MetaTrendUpIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryTrendingUpIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaMegaphoneIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Megaphone weight={resolveWeight(active, weight)} {...props} />;
+export function MetaUndoIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryRotateCcwIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaWrenchIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Wrench weight={resolveWeight(active, weight)} {...props} />;
+export function MetaUserCheckIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryUserCheckIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaGraduationCapIcon({ active, weight, ...props }: MetaIconProps) {
-  return <GraduationCap weight={resolveWeight(active, weight)} {...props} />;
+export function MetaUserIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryUserIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaPanelRightIcon({ active, weight, ...props }: MetaIconProps) {
-  return <SidebarSimple weight={resolveWeight(active, weight)} {...props} />;
+export function MetaUserMinusIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryUserMinusIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaMaximizeIcon({ active, weight, ...props }: MetaIconProps) {
-  return <ArrowsOutSimple weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaUserPlusIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryUserPlusIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaBinocularsIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Binoculars weight={resolveWeight(active, weight)} {...props} />;
+export function MetaUsersIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryUsersIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaSpinnerIcon({ className, ...props }: MetaIconProps) {
-  return <SpinnerGap weight="bold" className={className} {...props} />;
+export function MetaVolumeOffIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryVolumeOffIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaArrowsLeftRightIcon({ active, weight, ...props }: MetaIconProps) {
-  return <ArrowsLeftRight weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaVolumeOnIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryVolumeIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaTrendUpIcon({ active, weight, ...props }: MetaIconProps) {
-  return <TrendUp weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaWalletIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryWalletIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaStarIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Star weight={resolveWeight(active, weight)} {...props} />;
+export function MetaWarningIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryAlertCircleIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaArrowDownLeftIcon({ active, weight, ...props }: MetaIconProps) {
-  return <ArrowDownLeft weight={weight ?? (active ? "bold" : "regular")} {...props} />;
+export function MetaWarningTriangleIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryAlertTriangleIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaPlusCircleIcon({ active, weight, ...props }: MetaIconProps) {
-  return <PlusCircle weight={resolveWeight(active, weight)} {...props} />;
+export function MetaWifiIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryWifiIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaCircleIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Circle weight={resolveWeight(active, weight)} {...props} />;
+export function MetaWifiSlashIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryWifiOffIcon style={activeStyle(active, style)} {...props} />;
 }
 
-export function MetaArchiveIcon({ active, weight, ...props }: MetaIconProps) {
-  return <Archive weight={resolveWeight(active, weight)} {...props} />;
+export function MetaWrenchIcon({ active, weight: _weight, style, ...props }: MetaIconProps) {
+  return <EbryWrenchIcon style={activeStyle(active, style)} {...props} />;
 }

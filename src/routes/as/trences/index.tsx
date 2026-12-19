@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Copy, Loader2, Search } from "lucide-react";
+import { Copy, Loader2, Search } from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import {

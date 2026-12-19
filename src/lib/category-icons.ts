@@ -35,7 +35,7 @@ import {
   Sparkles,
   Tag,
   Video,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 /** Ikon yang bisa dipilih admin untuk kategori. Kunci disimpan di `categories.icon`. */
 export const CATEGORY_ICONS = {

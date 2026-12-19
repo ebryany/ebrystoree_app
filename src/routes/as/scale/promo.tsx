@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ShieldAlert, Sparkles, Tag, Wallet } from "lucide-react";
+import { ShieldAlert, Sparkles, Tag, Wallet } from "@/components/icons/lucide-compat";
 
 import { AdminError, AdminLoading } from "@/components/admin/admin-ui";
 import {

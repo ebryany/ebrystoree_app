@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Star } from "lucide-react";
+import { Star } from "@/components/icons/lucide-compat";
 
 import { listPopularSellers, type PopularSeller } from "@/lib/reviews.functions";
 import { OnlineDot, PresenceLabel } from "@/components/ebry/online-status";

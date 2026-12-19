@@ -3662,6 +3662,12 @@ dialog.ebry-bottom-sheet-dialog[open]:where(:not([data-closing]))::backdrop {
   border-block-end: 2px solid var(--color-primary);
 }
 
+/* Ikon Precision Duotone (@ebrystore/icons): item navigasi Seller aktif memakai body Electric Lime. */
+.seller-mobile-shell [aria-current="page"] svg {
+  --ebry-ic-body: var(--precision-lime);
+  --ebry-ic-body-opacity: 1;
+}
+
 /* ==========================================================================
    Teras Social Media Dark Precision SaaS Architectural System
    - Crisp porcelain ground (#FBFBFA) / near-black obsidian (#08090A)

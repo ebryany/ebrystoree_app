@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { X } from "@/components/icons/lucide-compat";
 
 import { TopupPanel } from "@/components/ebry/topup-panel";
 import { TopUpReceiptTicket, type TopUpReceiptData } from "@/components/ebry/order-receipt-ticket";

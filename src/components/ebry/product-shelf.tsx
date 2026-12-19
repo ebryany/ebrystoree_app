@@ -8,7 +8,7 @@ import {
   type RefObject,
 } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, BadgeCheck, ChevronLeft, ChevronRight, Package, Star } from "lucide-react";
+import { ArrowRight, BadgeCheck, ChevronLeft, ChevronRight, Package, Star } from "@/components/icons/lucide-compat";
 
 import { formatRupiah, priceDetails } from "@/lib/format";
 import { cn, isRenderableImageUrl, optimizedMediaUrl } from "@/lib/utils";

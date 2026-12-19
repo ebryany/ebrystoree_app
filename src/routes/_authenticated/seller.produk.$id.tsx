@@ -12,7 +12,7 @@ import {
   Code,
   AlertTriangle,
   KeyRound,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import {
   AlertDialog,

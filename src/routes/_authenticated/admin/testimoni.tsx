@@ -16,7 +16,7 @@ import {
   Star,
   Trash2,
   X,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import {

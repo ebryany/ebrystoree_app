@@ -92,3 +92,5 @@ __pycache__/
 .img_*
 .ocr*
 .pg_*.html
+
+.icon-work/

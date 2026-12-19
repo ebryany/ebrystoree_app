@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Search, X } from "lucide-react";
+import { Search, X } from "@/components/icons/lucide-compat";
 
 import { formatCategoryLabel } from "@/components/home/category-rail";
 import { Button } from "@/components/ui/button";

@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import type { LucideIcon } from "@/components/icons/lucide-compat";
 import {
   Activity,
   Bot,
@@ -12,7 +12,7 @@ import {
   Store,
   Tag,
   TrendingUp,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 export interface ScaleNavItem {
   to: string;

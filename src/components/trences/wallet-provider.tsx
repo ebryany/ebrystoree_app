@@ -10,7 +10,7 @@ import {
 } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ExternalLink, Loader2, ShieldCheck, Wallet, X } from "lucide-react";
+import { ExternalLink, Loader2, ShieldCheck, Wallet, X } from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import type { RealWalletHoldingsSnapshot } from "@/lib/trences-web3-exec.server";

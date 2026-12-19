@@ -19,7 +19,7 @@ import {
   Trash2,
   Users,
   X,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { supabase } from "@/integrations/supabase/client";
 import { formatRupiah } from "@/lib/format";

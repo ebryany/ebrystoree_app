@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Pause, Play, Star, Store } from "lucide-react";
+import { Pause, Play, Star, Store } from "@/components/icons/lucide-compat";
 import { Link } from "@tanstack/react-router";
 
 import { ProgressiveBlurEdge } from "@/components/home/motion-primitives";

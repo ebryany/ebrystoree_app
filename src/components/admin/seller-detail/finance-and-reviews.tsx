@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Landmark, MessageSquare, ShieldCheck, Star } from "lucide-react";
+import { Landmark, MessageSquare, ShieldCheck, Star } from "@/components/icons/lucide-compat";
 
 import {
   AdminError,

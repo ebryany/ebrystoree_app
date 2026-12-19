@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "@/components/icons/lucide-compat";
 
 import type { SocialMediaItem } from "@/lib/social-threads.shared";
 import { optimizedMediaUrl } from "@/lib/utils";

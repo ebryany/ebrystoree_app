@@ -18,7 +18,7 @@ import {
   Trash2,
   UserCheck,
   Webhook,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { AdminTableEmptyRow, StatStrip, StatusTabs } from "@/components/admin/admin-ui";

@@ -13,7 +13,7 @@ import {
   ShoppingCart,
   Store,
   X,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { openQuickCheckout } from "@/components/ebry/quick-checkout-sheet";
 import { TerasMark } from "@/components/threads/teras-brand";

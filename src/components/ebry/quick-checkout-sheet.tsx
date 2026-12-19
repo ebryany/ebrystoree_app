@@ -15,7 +15,7 @@ import {
   Wallet,
   X,
   Zap,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { DigitalReceiptPanel } from "@/components/ebry/digital-receipt";

@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Boxes } from "lucide-react";
+import { Boxes } from "@/components/icons/lucide-compat";
 
 import { AdminPageHeader, ForbiddenState, useCan } from "@/components/admin/admin-ui";
 import { LhieResellerPanel } from "@/components/admin/lhie-reseller-panel";

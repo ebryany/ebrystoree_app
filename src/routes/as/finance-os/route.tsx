@@ -29,7 +29,7 @@ import {
   Sun,
   TrendingUp,
   Wallet,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import "@/components/finance-os/finance-os.css";
 import {

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { GripVertical, ImagePlus, Loader2, Trash2, Video } from "lucide-react";
+import { GripVertical, ImagePlus, Loader2, Trash2, Video } from "@/components/icons/lucide-compat";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

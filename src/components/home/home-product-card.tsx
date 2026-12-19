@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { BadgeCheck, Star } from "lucide-react";
+import { BadgeCheck, Star } from "@/components/icons/lucide-compat";
 
 import { OnlineDot } from "@/components/ebry/online-status";
 import type { ProductTileItem } from "@/components/ebry/product-shelf";

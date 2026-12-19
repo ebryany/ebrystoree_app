@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeftRight, ExternalLink, Loader2, RefreshCw, ShieldCheck, Wallet } from "lucide-react";
+import { ArrowLeftRight, ExternalLink, Loader2, RefreshCw, ShieldCheck, Wallet } from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { useTrencesEvmWallet } from "@/components/trences/evm-wallet-provider";

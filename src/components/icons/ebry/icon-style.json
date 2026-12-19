@@ -1,0 +1,153 @@
+{
+  "name": "ebry-precision-duotone",
+  "grid": 24,
+  "live": 20,
+  "paint": "fill",
+  "minBar": 1.8,
+  "prefix": "ebry-ic",
+  "radius": {
+    "outer": 2.6,
+    "inner": 1.1
+  },
+  "tones": {
+    "detail": {
+      "fallback": "currentColor",
+      "fallbackOpacity": 1,
+      "role": "Primary identifying strokes, roofs, edges, bars, and symbols; must read cleanly alone at 16px"
+    },
+    "body": {
+      "fallback": "currentColor",
+      "fallbackOpacity": 0.3,
+      "role": "Secondary architectural mass; takes Electric Lime #C6F432 in Light active state and deep obsidian-lime in Dark active state"
+    }
+  },
+  "palette": {
+    "light": {
+      "default": {
+        "detail": "#4A4D55",
+        "body": "#D6D8D2"
+      },
+      "hover": {
+        "detail": {
+          "hex": "#0A0A0B",
+          "token": "--foreground"
+        },
+        "body": "#C4C6BF"
+      },
+      "active": {
+        "detail": {
+          "hex": "#0A0A0B",
+          "token": "--foreground"
+        },
+        "body": {
+          "hex": "#C6F432",
+          "token": "--precision-lime"
+        }
+      },
+      "disabled": {
+        "detail": "#A4A7AE",
+        "body": "#E6E6E3"
+      }
+    },
+    "dark": {
+      "default": {
+        "detail": "#A8ADB8",
+        "body": "#353944"
+      },
+      "hover": {
+        "detail": {
+          "hex": "#EDEDEF",
+          "token": "--foreground"
+        },
+        "body": "#454A58"
+      },
+      "active": {
+        "detail": {
+          "hex": "#C6F432",
+          "token": "--precision-lime"
+        },
+        "body": "#354A12"
+      },
+      "disabled": {
+        "detail": "#5A5F6B",
+        "body": "#202329"
+      }
+    }
+  },
+  "illustration": {
+    "sizes": [
+      48,
+      96
+    ],
+    "tones": {
+      "body": [
+        "#F4F4F2",
+        "#DFDFDA"
+      ],
+      "detail": [
+        "#26282E",
+        "#0A0A0B"
+      ],
+      "accent": [
+        "#B9EE24",
+        "#689808"
+      ],
+      "accent2": [
+        "#6E9E12",
+        "#3B6300"
+      ]
+    }
+  },
+  "sizes": [
+    16,
+    20,
+    24
+  ],
+  "darkMode": "class",
+  "darkSelector": [
+    ".dark"
+  ],
+  "rendering": "geometricPrecision",
+  "primaryCheck": true,
+  "context": {
+    "font": "'Manrope Variable', 'Manrope', ui-sans-serif, system-ui, sans-serif",
+    "radius": 12,
+    "brand": "#0A0A0B",
+    "onBrand": "#FBFBFA",
+    "surface": "#FFFFFF",
+    "sidebar": "#FBFBFA",
+    "text": "#0A0A0B",
+    "border": "#E6E6E3",
+    "surfaceDark": "#0E0F11",
+    "sidebarDark": "#08090A",
+    "textDark": "#EDEDEF",
+    "borderDark": "#1F2125"
+  },
+  "rationale": [
+    {
+      "decision": "Precision Duotone (filled two-tone, no hairline outlines)",
+      "because": "User selected Precision Duotone to replace all Lucide and Phosphor icons across Ebrystore with one exclusive visual language matching Dark Precision SaaS",
+      "source": "user request + src/styles.css:3326"
+    },
+    {
+      "decision": "24px grid, 20px live area, outer radius 2.6 / inner radius 1.1",
+      "because": "Typical UI corner radius is 12px (rounded-xl x1045, --radius-lg); 12 * 0.22 = 2.6 matches Manrope geometric cards without feeling bubbly",
+      "source": "src/styles.css:29-34; scan"
+    },
+    {
+      "decision": "Light active = #0A0A0B detail on #C6F432 Electric Lime body; Dark active = #C6F432 detail on #2F4110 body",
+      "because": "Direct binding to Ebrystore's Dark Precision tokens (--foreground, --precision-lime) achieving >15:1 contrast in both modes while giving every active icon a signature lime glow",
+      "source": "src/styles.css:3328-3484"
+    },
+    {
+      "decision": "currentColor fallback (detail 100%, body 30%) for utility contexts",
+      "because": "Allows icons inside dark Obsidian Balance Vault, primary buttons, and semantic destructive/warning alerts to inherit Tailwind text-* colors cleanly with guaranteed WCAG AA contrast",
+      "source": "src/routes/_authenticated/seller.index.tsx; accessibility"
+    },
+    {
+      "decision": "Dark mode via .dark class",
+      "because": "Ebrystore switches dark mode with document.documentElement.classList.contains('dark') across Tailwind v4 and Astryx",
+      "source": "src/styles.css:3434; src/components/home/home-astryx.tsx"
+    }
+  ]
+}

@@ -13,7 +13,7 @@ import {
   Search,
   Sun,
   TrendingUp,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { AccessProvider, AdminLoading } from "@/components/admin/admin-ui";

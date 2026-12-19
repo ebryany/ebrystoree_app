@@ -12,7 +12,7 @@ import {
   Package,
   Paperclip,
   Send,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { formatDateTime } from "@/components/admin/tx-ui";
 import { ErrorState } from "@/components/ebry/states";

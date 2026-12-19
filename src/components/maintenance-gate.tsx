@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouterState } from "@tanstack/react-router";
-import { Wrench } from "lucide-react";
+import { Wrench } from "@/components/icons/lucide-compat";
 
 import { useSession } from "@/hooks/use-session";
 import { supabase } from "@/integrations/supabase/client";

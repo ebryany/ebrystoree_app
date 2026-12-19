@@ -23,7 +23,7 @@ import {
   MessageSquarePlus,
   Star,
   X,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { HomeButton } from "@/components/home/home-astryx";

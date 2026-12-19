@@ -12,7 +12,7 @@ import {
   X,
   ZoomIn,
   ZoomOut,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import {
   AdminError,

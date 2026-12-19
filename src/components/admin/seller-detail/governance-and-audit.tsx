@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Ban, BellRing, Check, History, ShieldAlert, Store, X } from "lucide-react";
+import { Ban, BellRing, Check, History, ShieldAlert, Store, X } from "@/components/icons/lucide-compat";
 
 import { AdminError, AdminLoading, EmptyRow, useCan } from "@/components/admin/admin-ui";
 import { DetailCard, Field, formatDateTime } from "@/components/admin/tx-ui";

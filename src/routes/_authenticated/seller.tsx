@@ -362,17 +362,17 @@ function SellerLayout() {
             "mx-auto flex w-full max-w-[1440px] flex-1 items-start",
             isChatSurface
               ? cn(
-                  "gap-6 px-0 pt-0 md:px-6 md:pb-6 md:pt-4 lg:gap-9 lg:px-8 lg:pb-6 lg:pt-6",
-                  isMobileChatThread
-                    ? "pb-0"
-                    : "pb-[calc(4.25rem+env(safe-area-inset-bottom,0px))]",
-                )
+                "gap-6 px-0 pt-0 md:px-6 md:pb-6 md:pt-4 lg:gap-9 lg:px-8 lg:pb-6 lg:pt-6",
+                isMobileChatThread
+                  ? "pb-0"
+                  : "pb-[calc(4.25rem+env(safe-area-inset-bottom,0px))]",
+              )
               : cn(
-                  "gap-6 px-4 pt-4 sm:px-6 sm:pt-5 md:pb-14 md:pt-7 lg:gap-9 lg:px-8 lg:pt-8",
-                  isMobileChatThread
-                    ? "pb-3"
-                    : "pb-[calc(5.75rem+env(safe-area-inset-bottom))]",
-                ),
+                "gap-6 px-4 pt-4 sm:px-6 sm:pt-5 md:pb-14 md:pt-7 lg:gap-9 lg:px-8 lg:pt-8",
+                isMobileChatThread
+                  ? "pb-3"
+                  : "pb-[calc(5.75rem+env(safe-area-inset-bottom))]",
+              ),
           )}
         >
           <aside className="sticky top-20 hidden max-h-[calc(100dvh-5.5rem)] w-60 shrink-0 overflow-y-auto border-r border-border pr-6 lg:block">

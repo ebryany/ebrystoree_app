@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Loader2, MessageSquare, Send, Upload } from "lucide-react";
+import { Loader2, MessageSquare, Send, Upload } from "@/components/icons/lucide-compat";
 
 import { AdminLoading } from "@/components/admin/admin-ui";
 import { ErrorState } from "@/components/ebry/states";

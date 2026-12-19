@@ -19,7 +19,7 @@ import {
   Receipt,
   ShieldCheck,
   User,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from "motion/react";
 
 import founderAsset from "@/assets/founder-febryanus-tambing.png.asset.json";

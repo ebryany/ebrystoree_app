@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Calculator, Clock, Edit3, RefreshCw, SlidersHorizontal } from "lucide-react";
+import { Calculator, Clock, Edit3, RefreshCw, SlidersHorizontal } from "@/components/icons/lucide-compat";
 
 import { AdminTableEmptyRow, SearchField, StatusTabs } from "@/components/admin/admin-ui";
 import { DetailCard } from "@/components/admin/tx-ui";

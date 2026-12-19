@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowUpRight, BarChart3, FileText, Megaphone, Search, TrendingUp } from "lucide-react";
+import { ArrowUpRight, BarChart3, FileText, Megaphone, Search, TrendingUp } from "@/components/icons/lucide-compat";
 
 import { AdminError } from "@/components/admin/admin-ui";
 import { RevenueTrendChart } from "@/components/admin/report-charts";

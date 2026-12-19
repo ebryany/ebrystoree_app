@@ -13,7 +13,7 @@ import {
   Layers,
   Lightbulb,
   Send,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { Button } from "@/components/ui/button";
 import { AdminLoading } from "@/components/admin/admin-ui";

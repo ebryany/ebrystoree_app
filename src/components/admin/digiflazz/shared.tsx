@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy } from "@/components/icons/lucide-compat";
 
 import { Badge } from "@/components/ui/badge";
 import { DIGIFLAZZ_JOB_STATE_LABELS, type DigiflazzJobState } from "@/lib/digiflazz";

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, ChevronRight, SendHorizontal, ShieldCheck, X } from "lucide-react";
+import { ChevronDown, ChevronRight, SendHorizontal, ShieldCheck, X } from "@/components/icons/lucide-compat";
 
 import { formatRupiah } from "@/lib/format";
 import {

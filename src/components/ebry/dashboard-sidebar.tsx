@@ -16,7 +16,7 @@ import {
   BarChart3,
   Wallet,
   type LucideIcon,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { getMyStore } from "@/lib/seller.functions";
 import { cn } from "@/lib/utils";

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Check, ChevronRight, Link2, Search, X } from "lucide-react";
+import { Check, ChevronRight, Link2, Search, X } from "@/components/icons/lucide-compat";
 
 import { PageShell } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";

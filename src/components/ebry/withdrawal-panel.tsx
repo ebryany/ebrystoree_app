@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { AlertTriangle, Banknote, Landmark, Pencil, Wallet } from "lucide-react";
+import { AlertTriangle, Banknote, Landmark, Pencil, Wallet } from "@/components/icons/lucide-compat";
 
 import {
   AlertDialog,

@@ -8,7 +8,7 @@ import {
   Search,
   ShieldCheck,
   Sun,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { Button } from "@/components/ui/button";
 import {

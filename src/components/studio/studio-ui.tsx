@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Pause, Play, RotateCcw, Search } from "lucide-react";
+import { ArrowRight, Pause, Play, RotateCcw, Search } from "@/components/icons/lucide-compat";
 
 import { Button } from "@/components/ui/button";
 import {

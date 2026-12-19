@@ -12,7 +12,7 @@ import {
   Search,
   Star,
   X,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 
 import { ServiceTile } from "@/components/home/service-tile";
 import {

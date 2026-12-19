@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { pushSocialToast } from "@/components/threads/social-toast";
-import { Check, Heart, Loader2, MessageCircle, Plus } from "lucide-react";
+import { Check, Heart, Loader2, MessageCircle, Plus } from "@/components/icons/lucide-compat";
 
 import { Button } from "@/components/ui/button";
 import {

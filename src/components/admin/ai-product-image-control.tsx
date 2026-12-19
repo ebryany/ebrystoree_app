@@ -11,7 +11,7 @@ import {
   RefreshCw,
   Settings,
   Square,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { AdminLoading, EmptyRow } from "@/components/admin/admin-ui";

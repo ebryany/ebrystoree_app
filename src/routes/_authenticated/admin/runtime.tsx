@@ -15,7 +15,7 @@ import {
   RotateCcw,
   ShieldCheck,
   Trash2,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import {

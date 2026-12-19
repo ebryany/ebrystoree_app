@@ -17,7 +17,7 @@ import {
   Smartphone,
   TrendingUp,
   Wallet,
-} from "lucide-react";
+} from "@/components/icons/lucide-compat";
 import {
   Area,
   AreaChart,

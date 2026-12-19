@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
-import { Inbox, RotateCcw, TriangleAlert } from "lucide-react";
+import { Inbox, RotateCcw, TriangleAlert } from "@/components/icons/lucide-compat";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
