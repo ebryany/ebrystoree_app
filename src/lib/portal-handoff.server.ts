@@ -78,12 +78,13 @@ export function hashHandoffCode(code: string): string {
   return createHash("sha256").update(code).digest("hex");
 }
 
-/** Validasi batas hak istimewa lintas portal: scope `see` hanya boleh ke `studio`. */
+/** Validasi batas hak istimewa lintas portal: scope `see` hanya ke `studio`, `staff` hanya ke `staff`. */
 export function isScopeAllowedForTargetPortal(
   scope: PortalScope,
   targetPortal: InternalPortalKind,
 ): boolean {
   if (scope === "admin") return true;
+  if (scope === "staff") return targetPortal === "staff";
   return targetPortal === "studio";
 }
 

@@ -1,0 +1,85 @@
+/* ============================================================================
+ * EbryOS Staff ERP (`staff.ebrystore.com`) - Stylesheet Terisolasi
+ * DNA: Mekari Clarity x Ebrystore Precision SaaS (Porcelain Light default,
+ * Dark Obsidian saat `.dark`, Electric Lime `#C6F432` / `#3B6300`, nol AI slop)
+ * ========================================================================== */
+
+.staff-erp-shell {
+  --staff-bg: #fbfbfa;
+  --staff-surface: #f4f5f2;
+  --staff-card: #ffffff;
+  --staff-ink: #0a0a0b;
+  --staff-ink-muted: #5b5e66;
+  --staff-border: rgba(10, 10, 11, 0.09);
+  --staff-accent: #c6f432;
+  --staff-accent-ink: #3b6300;
+  background-color: var(--staff-bg);
+  color: var(--staff-ink);
+}
+
+.dark .staff-erp-shell {
+  --staff-bg: #08090a;
+  --staff-surface: #0e0f11;
+  --staff-card: #141518;
+  --staff-ink: #ededef;
+  --staff-ink-muted: #8a8f98;
+  --staff-border: rgba(255, 255, 255, 0.09);
+  --staff-accent: #c6f432;
+  --staff-accent-ink: #c6f432;
+}
+
+.staff-card {
+  background-color: var(--staff-card);
+  border: 1px solid var(--staff-border);
+  border-radius: 1rem;
+}
+
+.staff-surface {
+  background-color: var(--staff-surface);
+  border: 1px solid var(--staff-border);
+}
+
+/* EbryFlow Animated Data-Packet Edge (Real-Time n8n-style pulse) */
+@keyframes ebryflow-dash {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.ebryflow-edge-active {
+  stroke-dasharray: 6 6;
+  animation: ebryflow-dash 0.75s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ebryflow-edge-active {
+    animation: none;
+    stroke-dasharray: none;
+  }
+}
+
+.ebryflow-canvas .react-flow__controls {
+  border: 1px solid var(--staff-border);
+  border-radius: 0.75rem;
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgba(10, 10, 11, 0.06);
+}
+
+.ebryflow-canvas .react-flow__controls-button {
+  background-color: var(--staff-card);
+  color: var(--staff-ink);
+  border-bottom-color: var(--staff-border);
+}
+
+.ebryflow-canvas .react-flow__controls-button:hover {
+  background-color: var(--staff-surface);
+}
+
+.ebryflow-canvas .react-flow__minimap {
+  background-color: var(--staff-card);
+  border: 1px solid var(--staff-border);
+  border-radius: 0.75rem;
+}

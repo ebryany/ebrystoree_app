@@ -13,11 +13,13 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 import { deleteCookie, getRequestHeader, setCookie } from "@tanstack/react-start/server";
 
 export const ADMIN_PORTAL_LOGIN_PATH = "/as/feb/auth/admin" as const;
+export const STAFF_PORTAL_LOGIN_PATH = "/staff/masuk" as const;
 export const ADMIN_PORTAL_COOKIE_NAME = "ebry_admin_portal" as const;
 export const ADMIN_PORTAL_TTL_SECONDS = 8 * 60 * 60; // 8 jam
 export const SEE_PORTAL_TTL_SECONDS = 12 * 60 * 60; // 12 jam
+export const STAFF_PORTAL_TTL_SECONDS = 12 * 60 * 60; // 12 jam
 
-export type PortalScope = "admin" | "see";
+export type PortalScope = "admin" | "see" | "staff";
 
 type AdminPortalPayload = {
   v: 1;
@@ -32,6 +34,7 @@ type AdminPortalPayload = {
 export type AdminPortalState = {
   adminVerified: boolean;
   seeVerified: boolean;
+  staffVerified: boolean;
   portal: PortalScope | null;
   expiresAt: number | null;
 };
@@ -60,7 +63,11 @@ export function createAdminPortalCookieValue(
   userId: string,
   portal: PortalScope,
   userAgent: string | null | undefined,
-  ttlSeconds = portal === "admin" ? ADMIN_PORTAL_TTL_SECONDS : SEE_PORTAL_TTL_SECONDS,
+  ttlSeconds = portal === "admin"
+    ? ADMIN_PORTAL_TTL_SECONDS
+    : portal === "staff"
+      ? STAFF_PORTAL_TTL_SECONDS
+      : SEE_PORTAL_TTL_SECONDS,
 ): { value: string; expiresAt: number } {
   const now = Math.floor(Date.now() / 1000);
   const exp = now + ttlSeconds;
@@ -86,6 +93,7 @@ export function verifyAdminPortalCookieValue(
   const empty: AdminPortalState = {
     adminVerified: false,
     seeVerified: false,
+    staffVerified: false,
     portal: null,
     expiresAt: null,
   };
@@ -119,7 +127,7 @@ export function verifyAdminPortalCookieValue(
   if (
     payload.v !== 1 ||
     payload.uid !== expectedUserId ||
-    (payload.portal !== "admin" && payload.portal !== "see") ||
+    (payload.portal !== "admin" && payload.portal !== "see" && payload.portal !== "staff") ||
     typeof payload.exp !== "number" ||
     typeof payload.iat !== "number" ||
     payload.exp <= now ||
@@ -132,6 +140,7 @@ export function verifyAdminPortalCookieValue(
   return {
     adminVerified: payload.portal === "admin",
     seeVerified: payload.portal === "admin" || payload.portal === "see",
+    staffVerified: payload.portal === "admin" || payload.portal === "staff",
     portal: payload.portal,
     expiresAt: payload.exp * 1000,
   };
@@ -165,7 +174,13 @@ export function readAdminPortalState(expectedUserId: string): AdminPortalState {
     const ua = getRequestHeader("user-agent") ?? "";
     return verifyAdminPortalCookieValue(raw, expectedUserId, ua);
   } catch {
-    return { adminVerified: false, seeVerified: false, portal: null, expiresAt: null };
+    return {
+      adminVerified: false,
+      seeVerified: false,
+      staffVerified: false,
+      portal: null,
+      expiresAt: null,
+    };
   }
 }
 
@@ -177,7 +192,12 @@ export function setAdminPortalCookie(userId: string, portal: PortalScope): numbe
       return "";
     }
   })();
-  const ttl = portal === "admin" ? ADMIN_PORTAL_TTL_SECONDS : SEE_PORTAL_TTL_SECONDS;
+  const ttl =
+    portal === "admin"
+      ? ADMIN_PORTAL_TTL_SECONDS
+      : portal === "staff"
+        ? STAFF_PORTAL_TTL_SECONDS
+        : SEE_PORTAL_TTL_SECONDS;
   const { value, expiresAt } = createAdminPortalCookieValue(userId, portal, ua, ttl);
   setCookie(ADMIN_PORTAL_COOKIE_NAME, value, {
     httpOnly: true,
@@ -244,7 +264,10 @@ export function sanitizeUserNextPath(path: string | undefined): string | undefin
     normalized.startsWith("/as?") ||
     normalized === "/see" ||
     normalized.startsWith("/see/") ||
-    normalized.startsWith("/see?")
+    normalized.startsWith("/see?") ||
+    normalized === "/staff" ||
+    normalized.startsWith("/staff/") ||
+    normalized.startsWith("/staff?")
   ) {
     return undefined;
   }

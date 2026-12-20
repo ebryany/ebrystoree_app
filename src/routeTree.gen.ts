@@ -20,6 +20,7 @@ import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as NataRouteImport } from './routes/nata'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as StaffRouteImport } from './routes/staff'
 import { Route as SyaratKetentuanRouteImport } from './routes/syarat-ketentuan'
 import { Route as TerasppobRouteImport } from './routes/terasppob'
 import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
@@ -51,6 +52,17 @@ import { Route as ProdukIndexRouteImport } from './routes/produk.index'
 import { Route as ProdukSlugRouteImport } from './routes/produk.$slug'
 import { Route as SeeDashboardRouteRouteImport } from './routes/see/_dashboard/route'
 import { Route as SeeMasukRouteImport } from './routes/see/masuk'
+import { Route as StaffIndexRouteImport } from './routes/staff.index'
+import { Route as StaffAbsensiRouteImport } from './routes/staff.absensi'
+import { Route as StaffChatRouteImport } from './routes/staff.chat'
+import { Route as StaffComposioRouteImport } from './routes/staff.composio'
+import { Route as StaffFlowRouteImport } from './routes/staff.flow'
+import { Route as StaffKaryawanRouteImport } from './routes/staff.karyawan'
+import { Route as StaffKontrakRouteImport } from './routes/staff.kontrak'
+import { Route as StaffMasukRouteImport } from './routes/staff.masuk'
+import { Route as StaffPayrollRouteImport } from './routes/staff.payroll'
+import { Route as StaffSopRouteImport } from './routes/staff.sop'
+import { Route as StaffTugasRouteImport } from './routes/staff.tugas'
 import { Route as TIdRouteImport } from './routes/t.$id'
 import { Route as TokoSlugRouteImport } from './routes/toko.$slug'
 import { Route as UHandleRouteImport } from './routes/u.$handle'
@@ -332,6 +344,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StaffRoute = StaffRouteImport.update({
+  id: '/staff',
+  path: '/staff',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SyaratKetentuanRoute = SyaratKetentuanRouteImport.update({
   id: '/syarat-ketentuan',
   path: '/syarat-ketentuan',
@@ -489,6 +506,61 @@ const SeeMasukRoute = SeeMasukRouteImport.update({
   id: '/see/masuk',
   path: '/see/masuk',
   getParentRoute: () => rootRouteImport,
+} as any)
+const StaffIndexRoute = StaffIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffAbsensiRoute = StaffAbsensiRouteImport.update({
+  id: '/absensi',
+  path: '/absensi',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffChatRoute = StaffChatRouteImport.update({
+  id: '/chat',
+  path: '/chat',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffComposioRoute = StaffComposioRouteImport.update({
+  id: '/composio',
+  path: '/composio',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffFlowRoute = StaffFlowRouteImport.update({
+  id: '/flow',
+  path: '/flow',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffKaryawanRoute = StaffKaryawanRouteImport.update({
+  id: '/karyawan',
+  path: '/karyawan',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffKontrakRoute = StaffKontrakRouteImport.update({
+  id: '/kontrak',
+  path: '/kontrak',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffMasukRoute = StaffMasukRouteImport.update({
+  id: '/masuk',
+  path: '/masuk',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffPayrollRoute = StaffPayrollRouteImport.update({
+  id: '/payroll',
+  path: '/payroll',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffSopRoute = StaffSopRouteImport.update({
+  id: '/sop',
+  path: '/sop',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffTugasRoute = StaffTugasRouteImport.update({
+  id: '/tugas',
+  path: '/tugas',
+  getParentRoute: () => StaffRoute,
 } as any)
 const TIdRoute = TIdRouteImport.update({
   id: '/t/$id',
@@ -1753,6 +1825,7 @@ export interface FileRoutesByFullPath {
   '/mcp': typeof McpRoute
   '/nata': typeof NataRouteWithChildren
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/staff': typeof StaffRouteWithChildren
   '/syarat-ketentuan': typeof SyaratKetentuanRoute
   '/terasppob': typeof TerasppobRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
@@ -1780,6 +1853,16 @@ export interface FileRoutesByFullPath {
   '/p/$id': typeof PIdRoute
   '/produk/$slug': typeof ProdukSlugRoute
   '/see/masuk': typeof SeeMasukRoute
+  '/staff/absensi': typeof StaffAbsensiRoute
+  '/staff/chat': typeof StaffChatRoute
+  '/staff/composio': typeof StaffComposioRoute
+  '/staff/flow': typeof StaffFlowRoute
+  '/staff/karyawan': typeof StaffKaryawanRoute
+  '/staff/kontrak': typeof StaffKontrakRoute
+  '/staff/masuk': typeof StaffMasukRoute
+  '/staff/payroll': typeof StaffPayrollRoute
+  '/staff/sop': typeof StaffSopRoute
+  '/staff/tugas': typeof StaffTugasRoute
   '/t/$id': typeof TIdRoute
   '/toko/$slug': typeof TokoSlugRoute
   '/u/$handle': typeof UHandleRoute
@@ -1787,6 +1870,7 @@ export interface FileRoutesByFullPath {
   '/layanan/': typeof LayananIndexRoute
   '/nata/': typeof NataIndexRoute
   '/produk/': typeof ProdukIndexRoute
+  '/staff/': typeof StaffIndexRoute
   '/as/see/securityserv': typeof AsSeeSecurityservRouteRouteWithChildren
   '/see/as/socialadmin': typeof SeeAsSocialadminRouteRouteWithChildren
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -2039,6 +2123,16 @@ export interface FileRoutesByTo {
   '/p/$id': typeof PIdRoute
   '/produk/$slug': typeof ProdukSlugRoute
   '/see/masuk': typeof SeeMasukRoute
+  '/staff/absensi': typeof StaffAbsensiRoute
+  '/staff/chat': typeof StaffChatRoute
+  '/staff/composio': typeof StaffComposioRoute
+  '/staff/flow': typeof StaffFlowRoute
+  '/staff/karyawan': typeof StaffKaryawanRoute
+  '/staff/kontrak': typeof StaffKontrakRoute
+  '/staff/masuk': typeof StaffMasukRoute
+  '/staff/payroll': typeof StaffPayrollRoute
+  '/staff/sop': typeof StaffSopRoute
+  '/staff/tugas': typeof StaffTugasRoute
   '/t/$id': typeof TIdRoute
   '/toko/$slug': typeof TokoSlugRoute
   '/u/$handle': typeof UHandleRoute
@@ -2046,6 +2140,7 @@ export interface FileRoutesByTo {
   '/layanan': typeof LayananIndexRoute
   '/nata': typeof NataIndexRoute
   '/produk': typeof ProdukIndexRoute
+  '/staff': typeof StaffIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/admin/artikel': typeof AuthenticatedAdminArtikelRoute
@@ -2278,6 +2373,7 @@ export interface FileRoutesById {
   '/mcp': typeof McpRoute
   '/nata': typeof NataRouteWithChildren
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/staff': typeof StaffRouteWithChildren
   '/syarat-ketentuan': typeof SyaratKetentuanRoute
   '/terasppob': typeof TerasppobRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
@@ -2305,6 +2401,16 @@ export interface FileRoutesById {
   '/p/$id': typeof PIdRoute
   '/produk/$slug': typeof ProdukSlugRoute
   '/see/masuk': typeof SeeMasukRoute
+  '/staff/absensi': typeof StaffAbsensiRoute
+  '/staff/chat': typeof StaffChatRoute
+  '/staff/composio': typeof StaffComposioRoute
+  '/staff/flow': typeof StaffFlowRoute
+  '/staff/karyawan': typeof StaffKaryawanRoute
+  '/staff/kontrak': typeof StaffKontrakRoute
+  '/staff/masuk': typeof StaffMasukRoute
+  '/staff/payroll': typeof StaffPayrollRoute
+  '/staff/sop': typeof StaffSopRoute
+  '/staff/tugas': typeof StaffTugasRoute
   '/t/$id': typeof TIdRoute
   '/toko/$slug': typeof TokoSlugRoute
   '/u/$handle': typeof UHandleRoute
@@ -2312,6 +2418,7 @@ export interface FileRoutesById {
   '/layanan/': typeof LayananIndexRoute
   '/nata/': typeof NataIndexRoute
   '/produk/': typeof ProdukIndexRoute
+  '/staff/': typeof StaffIndexRoute
   '/as/see/securityserv': typeof AsSeeSecurityservRouteRouteWithChildren
   '/see/as/socialadmin': typeof SeeAsSocialadminRouteRouteWithChildren
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
@@ -2549,6 +2656,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/nata'
     | '/sitemap.xml'
+    | '/staff'
     | '/syarat-ketentuan'
     | '/terasppob'
     | '/admin'
@@ -2576,6 +2684,16 @@ export interface FileRouteTypes {
     | '/p/$id'
     | '/produk/$slug'
     | '/see/masuk'
+    | '/staff/absensi'
+    | '/staff/chat'
+    | '/staff/composio'
+    | '/staff/flow'
+    | '/staff/karyawan'
+    | '/staff/kontrak'
+    | '/staff/masuk'
+    | '/staff/payroll'
+    | '/staff/sop'
+    | '/staff/tugas'
     | '/t/$id'
     | '/toko/$slug'
     | '/u/$handle'
@@ -2583,6 +2701,7 @@ export interface FileRouteTypes {
     | '/layanan/'
     | '/nata/'
     | '/produk/'
+    | '/staff/'
     | '/as/see/securityserv'
     | '/see/as/socialadmin'
     | '/.lovable/oauth/consent'
@@ -2835,6 +2954,16 @@ export interface FileRouteTypes {
     | '/p/$id'
     | '/produk/$slug'
     | '/see/masuk'
+    | '/staff/absensi'
+    | '/staff/chat'
+    | '/staff/composio'
+    | '/staff/flow'
+    | '/staff/karyawan'
+    | '/staff/kontrak'
+    | '/staff/masuk'
+    | '/staff/payroll'
+    | '/staff/sop'
+    | '/staff/tugas'
     | '/t/$id'
     | '/toko/$slug'
     | '/u/$handle'
@@ -2842,6 +2971,7 @@ export interface FileRouteTypes {
     | '/layanan'
     | '/nata'
     | '/produk'
+    | '/staff'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/admin/artikel'
@@ -3073,6 +3203,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/nata'
     | '/sitemap.xml'
+    | '/staff'
     | '/syarat-ketentuan'
     | '/terasppob'
     | '/_authenticated/admin'
@@ -3100,6 +3231,16 @@ export interface FileRouteTypes {
     | '/p/$id'
     | '/produk/$slug'
     | '/see/masuk'
+    | '/staff/absensi'
+    | '/staff/chat'
+    | '/staff/composio'
+    | '/staff/flow'
+    | '/staff/karyawan'
+    | '/staff/kontrak'
+    | '/staff/masuk'
+    | '/staff/payroll'
+    | '/staff/sop'
+    | '/staff/tugas'
     | '/t/$id'
     | '/toko/$slug'
     | '/u/$handle'
@@ -3107,6 +3248,7 @@ export interface FileRouteTypes {
     | '/layanan/'
     | '/nata/'
     | '/produk/'
+    | '/staff/'
     | '/as/see/securityserv'
     | '/see/as/socialadmin'
     | '/.lovable/oauth/consent'
@@ -3344,6 +3486,7 @@ export interface RootRouteChildren {
   McpRoute: typeof McpRoute
   NataRoute: typeof NataRouteWithChildren
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  StaffRoute: typeof StaffRouteWithChildren
   SyaratKetentuanRoute: typeof SyaratKetentuanRoute
   TerasppobRoute: typeof TerasppobRoute
   AsAiRouteRoute: typeof AsAiRouteRouteWithChildren
@@ -3486,6 +3629,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/staff': {
+      id: '/staff'
+      path: '/staff'
+      fullPath: '/staff'
+      preLoaderRoute: typeof StaffRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/syarat-ketentuan': {
@@ -3704,6 +3854,83 @@ declare module '@tanstack/react-router' {
       fullPath: '/see/masuk'
       preLoaderRoute: typeof SeeMasukRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/staff/': {
+      id: '/staff/'
+      path: '/'
+      fullPath: '/staff/'
+      preLoaderRoute: typeof StaffIndexRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/absensi': {
+      id: '/staff/absensi'
+      path: '/absensi'
+      fullPath: '/staff/absensi'
+      preLoaderRoute: typeof StaffAbsensiRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/chat': {
+      id: '/staff/chat'
+      path: '/chat'
+      fullPath: '/staff/chat'
+      preLoaderRoute: typeof StaffChatRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/composio': {
+      id: '/staff/composio'
+      path: '/composio'
+      fullPath: '/staff/composio'
+      preLoaderRoute: typeof StaffComposioRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/flow': {
+      id: '/staff/flow'
+      path: '/flow'
+      fullPath: '/staff/flow'
+      preLoaderRoute: typeof StaffFlowRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/karyawan': {
+      id: '/staff/karyawan'
+      path: '/karyawan'
+      fullPath: '/staff/karyawan'
+      preLoaderRoute: typeof StaffKaryawanRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/kontrak': {
+      id: '/staff/kontrak'
+      path: '/kontrak'
+      fullPath: '/staff/kontrak'
+      preLoaderRoute: typeof StaffKontrakRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/masuk': {
+      id: '/staff/masuk'
+      path: '/masuk'
+      fullPath: '/staff/masuk'
+      preLoaderRoute: typeof StaffMasukRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/payroll': {
+      id: '/staff/payroll'
+      path: '/payroll'
+      fullPath: '/staff/payroll'
+      preLoaderRoute: typeof StaffPayrollRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/sop': {
+      id: '/staff/sop'
+      path: '/sop'
+      fullPath: '/staff/sop'
+      preLoaderRoute: typeof StaffSopRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/tugas': {
+      id: '/staff/tugas'
+      path: '/tugas'
+      fullPath: '/staff/tugas'
+      preLoaderRoute: typeof StaffTugasRouteImport
+      parentRoute: typeof StaffRoute
     }
     '/t/$id': {
       id: '/t/$id'
@@ -5623,6 +5850,36 @@ const NataRouteChildren: NataRouteChildren = {
 
 const NataRouteWithChildren = NataRoute._addFileChildren(NataRouteChildren)
 
+interface StaffRouteChildren {
+  StaffAbsensiRoute: typeof StaffAbsensiRoute
+  StaffChatRoute: typeof StaffChatRoute
+  StaffComposioRoute: typeof StaffComposioRoute
+  StaffFlowRoute: typeof StaffFlowRoute
+  StaffKaryawanRoute: typeof StaffKaryawanRoute
+  StaffKontrakRoute: typeof StaffKontrakRoute
+  StaffMasukRoute: typeof StaffMasukRoute
+  StaffPayrollRoute: typeof StaffPayrollRoute
+  StaffSopRoute: typeof StaffSopRoute
+  StaffTugasRoute: typeof StaffTugasRoute
+  StaffIndexRoute: typeof StaffIndexRoute
+}
+
+const StaffRouteChildren: StaffRouteChildren = {
+  StaffAbsensiRoute: StaffAbsensiRoute,
+  StaffChatRoute: StaffChatRoute,
+  StaffComposioRoute: StaffComposioRoute,
+  StaffFlowRoute: StaffFlowRoute,
+  StaffKaryawanRoute: StaffKaryawanRoute,
+  StaffKontrakRoute: StaffKontrakRoute,
+  StaffMasukRoute: StaffMasukRoute,
+  StaffPayrollRoute: StaffPayrollRoute,
+  StaffSopRoute: StaffSopRoute,
+  StaffTugasRoute: StaffTugasRoute,
+  StaffIndexRoute: StaffIndexRoute,
+}
+
+const StaffRouteWithChildren = StaffRoute._addFileChildren(StaffRouteChildren)
+
 interface AsAiRouteRouteChildren {
   AsAiAgentsRoute: typeof AsAiAgentsRoute
   AsAiApprovalsRoute: typeof AsAiApprovalsRoute
@@ -5880,6 +6137,7 @@ const rootRouteChildren: RootRouteChildren = {
   McpRoute: McpRoute,
   NataRoute: NataRouteWithChildren,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  StaffRoute: StaffRouteWithChildren,
   SyaratKetentuanRoute: SyaratKetentuanRoute,
   TerasppobRoute: TerasppobRoute,
   AsAiRouteRoute: AsAiRouteRouteWithChildren,

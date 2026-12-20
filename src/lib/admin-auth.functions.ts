@@ -198,8 +198,8 @@ async function evaluatePortalMfaChallenge(params: {
 
 async function maybeMintCrossHostHandoff(params: {
   userId: string;
-  portalScope: "admin" | "see";
-  targetPortal: "admin" | "studio" | "security" | "scale" | "ai" | "finance" | "trences";
+  portalScope: "admin" | "see" | "staff";
+  targetPortal: "admin" | "studio" | "security" | "scale" | "ai" | "finance" | "trences" | "staff";
   targetPath?: string;
   accessToken: string;
   refreshToken: string;
@@ -1157,7 +1157,7 @@ export const changeMyPassword = createServerFn({ method: "POST" })
 /* --------------------- Cross-Portal Zero-Leak Handoff --------------------- */
 
 const crossPortalHandoffSchema = z.object({
-  targetPortal: z.enum(["admin", "studio", "security", "scale", "ai", "finance", "trences"]),
+  targetPortal: z.enum(["admin", "studio", "security", "scale", "ai", "finance", "trences", "staff"]),
   targetPath: z.string().max(240).optional(),
   refreshToken: z.string().min(5).max(4096),
 });

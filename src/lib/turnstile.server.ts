@@ -13,7 +13,7 @@ import { LEGACY_PORTAL_HOSTS, NATAGAMESTORE_HOSTS, PORTAL_HOSTS } from "./portal
 
 export const DEFAULT_TURNSTILE_SITE_KEY = "0x4AAAAAAGgTiqyJfd0jxmGy";
 
-export type TurnstileAction = "login" | "signup" | "admin_login" | "growth_login";
+export type TurnstileAction = "login" | "signup" | "admin_login" | "growth_login" | "staff_login";
 
 export type TurnstileVerifyResult =
   | { ok: true; enforced: boolean; hostname?: string }

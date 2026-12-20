@@ -63,7 +63,7 @@ function loadTurnstileScript(): Promise<void> {
 
 export type TurnstileWidgetProps = {
   siteKey: string;
-  action: "login" | "signup" | "admin_login" | "growth_login";
+  action: "login" | "signup" | "admin_login" | "growth_login" | "staff_login";
   onTokenChange: (token: string) => void;
   /** Naikkan angka ini setelah setiap percobaan submit untuk me-reset token single-use. */
   resetNonce?: number;

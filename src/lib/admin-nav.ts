@@ -103,6 +103,15 @@ export const adminNav: AdminNavGroup[] = [
         keywords: ["statistik", "pendapatan", "omzet", "csv"],
       },
       {
+        to: "/staff",
+        label: "EbryOS Staff ERP",
+        icon: Users,
+        permission: "staff.portal.view",
+        available: true,
+        targetPortal: "staff",
+        keywords: ["karyawan", "staff", "hris", "mekari", "payroll", "absensi", "ebryflow", "cs"],
+      },
+      {
         to: "/see/as/socialadmin",
         label: "Social Admin (Teras)",
         icon: Radio,

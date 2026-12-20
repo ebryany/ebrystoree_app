@@ -3,7 +3,7 @@
  * dan guard anti-spam / opt-out (isomorphic: aman di client & server).
  */
 
-export type ComposioToolkitCategory = "outreach" | "marketing" | "workspace" | "seo_ads";
+export type ComposioToolkitCategory = "outreach" | "marketing" | "workspace" | "seo_ads" | "hr_ops";
 
 export type ComposioToolkitMeta = {
   slug: string;
@@ -46,8 +46,29 @@ export const COMPOSIO_TOOLKIT_CATALOG: readonly ComposioToolkitMeta[] = [
     slug: "notion",
     label: "Notion",
     category: "workspace",
-    description: "Catat log kampanye mingguan dan status deal investor ke workspace Founder.",
+    description: "Catat log kampanye mingguan, SOP tim, dan status deal investor ke workspace.",
     keyActions: ["NOTION_CREATE_PAGE", "NOTION_SEARCH_NOTION_PAGE"],
+  },
+  {
+    slug: "slack",
+    label: "Slack",
+    category: "hr_ops",
+    description: "Kirim alert eskalasi SLA CS, pengumuman shift, dan notifikasi onboarding tim.",
+    keyActions: ["SLACK_SENDS_A_MESSAGE_TO_A_SLACK_CHANNEL", "SLACK_LIST_ALL_CHANNELS"],
+  },
+  {
+    slug: "github",
+    label: "GitHub",
+    category: "hr_ops",
+    description: "Buat issue bug otomatis dari eskalasi CS dan pantau pekerjaan tim engineering.",
+    keyActions: ["GITHUB_CREATE_AN_ISSUE", "GITHUB_LIST_ISSUES"],
+  },
+  {
+    slug: "linear",
+    label: "Linear",
+    category: "hr_ops",
+    description: "Sinkronkan tiket eskalasi produk/bug ke papan sprint tim developer.",
+    keyActions: ["LINEAR_CREATE_LINEAR_ISSUE", "LINEAR_LIST_LINEAR_ISSUES"],
   },
   {
     slug: "linkedin",

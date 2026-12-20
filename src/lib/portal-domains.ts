@@ -9,6 +9,7 @@
  * - `aisystem.ebrystore.com`            -> Portal Control Plane AI Lintas Platform (`/as/ai/*`)
  * - `as-finance-system.ebrystore.com`   -> Brankas Owner Finance OS (`/as/finance-os/*`, super_admin + MFA berlapis)
  * - `trences-system.ebrystore.com`      -> Trenches Memecoin & 100-Rule Anti-Rug Sniper Terminal (`/as/trences/*`, super_admin + MFA)
+ * - `staff.ebrystore.com`               -> EbryOS Staff ERP, Real-Time Chat, & EbryFlow Live Canvas (`/staff/*`)
  *
  * Alias transisi (`www.ebrystore.com`, `app.ebrystore.com`) dan seluruh domain legacy
  * `*.ebrystore.my.id` me-redirect trafik browser ke host kanonis `ebrystore.com` tanpa memutus
@@ -23,7 +24,8 @@ export type PortalKind =
   | "scale"
   | "ai"
   | "finance"
-  | "trences";
+  | "trences"
+  | "staff";
 export type InternalPortalKind = Exclude<PortalKind, "app">;
 
 export const PORTAL_HOSTS: Record<PortalKind, string> = {
@@ -35,7 +37,23 @@ export const PORTAL_HOSTS: Record<PortalKind, string> = {
   ai: "aisystem.ebrystore.com",
   finance: "as-finance-system.ebrystore.com",
   trences: "trences-system.ebrystore.com",
+  staff: "staff.ebrystore.com",
 };
+
+/** Prefix URL bersih di host `staff.ebrystore.com` yang di-rewrite ke `/staff/*`. */
+export const STAFF_CLEAN_PREFIXES = [
+  "/masuk",
+  "/absensi",
+  "/chat",
+  "/flow",
+  "/tugas",
+  "/pengerjaan",
+  "/karyawan",
+  "/payroll",
+  "/kontrak",
+  "/composio",
+  "/sop",
+] as const;
 
 /** Alias host publik yang diarahkan ke apex kanonis `ebrystore.com`. */
 export const APP_HOST_ALIASES = [
@@ -53,6 +71,7 @@ export const LEGACY_PORTAL_HOSTS: Record<PortalKind, string> = {
   ai: "aisystem.ebrystore.my.id",
   finance: "as-finance-system.ebrystore.my.id",
   trences: "trences-system.ebrystore.my.id",
+  staff: "staff.ebrystore.my.id",
 };
 
 /** Domain white-label co-hosted NataGamestore yang menumpang di VPS Ebrystore. */
@@ -125,7 +144,12 @@ export function portalKindFromHost(rawHost: string | null | undefined): PortalKi
   if (host === PORTAL_HOSTS.ai) return "ai";
   if (host === PORTAL_HOSTS.finance) return "finance";
   if (host === PORTAL_HOSTS.trences) return "trences";
+  if (host === PORTAL_HOSTS.staff) return "staff";
   return null;
+}
+
+export function isStaffPortalHost(rawHost: string | null | undefined): boolean {
+  return normalizeHostname(rawHost) === PORTAL_HOSTS.staff;
 }
 
 export function legacyPortalKindFromHost(rawHost: string | null | undefined): PortalKind | null {
@@ -139,6 +163,7 @@ export function legacyPortalKindFromHost(rawHost: string | null | undefined): Po
   if (host === LEGACY_PORTAL_HOSTS.ai) return "ai";
   if (host === LEGACY_PORTAL_HOSTS.finance) return "finance";
   if (host === LEGACY_PORTAL_HOSTS.trences) return "trences";
+  if (host === LEGACY_PORTAL_HOSTS.staff) return "staff";
   return null;
 }
 
@@ -163,6 +188,7 @@ export function defaultPathForPortal(portal: PortalKind): string {
   if (portal === "ai") return "/as/ai";
   if (portal === "finance") return "/as/finance-os";
   if (portal === "trences") return "/as/trences";
+  if (portal === "staff") return "/staff";
   return "/";
 }
 
@@ -187,7 +213,8 @@ function isAuthEntryBypassPath(lowerPath: string): boolean {
   return (
     lowerPath === "/as/portal-handoff" ||
     lowerPath === "/as/feb/auth/admin" ||
-    lowerPath === "/see/masuk"
+    lowerPath === "/see/masuk" ||
+    lowerPath === "/staff/masuk"
   );
 }
 
@@ -237,8 +264,22 @@ export function isStudioPortalPath(pathname: string): boolean {
   return lower === "/see" || lower.startsWith("/see/");
 }
 
+export function isStaffPortalPath(pathname: string): boolean {
+  const lower = pathname.toLowerCase();
+  return lower === "/staff" || lower.startsWith("/staff/");
+}
+
+export function isStaffCleanPath(pathname: string): boolean {
+  const lower = pathname.toLowerCase();
+  if (lower === "/" || lower === "") return true;
+  return STAFF_CLEAN_PREFIXES.some(
+    (prefix) => lower === prefix || lower.startsWith(`${prefix}/`),
+  );
+}
+
 /** Tentukan portal pemilik kanonis untuk suatu pathname. */
 export function portalKindForPath(pathname: string): PortalKind {
+  if (isStaffPortalPath(pathname)) return "staff";
   if (isFinancePortalPath(pathname)) return "finance";
   if (isTrencesPortalPath(pathname)) return "trences";
   if (isAdminPortalPath(pathname)) return "admin";
@@ -277,6 +318,7 @@ export function safeTargetPathForPortal(
     if (portal === "ai" && isAiPortalPath(pathOnly)) return full;
     if (portal === "finance" && isFinancePortalPath(pathOnly)) return full;
     if (portal === "trences" && isTrencesPortalPath(pathOnly)) return full;
+    if (portal === "staff" && isStaffPortalPath(pathOnly)) return full;
     return fallback;
   } catch {
     return fallback;
@@ -303,6 +345,7 @@ export function isTrustedPortalHandoffUrl(rawUrl: string | null | undefined): bo
       `https://${PORTAL_HOSTS.ai}`,
       `https://${PORTAL_HOSTS.finance}`,
       `https://${PORTAL_HOSTS.trences}`,
+      `https://${PORTAL_HOSTS.staff}`,
     ];
     const GlobalOrigin = (globalThis as unknown as {
       Origin?: { from: (v: unknown) => { isSameOrigin: (other: unknown) => boolean } };
@@ -376,6 +419,14 @@ export function computePortalHostRedirect(
 
   const lower = pathname.toLowerCase();
   if (isBypassPath(lower)) return null;
+
+  // Pada host `staff.ebrystore.com`, izinkan URL bersih (`/`, `/masuk`, `/flow`, `/chat`, dll.)
+  // untuk di-rewrite mulus ke `/staff/*` di router tanpa redirect bolak-balik.
+  if (currentKind === "staff") {
+    if (isStaffPortalPath(pathname) || isStaffCleanPath(pathname)) return null;
+    const expectedStaffTarget = portalKindForPath(pathname);
+    return `https://${PORTAL_HOSTS[expectedStaffTarget]}${pathname}${search}`;
+  }
 
   // Root `/` pada masing-masing subdomain internal langsung diarahkan ke beranda portalnya
   if (currentKind !== "app" && (pathname === "/" || pathname === "")) {
