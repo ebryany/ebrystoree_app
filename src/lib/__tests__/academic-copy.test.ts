@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 /** AS-1 regression: konteks lama (joki/game) tidak boleh kembali ke source runtime. */
 const ROOTS = ["src/routes", "src/components", "src/lib"];
-const IGNORE = ["routeTree.gen.ts", "academic-copy.test.ts"];
+const IGNORE = ["routeTree.gen.ts", "academic-copy.test.ts", "natagamestore", "nata", "nata.tsx"];
 const FORBIDDEN = /joki|mobile legends|push rank|akun game|id akun|win rate|boosting|leveling|grinding/i;
 
 function walk(dir: string, out: string[] = []) {

@@ -35,6 +35,54 @@ export const PORTAL_HOSTS: Record<PortalKind, string> = {
   trences: "trences-system.ebrystore.my.id",
 };
 
+/** Domain white-label co-hosted NataGamestore yang menumpang di VPS Ebrystore. */
+export const NATAGAMESTORE_CANONICAL_HOST = "natagamestore.com" as const;
+export const NATAGAMESTORE_HOSTS = [
+  "natagamestore.com",
+  "www.natagamestore.com",
+  "admin.natagamestore.com",
+] as const;
+
+export function isNataGamestoreHost(rawHost: string | null | undefined): boolean {
+  const host = normalizeHostname(rawHost);
+  return (NATAGAMESTORE_HOSTS as readonly string[]).includes(host);
+}
+
+export function isNataGamestoreAdminHost(rawHost: string | null | undefined): boolean {
+  return normalizeHostname(rawHost) === "admin.natagamestore.com";
+}
+
+export function isNataGamestoreAllowedPath(pathname: string): boolean {
+  const lower = pathname.toLowerCase();
+  if (
+    lower === "/" ||
+    lower === "/lacak" ||
+    lower === "/daftar-harga" ||
+    lower === "/admin" ||
+    lower.startsWith("/admin/") ||
+    lower === "/topup" ||
+    lower.startsWith("/topup/") ||
+    lower === "/invoice" ||
+    lower.startsWith("/invoice/") ||
+    lower === "/nata" ||
+    lower.startsWith("/nata/")
+  ) {
+    return true;
+  }
+  return (
+    lower.startsWith("/_serverfn") ||
+    lower.startsWith("/api/public/nata") ||
+    lower.startsWith("/assets/") ||
+    lower.startsWith("/_build/") ||
+    lower.startsWith("/.well-known/") ||
+    lower === "/favicon.ico" ||
+    lower === "/robots.txt" ||
+    lower === "/sitemap.xml" ||
+    lower === "/manifest.webmanifest" ||
+    lower.startsWith("/icons/")
+  );
+}
+
 export function normalizeHostname(raw: string | null | undefined): string {
   if (!raw) return "";
   return raw.trim().toLowerCase().split(":")[0] ?? "";
@@ -54,7 +102,7 @@ export function portalKindFromHost(rawHost: string | null | undefined): PortalKi
 }
 
 export function isProductionPortalHost(rawHost: string | null | undefined): boolean {
-  return portalKindFromHost(rawHost) !== null;
+  return portalKindFromHost(rawHost) !== null || isNataGamestoreHost(rawHost);
 }
 
 export function isIsolatedPortalHost(rawHost: string | null | undefined): boolean {
@@ -241,6 +289,19 @@ export function computePortalHostRedirect(
   pathname: string,
   search = "",
 ): string | null {
+  const host = normalizeHostname(rawHost);
+  if (isNataGamestoreHost(host)) {
+    const lowerNata = pathname.toLowerCase();
+    if (isBypassPath(lowerNata)) return null;
+    if (host === "www.natagamestore.com") {
+      return `https://${NATAGAMESTORE_CANONICAL_HOST}${pathname}${search}`;
+    }
+    if (host === "admin.natagamestore.com" && (pathname === "/" || pathname === "")) {
+      return `https://admin.natagamestore.com/admin${search}`;
+    }
+    return null;
+  }
+
   const currentKind = portalKindFromHost(rawHost);
   if (!currentKind) return null;
 

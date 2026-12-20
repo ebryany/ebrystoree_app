@@ -2,6 +2,43 @@ import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 import { RouteError } from "./components/route-fallback";
+import { isNataGamestoreHost } from "./lib/portal-domains";
+
+const NATA_REWRITE_PREFIXES = ["/topup", "/invoice", "/lacak", "/daftar-harga", "/admin"];
+
+function rewriteNataInput(url: URL): URL {
+  if (!isNataGamestoreHost(url.hostname)) return url;
+  const p = url.pathname;
+  if (p === "/nata" || p.startsWith("/nata/") || p.startsWith("/_serverFn") || p.startsWith("/api/")) {
+    return url;
+  }
+  const next = new URL(url.toString());
+  if (p === "/" || p === "") {
+    next.pathname = "/nata";
+    return next;
+  }
+  if (NATA_REWRITE_PREFIXES.some((prefix) => p === prefix || p.startsWith(`${prefix}/`))) {
+    next.pathname = `/nata${p}`;
+    return next;
+  }
+  return url;
+}
+
+function rewriteNataOutput(url: URL): URL {
+  if (!isNataGamestoreHost(url.hostname)) return url;
+  const p = url.pathname;
+  if (p === "/nata" || p === "/nata/") {
+    const next = new URL(url.toString());
+    next.pathname = "/";
+    return next;
+  }
+  if (p.startsWith("/nata/")) {
+    const next = new URL(url.toString());
+    next.pathname = p.slice(5);
+    return next;
+  }
+  return url;
+}
 
 export const getRouter = () => {
   const isServer = typeof window === "undefined";
@@ -25,6 +62,10 @@ export const getRouter = () => {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
+    rewrite: {
+      input: ({ url }) => rewriteNataInput(url),
+      output: ({ url }) => rewriteNataOutput(url),
+    },
     // Muat kode + data rute saat link di-hover/disentuh, jadi klik terasa instan.
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,

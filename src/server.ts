@@ -20,6 +20,8 @@ import { recordServerLatency } from "./lib/perf-telemetry.server";
 import {
   computePortalHostRedirect,
   isIsolatedPortalHost,
+  isNataGamestoreAllowedPath,
+  isNataGamestoreHost,
   resolveCanonicalRequestHost,
 } from "./lib/portal-domains";
 import { generateRequestId } from "./lib/security-event.server";
@@ -138,6 +140,8 @@ function isPrivatePortalPath(url: string, requestHost = ""): boolean {
     return (
       pathname === "/admin" ||
       pathname.startsWith("/admin/") ||
+      pathname === "/nata/admin" ||
+      pathname.startsWith("/nata/admin/") ||
       pathname === "/as/feb/auth/admin" ||
       pathname.startsWith("/as/feb/auth/admin/") ||
       pathname === "/as/portal-handoff" ||
@@ -444,7 +448,30 @@ export default {
       return applySecurityHeaders(response, requestId, request.url, requestHost);
     }
 
-    // 3. Isolasi & redirect lintas subdomain portal internal (dash-sysadmin, studio-sys, syssecurity-system)
+    // 3. Isolasi & redirect lintas subdomain portal internal + host white-label NataGamestore
+    if (isNataGamestoreHost(requestHost) && !isNataGamestoreAllowedPath(pathname)) {
+      return applySecurityHeaders(
+        new Response(
+          renderErrorPage({
+            status: 404,
+            title: "Halaman Tidak Ditemukan",
+            description: "Halaman yang Anda buka tidak tersedia di NataGamestore.",
+            requestId,
+          }),
+          {
+            status: 404,
+            headers: {
+              "content-type": "text/html; charset=utf-8",
+              "cache-control": "no-store",
+            },
+          },
+        ),
+        requestId,
+        request.url,
+        requestHost,
+      );
+    }
+
     if (request.method === "GET" || request.method === "HEAD") {
       const portalRedirect = computePortalHostRedirect(requestHost, pathname, search);
       if (portalRedirect) {

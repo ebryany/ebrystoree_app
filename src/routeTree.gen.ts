@@ -18,6 +18,7 @@ import { Route as KebijakanRefundRouteImport } from './routes/kebijakan-refund'
 import { Route as KeranjangRouteImport } from './routes/keranjang'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as McpRouteImport } from './routes/mcp'
+import { Route as NataRouteImport } from './routes/nata'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SyaratKetentuanRouteImport } from './routes/syarat-ketentuan'
 import { Route as TerasppobRouteImport } from './routes/terasppob'
@@ -41,6 +42,9 @@ import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as JasaIdRouteImport } from './routes/jasa.$id'
 import { Route as LayananIndexRouteImport } from './routes/layanan.index'
 import { Route as LayananSlugRouteImport } from './routes/layanan.$slug'
+import { Route as NataIndexRouteImport } from './routes/nata/index'
+import { Route as NataDaftarHargaRouteImport } from './routes/nata/daftar-harga'
+import { Route as NataLacakRouteImport } from './routes/nata/lacak'
 import { Route as PIdRouteImport } from './routes/p.$id'
 import { Route as ProdukIndexRouteImport } from './routes/produk.index'
 import { Route as ProdukSlugRouteImport } from './routes/produk.$slug'
@@ -127,6 +131,17 @@ import { Route as AsTrencesSniperRouteImport } from './routes/as/trences/sniper'
 import { Route as AsTrencesTrackersRouteImport } from './routes/as/trences/trackers'
 import { Route as AsTrencesVisionRouteImport } from './routes/as/trences/vision'
 import { Route as AsTrencesYieldRouteImport } from './routes/as/trences/yield'
+import { Route as NataAdminIndexRouteImport } from './routes/nata/admin/index'
+import { Route as NataAdminDigiflazzRouteImport } from './routes/nata/admin/digiflazz'
+import { Route as NataAdminKatalogRouteImport } from './routes/nata/admin/katalog'
+import { Route as NataAdminMasukRouteImport } from './routes/nata/admin/masuk'
+import { Route as NataAdminPembayaranRouteImport } from './routes/nata/admin/pembayaran'
+import { Route as NataAdminPengaturanRouteImport } from './routes/nata/admin/pengaturan'
+import { Route as NataAdminPesananRouteImport } from './routes/nata/admin/pesanan'
+import { Route as NataAdminPromoRouteImport } from './routes/nata/admin/promo'
+import { Route as NataAdminTimRouteImport } from './routes/nata/admin/tim'
+import { Route as NataInvoiceInvoiceNumberRouteImport } from './routes/nata/invoice.$invoiceNumber'
+import { Route as NataTopupSlugRouteImport } from './routes/nata/topup.$slug'
 import { Route as SeeDashboardIndexRouteImport } from './routes/see/_dashboard/index'
 import { Route as SeeDashboardKampanyeRouteImport } from './routes/see/_dashboard/kampanye'
 import { Route as SeeDashboardKontenRouteImport } from './routes/see/_dashboard/konten'
@@ -188,6 +203,7 @@ import { Route as ApiPublicJobsDigiflazzReconcileRouteImport } from './routes/ap
 import { Route as ApiPublicJobsDigitalpediaReconcileRouteImport } from './routes/api/public/jobs/digitalpedia-reconcile'
 import { Route as ApiPublicJobsEmailDispatchRouteImport } from './routes/api/public/jobs/email-dispatch'
 import { Route as ApiPublicJobsLhieFulfillmentRouteImport } from './routes/api/public/jobs/lhie-fulfillment'
+import { Route as ApiPublicJobsNataReconcileRouteImport } from './routes/api/public/jobs/nata-reconcile'
 import { Route as ApiPublicJobsPushDispatchRouteImport } from './routes/api/public/jobs/push-dispatch'
 import { Route as ApiPublicJobsRuntimeHealthRouteImport } from './routes/api/public/jobs/runtime-health'
 import { Route as ApiPublicJobsSennpayyReconcileRouteImport } from './routes/api/public/jobs/sennpayy-reconcile'
@@ -298,6 +314,11 @@ const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
 const McpRoute = McpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NataRoute = NataRouteImport.update({
+  id: '/nata',
+  path: '/nata',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -417,6 +438,21 @@ const LayananSlugRoute = LayananSlugRouteImport.update({
   id: '/layanan/$slug',
   path: '/layanan/$slug',
   getParentRoute: () => rootRouteImport,
+} as any)
+const NataIndexRoute = NataIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => NataRoute,
+} as any)
+const NataDaftarHargaRoute = NataDaftarHargaRouteImport.update({
+  id: '/daftar-harga',
+  path: '/daftar-harga',
+  getParentRoute: () => NataRoute,
+} as any)
+const NataLacakRoute = NataLacakRouteImport.update({
+  id: '/lacak',
+  path: '/lacak',
+  getParentRoute: () => NataRoute,
 } as any)
 const PIdRoute = PIdRouteImport.update({
   id: '/p/$id',
@@ -879,6 +915,62 @@ const AsTrencesYieldRoute = AsTrencesYieldRouteImport.update({
   path: '/yield',
   getParentRoute: () => AsTrencesRouteRoute,
 } as any)
+const NataAdminIndexRoute = NataAdminIndexRouteImport.update({
+  id: '/admin/',
+  path: '/admin/',
+  getParentRoute: () => NataRoute,
+} as any)
+const NataAdminDigiflazzRoute = NataAdminDigiflazzRouteImport.update({
+  id: '/admin/digiflazz',
+  path: '/admin/digiflazz',
+  getParentRoute: () => NataRoute,
+} as any)
+const NataAdminKatalogRoute = NataAdminKatalogRouteImport.update({
+  id: '/admin/katalog',
+  path: '/admin/katalog',
+  getParentRoute: () => NataRoute,
+} as any)
+const NataAdminMasukRoute = NataAdminMasukRouteImport.update({
+  id: '/admin/masuk',
+  path: '/admin/masuk',
+  getParentRoute: () => NataRoute,
+} as any)
+const NataAdminPembayaranRoute = NataAdminPembayaranRouteImport.update({
+  id: '/admin/pembayaran',
+  path: '/admin/pembayaran',
+  getParentRoute: () => NataRoute,
+} as any)
+const NataAdminPengaturanRoute = NataAdminPengaturanRouteImport.update({
+  id: '/admin/pengaturan',
+  path: '/admin/pengaturan',
+  getParentRoute: () => NataRoute,
+} as any)
+const NataAdminPesananRoute = NataAdminPesananRouteImport.update({
+  id: '/admin/pesanan',
+  path: '/admin/pesanan',
+  getParentRoute: () => NataRoute,
+} as any)
+const NataAdminPromoRoute = NataAdminPromoRouteImport.update({
+  id: '/admin/promo',
+  path: '/admin/promo',
+  getParentRoute: () => NataRoute,
+} as any)
+const NataAdminTimRoute = NataAdminTimRouteImport.update({
+  id: '/admin/tim',
+  path: '/admin/tim',
+  getParentRoute: () => NataRoute,
+} as any)
+const NataInvoiceInvoiceNumberRoute =
+  NataInvoiceInvoiceNumberRouteImport.update({
+    id: '/invoice/$invoiceNumber',
+    path: '/invoice/$invoiceNumber',
+    getParentRoute: () => NataRoute,
+  } as any)
+const NataTopupSlugRoute = NataTopupSlugRouteImport.update({
+  id: '/topup/$slug',
+  path: '/topup/$slug',
+  getParentRoute: () => NataRoute,
+} as any)
 const SeeDashboardIndexRoute = SeeDashboardIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -1232,6 +1324,12 @@ const ApiPublicJobsLhieFulfillmentRoute =
   ApiPublicJobsLhieFulfillmentRouteImport.update({
     id: '/api/public/jobs/lhie-fulfillment',
     path: '/api/public/jobs/lhie-fulfillment',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicJobsNataReconcileRoute =
+  ApiPublicJobsNataReconcileRouteImport.update({
+    id: '/api/public/jobs/nata-reconcile',
+    path: '/api/public/jobs/nata-reconcile',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicJobsPushDispatchRoute =
@@ -1616,6 +1714,7 @@ export interface FileRoutesByFullPath {
   '/keranjang': typeof KeranjangRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/mcp': typeof McpRoute
+  '/nata': typeof NataRouteWithChildren
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/syarat-ketentuan': typeof SyaratKetentuanRoute
   '/terasppob': typeof TerasppobRoute
@@ -1638,6 +1737,8 @@ export interface FileRoutesByFullPath {
   '/auth/callback': typeof AuthCallbackRoute
   '/jasa/$id': typeof JasaIdRoute
   '/layanan/$slug': typeof LayananSlugRoute
+  '/nata/daftar-harga': typeof NataDaftarHargaRoute
+  '/nata/lacak': typeof NataLacakRoute
   '/p/$id': typeof PIdRoute
   '/produk/$slug': typeof ProdukSlugRoute
   '/see/masuk': typeof SeeMasukRoute
@@ -1646,6 +1747,7 @@ export interface FileRoutesByFullPath {
   '/u/$handle': typeof UHandleRoute
   '/artikel/': typeof ArtikelIndexRoute
   '/layanan/': typeof LayananIndexRoute
+  '/nata/': typeof NataIndexRoute
   '/produk/': typeof ProdukIndexRoute
   '/as/see/securityserv': typeof AsSeeSecurityservRouteRouteWithChildren
   '/see/as/socialadmin': typeof SeeAsSocialadminRouteRouteWithChildren
@@ -1718,6 +1820,16 @@ export interface FileRoutesByFullPath {
   '/as/trences/trackers': typeof AsTrencesTrackersRoute
   '/as/trences/vision': typeof AsTrencesVisionRoute
   '/as/trences/yield': typeof AsTrencesYieldRoute
+  '/nata/admin/digiflazz': typeof NataAdminDigiflazzRoute
+  '/nata/admin/katalog': typeof NataAdminKatalogRoute
+  '/nata/admin/masuk': typeof NataAdminMasukRoute
+  '/nata/admin/pembayaran': typeof NataAdminPembayaranRoute
+  '/nata/admin/pengaturan': typeof NataAdminPengaturanRoute
+  '/nata/admin/pesanan': typeof NataAdminPesananRoute
+  '/nata/admin/promo': typeof NataAdminPromoRoute
+  '/nata/admin/tim': typeof NataAdminTimRoute
+  '/nata/invoice/$invoiceNumber': typeof NataInvoiceInvoiceNumberRoute
+  '/nata/topup/$slug': typeof NataTopupSlugRoute
   '/see/kampanye': typeof SeeDashboardKampanyeRoute
   '/see/konten': typeof SeeDashboardKontenRoute
   '/see/marketing': typeof SeeDashboardMarketingRoute
@@ -1730,6 +1842,7 @@ export interface FileRoutesByFullPath {
   '/as/finance-os/': typeof AsFinanceOsIndexRoute
   '/as/scale/': typeof AsScaleIndexRoute
   '/as/trences/': typeof AsTrencesIndexRoute
+  '/nata/admin/': typeof NataAdminIndexRoute
   '/see/': typeof SeeDashboardIndexRoute
   '/admin/chat/$id': typeof AuthenticatedAdminChatIdRoute
   '/admin/orders/$id': typeof AuthenticatedAdminOrdersIdRoute
@@ -1772,6 +1885,7 @@ export interface FileRoutesByFullPath {
   '/api/public/jobs/digitalpedia-reconcile': typeof ApiPublicJobsDigitalpediaReconcileRoute
   '/api/public/jobs/email-dispatch': typeof ApiPublicJobsEmailDispatchRoute
   '/api/public/jobs/lhie-fulfillment': typeof ApiPublicJobsLhieFulfillmentRoute
+  '/api/public/jobs/nata-reconcile': typeof ApiPublicJobsNataReconcileRoute
   '/api/public/jobs/push-dispatch': typeof ApiPublicJobsPushDispatchRoute
   '/api/public/jobs/runtime-health': typeof ApiPublicJobsRuntimeHealthRoute
   '/api/public/jobs/sennpayy-reconcile': typeof ApiPublicJobsSennpayyReconcileRoute
@@ -1876,6 +1990,8 @@ export interface FileRoutesByTo {
   '/auth/callback': typeof AuthCallbackRoute
   '/jasa/$id': typeof JasaIdRoute
   '/layanan/$slug': typeof LayananSlugRoute
+  '/nata/daftar-harga': typeof NataDaftarHargaRoute
+  '/nata/lacak': typeof NataLacakRoute
   '/p/$id': typeof PIdRoute
   '/produk/$slug': typeof ProdukSlugRoute
   '/see/masuk': typeof SeeMasukRoute
@@ -1884,6 +2000,7 @@ export interface FileRoutesByTo {
   '/u/$handle': typeof UHandleRoute
   '/artikel': typeof ArtikelIndexRoute
   '/layanan': typeof LayananIndexRoute
+  '/nata': typeof NataIndexRoute
   '/produk': typeof ProdukIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -1951,6 +2068,16 @@ export interface FileRoutesByTo {
   '/as/trences/trackers': typeof AsTrencesTrackersRoute
   '/as/trences/vision': typeof AsTrencesVisionRoute
   '/as/trences/yield': typeof AsTrencesYieldRoute
+  '/nata/admin/digiflazz': typeof NataAdminDigiflazzRoute
+  '/nata/admin/katalog': typeof NataAdminKatalogRoute
+  '/nata/admin/masuk': typeof NataAdminMasukRoute
+  '/nata/admin/pembayaran': typeof NataAdminPembayaranRoute
+  '/nata/admin/pengaturan': typeof NataAdminPengaturanRoute
+  '/nata/admin/pesanan': typeof NataAdminPesananRoute
+  '/nata/admin/promo': typeof NataAdminPromoRoute
+  '/nata/admin/tim': typeof NataAdminTimRoute
+  '/nata/invoice/$invoiceNumber': typeof NataInvoiceInvoiceNumberRoute
+  '/nata/topup/$slug': typeof NataTopupSlugRoute
   '/see/kampanye': typeof SeeDashboardKampanyeRoute
   '/see/konten': typeof SeeDashboardKontenRoute
   '/see/marketing': typeof SeeDashboardMarketingRoute
@@ -1963,6 +2090,7 @@ export interface FileRoutesByTo {
   '/as/finance-os': typeof AsFinanceOsIndexRoute
   '/as/scale': typeof AsScaleIndexRoute
   '/as/trences': typeof AsTrencesIndexRoute
+  '/nata/admin': typeof NataAdminIndexRoute
   '/see': typeof SeeDashboardIndexRoute
   '/admin/chat/$id': typeof AuthenticatedAdminChatIdRoute
   '/admin/orders/$id': typeof AuthenticatedAdminOrdersIdRoute
@@ -2005,6 +2133,7 @@ export interface FileRoutesByTo {
   '/api/public/jobs/digitalpedia-reconcile': typeof ApiPublicJobsDigitalpediaReconcileRoute
   '/api/public/jobs/email-dispatch': typeof ApiPublicJobsEmailDispatchRoute
   '/api/public/jobs/lhie-fulfillment': typeof ApiPublicJobsLhieFulfillmentRoute
+  '/api/public/jobs/nata-reconcile': typeof ApiPublicJobsNataReconcileRoute
   '/api/public/jobs/push-dispatch': typeof ApiPublicJobsPushDispatchRoute
   '/api/public/jobs/runtime-health': typeof ApiPublicJobsRuntimeHealthRoute
   '/api/public/jobs/sennpayy-reconcile': typeof ApiPublicJobsSennpayyReconcileRoute
@@ -2098,6 +2227,7 @@ export interface FileRoutesById {
   '/keranjang': typeof KeranjangRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/mcp': typeof McpRoute
+  '/nata': typeof NataRouteWithChildren
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/syarat-ketentuan': typeof SyaratKetentuanRoute
   '/terasppob': typeof TerasppobRoute
@@ -2120,6 +2250,8 @@ export interface FileRoutesById {
   '/auth/callback': typeof AuthCallbackRoute
   '/jasa/$id': typeof JasaIdRoute
   '/layanan/$slug': typeof LayananSlugRoute
+  '/nata/daftar-harga': typeof NataDaftarHargaRoute
+  '/nata/lacak': typeof NataLacakRoute
   '/p/$id': typeof PIdRoute
   '/produk/$slug': typeof ProdukSlugRoute
   '/see/masuk': typeof SeeMasukRoute
@@ -2128,6 +2260,7 @@ export interface FileRoutesById {
   '/u/$handle': typeof UHandleRoute
   '/artikel/': typeof ArtikelIndexRoute
   '/layanan/': typeof LayananIndexRoute
+  '/nata/': typeof NataIndexRoute
   '/produk/': typeof ProdukIndexRoute
   '/as/see/securityserv': typeof AsSeeSecurityservRouteRouteWithChildren
   '/see/as/socialadmin': typeof SeeAsSocialadminRouteRouteWithChildren
@@ -2200,6 +2333,16 @@ export interface FileRoutesById {
   '/as/trences/trackers': typeof AsTrencesTrackersRoute
   '/as/trences/vision': typeof AsTrencesVisionRoute
   '/as/trences/yield': typeof AsTrencesYieldRoute
+  '/nata/admin/digiflazz': typeof NataAdminDigiflazzRoute
+  '/nata/admin/katalog': typeof NataAdminKatalogRoute
+  '/nata/admin/masuk': typeof NataAdminMasukRoute
+  '/nata/admin/pembayaran': typeof NataAdminPembayaranRoute
+  '/nata/admin/pengaturan': typeof NataAdminPengaturanRoute
+  '/nata/admin/pesanan': typeof NataAdminPesananRoute
+  '/nata/admin/promo': typeof NataAdminPromoRoute
+  '/nata/admin/tim': typeof NataAdminTimRoute
+  '/nata/invoice/$invoiceNumber': typeof NataInvoiceInvoiceNumberRoute
+  '/nata/topup/$slug': typeof NataTopupSlugRoute
   '/see/_dashboard/kampanye': typeof SeeDashboardKampanyeRoute
   '/see/_dashboard/konten': typeof SeeDashboardKontenRoute
   '/see/_dashboard/marketing': typeof SeeDashboardMarketingRoute
@@ -2212,6 +2355,7 @@ export interface FileRoutesById {
   '/as/finance-os/': typeof AsFinanceOsIndexRoute
   '/as/scale/': typeof AsScaleIndexRoute
   '/as/trences/': typeof AsTrencesIndexRoute
+  '/nata/admin/': typeof NataAdminIndexRoute
   '/see/_dashboard/': typeof SeeDashboardIndexRoute
   '/_authenticated/admin/chat/$id': typeof AuthenticatedAdminChatIdRoute
   '/_authenticated/admin/orders/$id': typeof AuthenticatedAdminOrdersIdRoute
@@ -2254,6 +2398,7 @@ export interface FileRoutesById {
   '/api/public/jobs/digitalpedia-reconcile': typeof ApiPublicJobsDigitalpediaReconcileRoute
   '/api/public/jobs/email-dispatch': typeof ApiPublicJobsEmailDispatchRoute
   '/api/public/jobs/lhie-fulfillment': typeof ApiPublicJobsLhieFulfillmentRoute
+  '/api/public/jobs/nata-reconcile': typeof ApiPublicJobsNataReconcileRoute
   '/api/public/jobs/push-dispatch': typeof ApiPublicJobsPushDispatchRoute
   '/api/public/jobs/runtime-health': typeof ApiPublicJobsRuntimeHealthRoute
   '/api/public/jobs/sennpayy-reconcile': typeof ApiPublicJobsSennpayyReconcileRoute
@@ -2347,6 +2492,7 @@ export interface FileRouteTypes {
     | '/keranjang'
     | '/llms.txt'
     | '/mcp'
+    | '/nata'
     | '/sitemap.xml'
     | '/syarat-ketentuan'
     | '/terasppob'
@@ -2369,6 +2515,8 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/jasa/$id'
     | '/layanan/$slug'
+    | '/nata/daftar-harga'
+    | '/nata/lacak'
     | '/p/$id'
     | '/produk/$slug'
     | '/see/masuk'
@@ -2377,6 +2525,7 @@ export interface FileRouteTypes {
     | '/u/$handle'
     | '/artikel/'
     | '/layanan/'
+    | '/nata/'
     | '/produk/'
     | '/as/see/securityserv'
     | '/see/as/socialadmin'
@@ -2449,6 +2598,16 @@ export interface FileRouteTypes {
     | '/as/trences/trackers'
     | '/as/trences/vision'
     | '/as/trences/yield'
+    | '/nata/admin/digiflazz'
+    | '/nata/admin/katalog'
+    | '/nata/admin/masuk'
+    | '/nata/admin/pembayaran'
+    | '/nata/admin/pengaturan'
+    | '/nata/admin/pesanan'
+    | '/nata/admin/promo'
+    | '/nata/admin/tim'
+    | '/nata/invoice/$invoiceNumber'
+    | '/nata/topup/$slug'
     | '/see/kampanye'
     | '/see/konten'
     | '/see/marketing'
@@ -2461,6 +2620,7 @@ export interface FileRouteTypes {
     | '/as/finance-os/'
     | '/as/scale/'
     | '/as/trences/'
+    | '/nata/admin/'
     | '/see/'
     | '/admin/chat/$id'
     | '/admin/orders/$id'
@@ -2503,6 +2663,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/digitalpedia-reconcile'
     | '/api/public/jobs/email-dispatch'
     | '/api/public/jobs/lhie-fulfillment'
+    | '/api/public/jobs/nata-reconcile'
     | '/api/public/jobs/push-dispatch'
     | '/api/public/jobs/runtime-health'
     | '/api/public/jobs/sennpayy-reconcile'
@@ -2607,6 +2768,8 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/jasa/$id'
     | '/layanan/$slug'
+    | '/nata/daftar-harga'
+    | '/nata/lacak'
     | '/p/$id'
     | '/produk/$slug'
     | '/see/masuk'
@@ -2615,6 +2778,7 @@ export interface FileRouteTypes {
     | '/u/$handle'
     | '/artikel'
     | '/layanan'
+    | '/nata'
     | '/produk'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
@@ -2682,6 +2846,16 @@ export interface FileRouteTypes {
     | '/as/trences/trackers'
     | '/as/trences/vision'
     | '/as/trences/yield'
+    | '/nata/admin/digiflazz'
+    | '/nata/admin/katalog'
+    | '/nata/admin/masuk'
+    | '/nata/admin/pembayaran'
+    | '/nata/admin/pengaturan'
+    | '/nata/admin/pesanan'
+    | '/nata/admin/promo'
+    | '/nata/admin/tim'
+    | '/nata/invoice/$invoiceNumber'
+    | '/nata/topup/$slug'
     | '/see/kampanye'
     | '/see/konten'
     | '/see/marketing'
@@ -2694,6 +2868,7 @@ export interface FileRouteTypes {
     | '/as/finance-os'
     | '/as/scale'
     | '/as/trences'
+    | '/nata/admin'
     | '/see'
     | '/admin/chat/$id'
     | '/admin/orders/$id'
@@ -2736,6 +2911,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/digitalpedia-reconcile'
     | '/api/public/jobs/email-dispatch'
     | '/api/public/jobs/lhie-fulfillment'
+    | '/api/public/jobs/nata-reconcile'
     | '/api/public/jobs/push-dispatch'
     | '/api/public/jobs/runtime-health'
     | '/api/public/jobs/sennpayy-reconcile'
@@ -2828,6 +3004,7 @@ export interface FileRouteTypes {
     | '/keranjang'
     | '/llms.txt'
     | '/mcp'
+    | '/nata'
     | '/sitemap.xml'
     | '/syarat-ketentuan'
     | '/terasppob'
@@ -2850,6 +3027,8 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/jasa/$id'
     | '/layanan/$slug'
+    | '/nata/daftar-harga'
+    | '/nata/lacak'
     | '/p/$id'
     | '/produk/$slug'
     | '/see/masuk'
@@ -2858,6 +3037,7 @@ export interface FileRouteTypes {
     | '/u/$handle'
     | '/artikel/'
     | '/layanan/'
+    | '/nata/'
     | '/produk/'
     | '/as/see/securityserv'
     | '/see/as/socialadmin'
@@ -2930,6 +3110,16 @@ export interface FileRouteTypes {
     | '/as/trences/trackers'
     | '/as/trences/vision'
     | '/as/trences/yield'
+    | '/nata/admin/digiflazz'
+    | '/nata/admin/katalog'
+    | '/nata/admin/masuk'
+    | '/nata/admin/pembayaran'
+    | '/nata/admin/pengaturan'
+    | '/nata/admin/pesanan'
+    | '/nata/admin/promo'
+    | '/nata/admin/tim'
+    | '/nata/invoice/$invoiceNumber'
+    | '/nata/topup/$slug'
     | '/see/_dashboard/kampanye'
     | '/see/_dashboard/konten'
     | '/see/_dashboard/marketing'
@@ -2942,6 +3132,7 @@ export interface FileRouteTypes {
     | '/as/finance-os/'
     | '/as/scale/'
     | '/as/trences/'
+    | '/nata/admin/'
     | '/see/_dashboard/'
     | '/_authenticated/admin/chat/$id'
     | '/_authenticated/admin/orders/$id'
@@ -2984,6 +3175,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/digitalpedia-reconcile'
     | '/api/public/jobs/email-dispatch'
     | '/api/public/jobs/lhie-fulfillment'
+    | '/api/public/jobs/nata-reconcile'
     | '/api/public/jobs/push-dispatch'
     | '/api/public/jobs/runtime-health'
     | '/api/public/jobs/sennpayy-reconcile'
@@ -3077,6 +3269,7 @@ export interface RootRouteChildren {
   KeranjangRoute: typeof KeranjangRoute
   LlmsDottxtRoute: typeof LlmsDottxtRoute
   McpRoute: typeof McpRoute
+  NataRoute: typeof NataRouteWithChildren
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SyaratKetentuanRoute: typeof SyaratKetentuanRoute
   TerasppobRoute: typeof TerasppobRoute
@@ -3118,6 +3311,7 @@ export interface RootRouteChildren {
   ApiPublicJobsDigitalpediaReconcileRoute: typeof ApiPublicJobsDigitalpediaReconcileRoute
   ApiPublicJobsEmailDispatchRoute: typeof ApiPublicJobsEmailDispatchRoute
   ApiPublicJobsLhieFulfillmentRoute: typeof ApiPublicJobsLhieFulfillmentRoute
+  ApiPublicJobsNataReconcileRoute: typeof ApiPublicJobsNataReconcileRoute
   ApiPublicJobsPushDispatchRoute: typeof ApiPublicJobsPushDispatchRoute
   ApiPublicJobsRuntimeHealthRoute: typeof ApiPublicJobsRuntimeHealthRoute
   ApiPublicJobsSennpayyReconcileRoute: typeof ApiPublicJobsSennpayyReconcileRoute
@@ -3205,6 +3399,13 @@ declare module '@tanstack/react-router' {
       path: '/mcp'
       fullPath: '/mcp'
       preLoaderRoute: typeof McpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/nata': {
+      id: '/nata'
+      path: '/nata'
+      fullPath: '/nata'
+      preLoaderRoute: typeof NataRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap.xml': {
@@ -3367,6 +3568,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/layanan/$slug'
       preLoaderRoute: typeof LayananSlugRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/nata/': {
+      id: '/nata/'
+      path: '/'
+      fullPath: '/nata/'
+      preLoaderRoute: typeof NataIndexRouteImport
+      parentRoute: typeof NataRoute
+    }
+    '/nata/daftar-harga': {
+      id: '/nata/daftar-harga'
+      path: '/daftar-harga'
+      fullPath: '/nata/daftar-harga'
+      preLoaderRoute: typeof NataDaftarHargaRouteImport
+      parentRoute: typeof NataRoute
+    }
+    '/nata/lacak': {
+      id: '/nata/lacak'
+      path: '/lacak'
+      fullPath: '/nata/lacak'
+      preLoaderRoute: typeof NataLacakRouteImport
+      parentRoute: typeof NataRoute
     }
     '/p/$id': {
       id: '/p/$id'
@@ -3970,6 +4192,83 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AsTrencesYieldRouteImport
       parentRoute: typeof AsTrencesRouteRoute
     }
+    '/nata/admin/': {
+      id: '/nata/admin/'
+      path: '/admin'
+      fullPath: '/nata/admin/'
+      preLoaderRoute: typeof NataAdminIndexRouteImport
+      parentRoute: typeof NataRoute
+    }
+    '/nata/admin/digiflazz': {
+      id: '/nata/admin/digiflazz'
+      path: '/admin/digiflazz'
+      fullPath: '/nata/admin/digiflazz'
+      preLoaderRoute: typeof NataAdminDigiflazzRouteImport
+      parentRoute: typeof NataRoute
+    }
+    '/nata/admin/katalog': {
+      id: '/nata/admin/katalog'
+      path: '/admin/katalog'
+      fullPath: '/nata/admin/katalog'
+      preLoaderRoute: typeof NataAdminKatalogRouteImport
+      parentRoute: typeof NataRoute
+    }
+    '/nata/admin/masuk': {
+      id: '/nata/admin/masuk'
+      path: '/admin/masuk'
+      fullPath: '/nata/admin/masuk'
+      preLoaderRoute: typeof NataAdminMasukRouteImport
+      parentRoute: typeof NataRoute
+    }
+    '/nata/admin/pembayaran': {
+      id: '/nata/admin/pembayaran'
+      path: '/admin/pembayaran'
+      fullPath: '/nata/admin/pembayaran'
+      preLoaderRoute: typeof NataAdminPembayaranRouteImport
+      parentRoute: typeof NataRoute
+    }
+    '/nata/admin/pengaturan': {
+      id: '/nata/admin/pengaturan'
+      path: '/admin/pengaturan'
+      fullPath: '/nata/admin/pengaturan'
+      preLoaderRoute: typeof NataAdminPengaturanRouteImport
+      parentRoute: typeof NataRoute
+    }
+    '/nata/admin/pesanan': {
+      id: '/nata/admin/pesanan'
+      path: '/admin/pesanan'
+      fullPath: '/nata/admin/pesanan'
+      preLoaderRoute: typeof NataAdminPesananRouteImport
+      parentRoute: typeof NataRoute
+    }
+    '/nata/admin/promo': {
+      id: '/nata/admin/promo'
+      path: '/admin/promo'
+      fullPath: '/nata/admin/promo'
+      preLoaderRoute: typeof NataAdminPromoRouteImport
+      parentRoute: typeof NataRoute
+    }
+    '/nata/admin/tim': {
+      id: '/nata/admin/tim'
+      path: '/admin/tim'
+      fullPath: '/nata/admin/tim'
+      preLoaderRoute: typeof NataAdminTimRouteImport
+      parentRoute: typeof NataRoute
+    }
+    '/nata/invoice/$invoiceNumber': {
+      id: '/nata/invoice/$invoiceNumber'
+      path: '/invoice/$invoiceNumber'
+      fullPath: '/nata/invoice/$invoiceNumber'
+      preLoaderRoute: typeof NataInvoiceInvoiceNumberRouteImport
+      parentRoute: typeof NataRoute
+    }
+    '/nata/topup/$slug': {
+      id: '/nata/topup/$slug'
+      path: '/topup/$slug'
+      fullPath: '/nata/topup/$slug'
+      preLoaderRoute: typeof NataTopupSlugRouteImport
+      parentRoute: typeof NataRoute
+    }
     '/see/_dashboard/': {
       id: '/see/_dashboard/'
       path: '/'
@@ -4395,6 +4694,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/jobs/lhie-fulfillment'
       fullPath: '/api/public/jobs/lhie-fulfillment'
       preLoaderRoute: typeof ApiPublicJobsLhieFulfillmentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/jobs/nata-reconcile': {
+      id: '/api/public/jobs/nata-reconcile'
+      path: '/api/public/jobs/nata-reconcile'
+      fullPath: '/api/public/jobs/nata-reconcile'
+      preLoaderRoute: typeof ApiPublicJobsNataReconcileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/jobs/push-dispatch': {
@@ -5154,6 +5460,42 @@ const AuthRouteChildren: AuthRouteChildren = {
 
 const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
 
+interface NataRouteChildren {
+  NataDaftarHargaRoute: typeof NataDaftarHargaRoute
+  NataLacakRoute: typeof NataLacakRoute
+  NataIndexRoute: typeof NataIndexRoute
+  NataAdminDigiflazzRoute: typeof NataAdminDigiflazzRoute
+  NataAdminKatalogRoute: typeof NataAdminKatalogRoute
+  NataAdminMasukRoute: typeof NataAdminMasukRoute
+  NataAdminPembayaranRoute: typeof NataAdminPembayaranRoute
+  NataAdminPengaturanRoute: typeof NataAdminPengaturanRoute
+  NataAdminPesananRoute: typeof NataAdminPesananRoute
+  NataAdminPromoRoute: typeof NataAdminPromoRoute
+  NataAdminTimRoute: typeof NataAdminTimRoute
+  NataInvoiceInvoiceNumberRoute: typeof NataInvoiceInvoiceNumberRoute
+  NataTopupSlugRoute: typeof NataTopupSlugRoute
+  NataAdminIndexRoute: typeof NataAdminIndexRoute
+}
+
+const NataRouteChildren: NataRouteChildren = {
+  NataDaftarHargaRoute: NataDaftarHargaRoute,
+  NataLacakRoute: NataLacakRoute,
+  NataIndexRoute: NataIndexRoute,
+  NataAdminDigiflazzRoute: NataAdminDigiflazzRoute,
+  NataAdminKatalogRoute: NataAdminKatalogRoute,
+  NataAdminMasukRoute: NataAdminMasukRoute,
+  NataAdminPembayaranRoute: NataAdminPembayaranRoute,
+  NataAdminPengaturanRoute: NataAdminPengaturanRoute,
+  NataAdminPesananRoute: NataAdminPesananRoute,
+  NataAdminPromoRoute: NataAdminPromoRoute,
+  NataAdminTimRoute: NataAdminTimRoute,
+  NataInvoiceInvoiceNumberRoute: NataInvoiceInvoiceNumberRoute,
+  NataTopupSlugRoute: NataTopupSlugRoute,
+  NataAdminIndexRoute: NataAdminIndexRoute,
+}
+
+const NataRouteWithChildren = NataRoute._addFileChildren(NataRouteChildren)
+
 interface AsAiRouteRouteChildren {
   AsAiAgentsRoute: typeof AsAiAgentsRoute
   AsAiApprovalsRoute: typeof AsAiApprovalsRoute
@@ -5409,6 +5751,7 @@ const rootRouteChildren: RootRouteChildren = {
   KeranjangRoute: KeranjangRoute,
   LlmsDottxtRoute: LlmsDottxtRoute,
   McpRoute: McpRoute,
+  NataRoute: NataRouteWithChildren,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SyaratKetentuanRoute: SyaratKetentuanRoute,
   TerasppobRoute: TerasppobRoute,
@@ -5454,6 +5797,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicJobsDigitalpediaReconcileRoute,
   ApiPublicJobsEmailDispatchRoute: ApiPublicJobsEmailDispatchRoute,
   ApiPublicJobsLhieFulfillmentRoute: ApiPublicJobsLhieFulfillmentRoute,
+  ApiPublicJobsNataReconcileRoute: ApiPublicJobsNataReconcileRoute,
   ApiPublicJobsPushDispatchRoute: ApiPublicJobsPushDispatchRoute,
   ApiPublicJobsRuntimeHealthRoute: ApiPublicJobsRuntimeHealthRoute,
   ApiPublicJobsSennpayyReconcileRoute: ApiPublicJobsSennpayyReconcileRoute,
@@ -5485,13 +5829,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

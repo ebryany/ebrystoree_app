@@ -231,7 +231,9 @@ function RootComponent() {
 
   const isDeterrentPath = isSecurityDeterrentPath(pathname);
   const lowerPath = pathname.toLowerCase();
+  const isNataWhiteLabelPath = lowerPath === "/nata" || lowerPath.startsWith("/nata/");
   const isInternalPortalAnalyticsSkip =
+    isNataWhiteLabelPath ||
     lowerPath === "/admin" ||
     lowerPath.startsWith("/admin/") ||
     lowerPath === "/as" ||
@@ -267,20 +269,24 @@ function RootComponent() {
       <VisitorI18nProvider>
         <div
           style={
-            customAccent
+            !isNataWhiteLabelPath && customAccent
               ? ({ "--accent": customAccent, "--ring": customAccent } as React.CSSProperties)
               : undefined
           }
         >
           <NavProgress />
-          <MaintenanceGate settings={settingsValues}>
-            {isDeterrentPath ? (
-              <SecurityErrorView status={404} description={SECURITY_DETERRENT_404_DESCRIPTION} />
-            ) : (
-              /* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */
-              <Outlet />
-            )}
-          </MaintenanceGate>
+          {isNataWhiteLabelPath ? (
+            <Outlet />
+          ) : (
+            <MaintenanceGate settings={settingsValues}>
+              {isDeterrentPath ? (
+                <SecurityErrorView status={404} description={SECURITY_DETERRENT_404_DESCRIPTION} />
+              ) : (
+                /* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */
+                <Outlet />
+              )}
+            </MaintenanceGate>
+          )}
           {/* richColors sengaja dilepas: permukaan frosted netral + ikon semantik
               diatur terpusat di components/ui/sonner.tsx untuk semua toast. */}
           {/* Live region DOM cadangan global untuk pembaca layar bila ariaNotify belum didukung */}

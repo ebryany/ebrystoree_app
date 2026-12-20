@@ -1,0 +1,298 @@
+/* ==========================================================================
+   NATAGAMESTORE — Dark Gaming Precision Design System (100% Terisolasi)
+   Menerapkan Modern Web Guidance:
+   - component-specific-light-dark-theme (`color-scheme: only dark` + paper QR `only light`)
+   - validate-input-after-interaction (`:user-invalid` + `.nata-invalid` fallback)
+   - responsive-table (`@container` stacked cards + sticky thead)
+   - dialog (`dialog:modal` & `dialog::backdrop` scroll containment)
+   ========================================================================== */
+
+.nata-root {
+  --nata-bg: #0b0e14;
+  --nata-surface: #121722;
+  --nata-surface-2: #182030;
+  --nata-surface-3: #1e283b;
+  --nata-border: #232d42;
+  --nata-border-strong: #32415d;
+  --nata-text: #f1f5f9;
+  --nata-muted: #94a3b8;
+  --nata-subtle: #64748b;
+  --nata-accent: #38bdf8;
+  --nata-accent-ink: #04131c;
+  --nata-gold: #f59e0b;
+  --nata-emerald: #10b981;
+  --nata-rose: #f43f5e;
+  --nata-radius: 12px;
+  --nata-radius-sm: 8px;
+
+  color-scheme: only dark;
+  background-color: var(--nata-bg);
+  color: var(--nata-text);
+  accent-color: var(--nata-accent);
+  font-family: "Manrope Variable", "Manrope", system-ui, -apple-system, sans-serif;
+  min-height: 100dvh;
+  -webkit-font-smoothing: antialiased;
+}
+
+.nata-root h1,
+.nata-root h2,
+.nata-root h3,
+.nata-display {
+  font-family: "Sora Variable", "Sora", "Manrope Variable", system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+.nata-mono {
+  font-family: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.nata-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Permukaan kartu matte tegas — tanpa blur/glow berlebih */
+.nata-card {
+  background-color: var(--nata-surface);
+  border: 1px solid var(--nata-border);
+  border-radius: var(--nata-radius);
+}
+
+.nata-card-interactive {
+  background-color: var(--nata-surface);
+  border: 1px solid var(--nata-border);
+  border-radius: var(--nata-radius);
+  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+}
+
+.nata-card-interactive:hover {
+  border-color: var(--nata-border-strong);
+  background-color: var(--nata-surface-2);
+}
+
+.nata-card-selected {
+  background-color: var(--nata-surface-2);
+  border: 1.5px solid var(--nata-accent);
+}
+
+/* Input & validasi pasca-interaksi (`:user-invalid` + fallback) */
+.nata-input {
+  width: 100%;
+  background-color: #0d121c;
+  color: var(--nata-text);
+  border: 1px solid var(--nata-border);
+  border-radius: var(--nata-radius-sm);
+  padding: 0.68rem 0.85rem;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.nata-input::placeholder {
+  color: var(--nata-subtle);
+}
+
+.nata-input:focus-visible {
+  outline: none;
+  border-color: var(--nata-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--nata-accent) 22%, transparent);
+}
+
+.nata-input:is(:user-invalid, .nata-invalid) {
+  border-color: var(--nata-rose);
+  background-color: #1c1018;
+}
+
+.nata-input:is(:user-invalid, .nata-invalid) + .nata-field-error {
+  display: block;
+}
+
+.nata-field-error {
+  display: none;
+  color: #fda4af;
+  font-size: 0.8125rem;
+  margin-top: 0.35rem;
+}
+
+.nata-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background-color: var(--nata-accent);
+  color: var(--nata-accent-ink);
+  font-weight: 700;
+  border-radius: var(--nata-radius-sm);
+  padding: 0.7rem 1.15rem;
+  font-size: 0.9375rem;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: filter 120ms ease, opacity 120ms ease;
+}
+
+.nata-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+
+.nata-btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.nata-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background-color: var(--nata-surface-2);
+  color: var(--nata-text);
+  font-weight: 600;
+  border-radius: var(--nata-radius-sm);
+  padding: 0.65rem 1rem;
+  font-size: 0.875rem;
+  border: 1px solid var(--nata-border-strong);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.nata-btn-secondary:hover:not(:disabled) {
+  background-color: var(--nata-surface-3);
+}
+
+.nata-btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Permukaan QRIS putih murni (override light mode untuk akurasi scan kamera) */
+.nata-qr-paper {
+  color-scheme: only light;
+  background-color: #ffffff;
+  color: #0b0e14;
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+  padding: 1rem;
+}
+
+/* Native <dialog> — cegah scroll tembus ke halaman belakang */
+dialog.nata-dialog {
+  background-color: var(--nata-surface);
+  color: var(--nata-text);
+  border: 1px solid var(--nata-border-strong);
+  border-radius: 14px;
+  padding: 0;
+  max-width: min(560px, calc(100vw - 2rem));
+  width: 100%;
+  margin: auto;
+  color-scheme: only dark;
+}
+
+dialog.nata-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.nata-dialog::backdrop {
+  background-color: rgba(4, 7, 13, 0.78);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Tabel responsif berbasis @container (Modern Web Guidance: responsive-table) */
+.nata-table-wrap {
+  overflow-x: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+  border: 1px solid var(--nata-border);
+  border-radius: var(--nata-radius);
+  background-color: var(--nata-surface);
+}
+
+.nata-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+}
+
+.nata-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background-color: var(--nata-surface-2);
+}
+
+.nata-table th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--nata-muted);
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--nata-border);
+  white-space: nowrap;
+}
+
+.nata-table td {
+  padding: 0.78rem 1rem;
+  border-bottom: 1px solid #1a2234;
+  vertical-align: middle;
+}
+
+.nata-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.nata-table tbody tr:hover td {
+  background-color: rgba(255, 255, 255, 0.02);
+}
+
+@container (width < 640px) {
+  .nata-table-stackable,
+  .nata-table-stackable thead,
+  .nata-table-stackable tbody,
+  .nata-table-stackable tr,
+  .nata-table-stackable th,
+  .nata-table-stackable td {
+    display: block;
+  }
+
+  .nata-table-stackable thead {
+    display: none;
+  }
+
+  .nata-table-stackable tr {
+    border-bottom: 1px solid var(--nata-border);
+    padding: 0.65rem 0.9rem;
+  }
+
+  .nata-table-stackable td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.32rem 0;
+    border-bottom: none;
+  }
+
+  .nata-table-stackable td::before {
+    content: attr(data-label);
+    color: var(--nata-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+}
+
+@media print {
+  .nata-no-print {
+    display: none !important;
+  }
+  .nata-root {
+    color-scheme: only light;
+    background-color: #ffffff !important;
+    color: #0b0e14 !important;
+  }
+  .nata-card {
+    background-color: #ffffff !important;
+    border-color: #cbd5e1 !important;
+    color: #0b0e14 !important;
+  }
+}

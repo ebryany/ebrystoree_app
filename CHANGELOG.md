@@ -2,6 +2,22 @@
 
 ## Belum dirilis
 
+### White-Label Co-Hosted Brand NataGamestore (`natagamestore.com`), Guest Checkout, QRIS Khusus Port `3046` & Full Admin Dashboard (`ebrystore-20261220-01`)
+
+- **Database Terisolasi Fail-Closed ([20261220120000_natagamestore_isolated_brand.sql](supabase/migrations/20261220120000_natagamestore_isolated_brand.sql))**:
+  - Menambahkan 14 tabel terpisah `public.nata_*` (`nata_brand_settings`, `nata_payment_configs`, `nata_digiflazz_config`, `nata_dedicated_catalog_cache`, `nata_sku_overrides`, `nata_games` dengan seed 13 game & layanan PPOB populer, `nata_banners`, `nata_vouchers`, `nata_flash_sales`, `nata_orders`, `nata_qris_reservations`, `nata_admins`, `nata_admin_sessions`, `nata_audit_logs`) — seluruhnya ber-RLS aktif dan `REVOKE ALL FROM PUBLIC, anon, authenticated`.
+  - Menambahkan 5 RPC atomik `SECURITY DEFINER` (`nata_allocate_qris_reservation`, `nata_claim_qris_payment`, `nata_claim_order_for_dispatch`, `nata_redeem_voucher_atomic`, `nata_claim_flash_sale_atomic`) untuk anti-kolisi kode unik QRIS, anti double-dispatch Digiflazz, dan anti race-condition kuota promo.
+- **Backend Guest Checkout, QRIS ShopeePay Teman (`127.0.0.1:3046`), Dual-Mode Digiflazz & Admin Auth Terisolasi ([src/lib/natagamestore/](src/lib/natagamestore), [nata-reconcile.ts](src/routes/api/public/jobs/nata-reconcile.ts))**:
+  - Guest Checkout tanpa buat akun dengan validasi target adaptif per game/PPOB, proteksi anti-IDOR via token 256-bit (`SHA-256` + `timingSafeEqual`) & verifikasi 4 digit terakhir WhatsApp, integrasi ShopeePay QRIS Mutasi 0% fee khusus akun Shopee Partner teman (`port 3046`), mode Digiflazz fleksibel (`shared_ebrystore` atau `dedicated_nata`), serta sesi admin terisolasi `nata_admin_session` (zero privilege crossover ke `/admin` Ebrystore).
+- **Routing Multi-Domain `natagamestore.com` & Integrasi `/terasppob` ([portal-domains.ts](src/lib/portal-domains.ts), [server.ts](src/server.ts), [router.tsx](src/router.tsx), [__root.tsx](src/routes/__root.tsx), [terasppob.tsx](src/routes/terasppob.tsx), [turnstile.server.ts](src/lib/turnstile.server.ts), [src/routes/nata.tsx](src/routes/nata.tsx), [src/routes/nata/](src/routes/nata))**:
+  - Host `natagamestore.com` langsung memuat storefront di `/` dan admin di `/admin` serta memblokir 404 seluruh rute internal/marketplace Ebrystore; preview sementara tersedia di `/nata`, `/nata/admin`, dan `/terasppob`.
+- **Storefront Dark Gaming Precision & 8 Modul Dashboard Admin Penuh ([natagamestore.css](src/styles/natagamestore.css), [src/components/natagamestore/](src/components/natagamestore))**:
+  - Storefront Dark Gaming Precision (beranda hero slider, flash sale ber-countdown, game populer + PPOB, halaman order 3 langkah dengan cek PLN/deteksi operator, halaman QRIS dinamis + auto-poll + struk SN 20-digit, lacak pesanan tanpa login, daftar harga real-time `@container`) dan 8 halaman Dashboard Admin (Ringkasan, Pesanan + Export CSV, Katalog Game & Markup Massal, Banner/Voucher/Flash Sale, QRIS Khusus + Token Shopee Partner, Digiflazz & Anti-Boncos, Pengaturan Brand Lengkap, Tim Admin & Audit Log).
+- **Skrip Infrastruktur VPS ([scripts/natagamestore/](scripts/natagamestore))**:
+  - `setup-sidecar-3046.sh` (sidecar ShopeePay kedua terisolasi `spq-nata`, `MemoryMax=128M`), `nginx-natagamestore.conf`, dan `setup-reconcile-timer.sh` (`:37`).
+- **Verifikasi & Status Rilis**:
+  - `natagamestore.test.ts` (10/10 PASS), 6 regression gate Baseline 1–4 Ebrystore (53/53 PASS), `tsc --noEmit` (0 error baru), Nitro production build (`NITRO_PRESET=node-server`, 5.130 modul, exit 0), migrasi Supabase live `20261220120000`, push ke GitHub `origin/main`, dan deploy VPS `ebrystore-20261220-01`.
+
 ### Library Ikon Original Precision Duotone `@ebrystore/icons` untuk Seluruh Website (`ebrystore-20261219-02`)
 
 - **Library 200 ikon original ([src/components/icons/ebry](src/components/icons/ebry))**: digambar dengan skill [`sergiobanhos/generate-icons`](https://github.com/sergiobanhos/generate-icons) (terpasang di `.agents/skills/generate-icons`) dalam gaya Precision Duotone (grid 24, live area 20, radius 2.6 / 1.1) yang diturunkan dari token Ebrystore (Manrope, radius 12px, Electric Lime `#C6F432`, Porcelain / Obsidian). Sumber `icons.json` + `icon-style.json`, komponen React tree-shakeable, `svg/`, `sprite.svg`, `catalog.html`, `manifest.json`; lulus `validate.py --strict` (0 error, 0 warning).

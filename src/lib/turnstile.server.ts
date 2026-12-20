@@ -9,7 +9,7 @@
  * - Fail-closed pada error jaringan, HTTP non-2xx, atau JSON tidak valid.
  */
 
-import { PORTAL_HOSTS } from "./portal-domains";
+import { NATAGAMESTORE_HOSTS, PORTAL_HOSTS } from "./portal-domains";
 
 export const DEFAULT_TURNSTILE_SITE_KEY = "0x4AAAAAAGgTiqyJfd0jxmGy";
 
@@ -51,7 +51,7 @@ export function resolveTurnstileExpectedHostnames(): Set<string> {
       });
     return new Set(parsed);
   }
-  const prodHosts = Object.values(PORTAL_HOSTS);
+  const prodHosts = [...Object.values(PORTAL_HOSTS), ...NATAGAMESTORE_HOSTS];
   return new Set(isProd ? prodHosts : ["localhost", "127.0.0.1", ...prodHosts]);
 }
 
