@@ -6,7 +6,7 @@ import {
   saveNataDigiflazzConfig,
   triggerNataDigiflazzAction,
 } from "@/lib/natagamestore/admin.functions";
-import { formatIdr } from "@/lib/natagamestore/types";
+import { formatIdr, resolveNataHref } from "@/lib/natagamestore/types";
 import { NataAdminShell } from "./nata-admin-shell";
 
 export function NataAdminDigiflazzView() {
@@ -159,6 +159,14 @@ export function NataAdminDigiflazzView() {
           {msg.text}
         </div>
       ) : null}
+
+      <div className="flex flex-wrap gap-2">
+        <a href={resolveNataHref("/admin/digiflazz")} className="rounded-lg border border-[var(--nata-accent)] bg-[var(--nata-accent)] px-3 py-1.5 text-xs font-bold text-white">1. Koneksi & Saldo</a>
+        <a href={resolveNataHref("/admin/m/anti-boncos")} className="rounded-lg border border-[var(--nata-border)] bg-[var(--nata-surface)] px-3 py-1.5 text-xs font-bold text-[var(--nata-muted)] hover:text-[var(--nata-text)]">2. Pengaman Anti Rugi</a>
+        <a href={resolveNataHref("/admin/m/sku-health")} className="rounded-lg border border-[var(--nata-border)] bg-[var(--nata-surface)] px-3 py-1.5 text-xs font-bold text-[var(--nata-muted)] hover:text-[var(--nata-text)]">3. Produk Gangguan & Cut-Off</a>
+        <a href={resolveNataHref("/admin/m/deposit-ledger")} className="rounded-lg border border-[var(--nata-border)] bg-[var(--nata-surface)] px-3 py-1.5 text-xs font-bold text-[var(--nata-muted)] hover:text-[var(--nata-text)]">4. Catatan Isi Saldo Modal</a>
+        <a href={resolveNataHref("/admin/m/supplier-logs")} className="rounded-lg border border-[var(--nata-border)] bg-[var(--nata-surface)] px-3 py-1.5 text-xs font-bold text-[var(--nata-muted)] hover:text-[var(--nata-text)]">5. Sandbox & Log Webhook</a>
+      </div>
 
       <div className="grid gap-4 md:grid-cols-3">
         <div className="nata-card p-4">

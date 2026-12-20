@@ -6,6 +6,19 @@ import {
   isNataGamestoreAllowedPath,
   isNataGamestoreHost,
 } from "../portal-domains";
+import {
+  DEFAULT_NATA_WEBSITE_SETTINGS,
+  NATA_ADMIN_DOMAINS,
+  NATA_ADMIN_MODULES,
+  NATA_MODULE_BY_KEY,
+  escapeCsvFormulaCell,
+  isSafeBotWebhookUrl,
+  isValidHexColor,
+  isValidVerificationToken,
+  sanitizeNataUrl,
+  sanitizePostgrestQuery,
+  searchNataAdminModules,
+} from "../natagamestore/admin-modules";
 import { hashNataPassword, verifyNataPassword } from "../natagamestore/auth.server";
 import {
   combineGameTarget,
@@ -275,5 +288,94 @@ describe("NataGamestore SQL migration & UI Anti-Slop invariants", () => {
     for (const s of ["telkomsel", "indosat", "xl", "axis", "tri", "smartfren", "byu", "dana", "gopay", "ovo", "shopeepay", "linkaja"]) {
       expect(sql3).toContain(`'${s}'`);
     }
+  });
+
+  it("memiliki tepat 40 modul admin unik, pencarian niat owner, parity Pengaturan Website Ebrystore & keamanan OWASP", () => {
+    // 1. Tepat 40 modul bernomor 1..40 melintasi 7 domain
+    expect(NATA_ADMIN_DOMAINS).toHaveLength(7);
+    expect(NATA_ADMIN_MODULES).toHaveLength(40);
+    const numbers = NATA_ADMIN_MODULES.map((m) => m.number);
+    expect(new Set(numbers).size).toBe(40);
+    expect(Math.min(...numbers)).toBe(1);
+    expect(Math.max(...numbers)).toBe(40);
+    expect(Object.keys(NATA_MODULE_BY_KEY)).toHaveLength(40);
+
+    for (const m of NATA_ADMIN_MODULES) {
+      expect(m.label.trim().length).toBeGreaterThan(2);
+      expect(m.helpGuide.trim().length).toBeGreaterThan(15);
+      expect(m.href.startsWith("/admin")).toBe(true);
+    }
+
+    // 2. Pencarian berbasis niat owner non-teknis (Ctrl+K)
+    expect(searchNataAdminModules("pembeli komplain").some((m) => m.key === "order-queue")).toBe(true);
+    expect(searchNataAdminModules("naik harga").some((m) => m.key === "bulk-reprice")).toBe(true);
+    expect(searchNataAdminModules("mailgun").some((m) => m.key === "notifications")).toBe(true);
+    expect(searchNataAdminModules("wa gateway").some((m) => m.key === "notifications")).toBe(true);
+    expect(searchNataAdminModules("non register").some((m) => m.key === "members")).toBe(true);
+    expect(searchNataAdminModules("fokus banner").some((m) => m.key === "settings")).toBe(true);
+    expect(searchNataAdminModules("tutup toko").some((m) => m.key === "security")).toBe(true);
+
+    // 3. Parity Website Settings 1:1 Ebrystore
+    expect(DEFAULT_NATA_WEBSITE_SETTINGS.home_banner_position_x).toBe(50);
+    expect(DEFAULT_NATA_WEBSITE_SETTINGS.home_banner_position_y).toBe(50);
+    expect(DEFAULT_NATA_WEBSITE_SETTINGS.seo_title_template).toContain("%s");
+    expect(DEFAULT_NATA_WEBSITE_SETTINGS.seo_twitter_card).toBe("summary_large_image");
+    expect("seo_google_verification" in DEFAULT_NATA_WEBSITE_SETTINGS).toBe(true);
+    expect("seo_bing_verification" in DEFAULT_NATA_WEBSITE_SETTINGS).toBe(true);
+    expect("manual_payment_holder" in DEFAULT_NATA_WEBSITE_SETTINGS).toBe(true);
+    expect("manual_payment_number" in DEFAULT_NATA_WEBSITE_SETTINGS).toBe(true);
+    expect(DEFAULT_NATA_WEBSITE_SETTINGS.site_nav_items.length).toBeGreaterThanOrEqual(4);
+
+    // 4. OWASP Anti-XSS URL Guard
+    expect(sanitizeNataUrl("javascript:alert(1)")).toBeNull();
+    expect(sanitizeNataUrl("data:text/html,<script>alert(1)</script>")).toBeNull();
+    expect(sanitizeNataUrl("//evil.com/phish")).toBeNull();
+    expect(sanitizeNataUrl("http://insecure.example.com")).toBeNull();
+    expect(sanitizeNataUrl("/topup/mlbb")).toBe("/topup/mlbb");
+    expect(sanitizeNataUrl("https://natagamestore.com/logo.png")).toBe("https://natagamestore.com/logo.png");
+    expect(isValidHexColor("#E11D48")).toBe(true);
+    expect(isValidHexColor("red;background:url(x)")).toBe(false);
+    expect(isValidVerificationToken("abc_123.XYZ-9")).toBe(true);
+    expect(isValidVerificationToken("<script>alert(1)</script>")).toBe(false);
+
+    // 5. OWASP Anti-SQLi / PostgREST Filter Injection & CSV Formula Injection
+    expect(sanitizePostgrestQuery("abc,id.eq.1);DROP TABLE nata_orders;--")).not.toMatch(/[,();']/);
+    expect(escapeCsvFormulaCell("=CMD|' /C calc'!A0")).toBe(`"'=CMD|' /C calc'!A0"`);
+    expect(escapeCsvFormulaCell("+1234")).toBe(`"'+1234"`);
+    expect(escapeCsvFormulaCell("@SUM(A1:A2)")).toBe(`"'@SUM(A1:A2)"`);
+
+    // 6. OWASP Anti-SSRF Bot Webhook Allowlist
+    expect(isSafeBotWebhookUrl("discord", "https://discord.com/api/webhooks/12345/abcdef")).toBe(true);
+    expect(isSafeBotWebhookUrl("telegram", "https://api.telegram.org/bot12345:ABC_def/sendMessage")).toBe(true);
+    expect(isSafeBotWebhookUrl("discord", "http://127.0.0.1:3046/api/webhooks/1/2")).toBe(false);
+    expect(isSafeBotWebhookUrl("discord", "http://169.254.169.254/latest/meta-data/")).toBe(false);
+    expect(isSafeBotWebhookUrl("telegram", "https://evil.example.com/bot123/sendMessage")).toBe(false);
+
+    // 7. OWASP SQL Migration 20261220180000 Gate
+    const sql4 = readFileSync(
+      "supabase/migrations/20261220180000_natagamestore_admin_40_modules_suite.sql",
+      "utf8",
+    );
+    expect(sql4).toContain("FORCE ROW LEVEL SECURITY");
+    expect(sql4).toContain("REVOKE ALL ON TABLE");
+    expect(sql4).toContain("SET search_path = ''");
+    expect(sql4).toContain("FOR UPDATE");
+    expect(sql4).toContain("nata_claim_order_for_dispatch_guarded");
+    expect(sql4).toContain("INSUFFICIENT_DEPOSIT_BALANCE");
+    expect(sql4).toContain("ORDER_UNPAID");
+    expect(sql4).toContain("PROFIT_BELOW_FLOOR");
+    expect(sql4).toContain("nata_create_refund_atomic");
+    expect(sql4).toContain("EXCEEDS_PAID_AMOUNT");
+    expect(sql4).toContain("nata_redeem_member_points_atomic");
+    expect(sql4).toContain("nata_create_affiliate_payout_atomic");
+    expect(sql4).not.toMatch(/ADD CONSTRAINT IF NOT EXISTS/i);
+
+    // 8. Pratinjau email wajib memakai iframe sandbox="" anti-XSS
+    const sysView = readFileSync(
+      "src/components/natagamestore/admin/modules/domain-system-views.tsx",
+      "utf8",
+    );
+    expect(sysView).toContain('sandbox=""');
+    expect(sysView).not.toContain("dangerouslySetInnerHTML");
   });
 });

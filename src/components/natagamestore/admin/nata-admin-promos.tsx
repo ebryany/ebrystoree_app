@@ -22,8 +22,14 @@ import { NataAdminShell } from "./nata-admin-shell";
 
 type PromoAdminTab = "banners" | "vouchers" | "flash" | "articles" | "tournaments" | "livescores";
 
-export function NataAdminPromosView() {
-  const [tab, setTab] = useState<PromoAdminTab>("banners");
+export function NataAdminPromosView({
+  initialTab = "banners",
+  activeNavKey = "promo",
+}: {
+  initialTab?: PromoAdminTab;
+  activeNavKey?: string;
+} = {}) {
+  const [tab, setTab] = useState<PromoAdminTab>(initialTab);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [errMsg, setErrMsg] = useState<string | null>(null);
@@ -296,7 +302,7 @@ export function NataAdminPromosView() {
 
   return (
     <NataAdminShell
-      activeNav="promo"
+      activeNav={activeNavKey}
       title="Promo, Banner & Konten Explore"
       subtitle="Kelola banner beranda, voucher diskon, Flash Sale, artikel gaming, turnamen komunitas, dan livescore."
     >

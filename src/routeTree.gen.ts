@@ -239,6 +239,7 @@ import { Route as AsSeeSecurityservRatelimitRouteImport } from './routes/as/see/
 import { Route as AsSeeSecurityservRulesRouteImport } from './routes/as/see/securityserv/rules'
 import { Route as AsSeeSecurityservStudioRouteImport } from './routes/as/see/securityserv/studio'
 import { Route as AsSeeSecurityservTerasRouteImport } from './routes/as/see/securityserv/teras'
+import { Route as NataAdminMModuleKeyRouteImport } from './routes/nata/admin/m.$moduleKey'
 import { Route as SeeDashboardStudioIndexRouteImport } from './routes/see/_dashboard/studio.index'
 import { Route as SeeDashboardStudioAkunRouteImport } from './routes/see/_dashboard/studio.akun'
 import { Route as SeeDashboardStudioAnalitikRouteImport } from './routes/see/_dashboard/studio.analitik'
@@ -1526,6 +1527,11 @@ const AsSeeSecurityservTerasRoute = AsSeeSecurityservTerasRouteImport.update({
   path: '/teras',
   getParentRoute: () => AsSeeSecurityservRouteRoute,
 } as any)
+const NataAdminMModuleKeyRoute = NataAdminMModuleKeyRouteImport.update({
+  id: '/admin/m/$moduleKey',
+  path: '/admin/m/$moduleKey',
+  getParentRoute: () => NataRoute,
+} as any)
 const SeeDashboardStudioIndexRoute = SeeDashboardStudioIndexRouteImport.update({
   id: '/studio/',
   path: '/studio/',
@@ -1944,6 +1950,7 @@ export interface FileRoutesByFullPath {
   '/as/see/securityserv/rules': typeof AsSeeSecurityservRulesRoute
   '/as/see/securityserv/studio': typeof AsSeeSecurityservStudioRoute
   '/as/see/securityserv/teras': typeof AsSeeSecurityservTerasRoute
+  '/nata/admin/m/$moduleKey': typeof NataAdminMModuleKeyRoute
   '/see/studio/akun': typeof SeeDashboardStudioAkunRoute
   '/see/studio/analitik': typeof SeeDashboardStudioAnalitikRoute
   '/see/studio/aset': typeof SeeDashboardStudioAsetRoute
@@ -2196,6 +2203,7 @@ export interface FileRoutesByTo {
   '/as/see/securityserv/rules': typeof AsSeeSecurityservRulesRoute
   '/as/see/securityserv/studio': typeof AsSeeSecurityservStudioRoute
   '/as/see/securityserv/teras': typeof AsSeeSecurityservTerasRoute
+  '/nata/admin/m/$moduleKey': typeof NataAdminMModuleKeyRoute
   '/see/studio/akun': typeof SeeDashboardStudioAkunRoute
   '/see/studio/analitik': typeof SeeDashboardStudioAnalitikRoute
   '/see/studio/aset': typeof SeeDashboardStudioAsetRoute
@@ -2465,6 +2473,7 @@ export interface FileRoutesById {
   '/as/see/securityserv/rules': typeof AsSeeSecurityservRulesRoute
   '/as/see/securityserv/studio': typeof AsSeeSecurityservStudioRoute
   '/as/see/securityserv/teras': typeof AsSeeSecurityservTerasRoute
+  '/nata/admin/m/$moduleKey': typeof NataAdminMModuleKeyRoute
   '/see/_dashboard/studio/akun': typeof SeeDashboardStudioAkunRoute
   '/see/_dashboard/studio/analitik': typeof SeeDashboardStudioAnalitikRoute
   '/see/_dashboard/studio/aset': typeof SeeDashboardStudioAsetRoute
@@ -2734,6 +2743,7 @@ export interface FileRouteTypes {
     | '/as/see/securityserv/rules'
     | '/as/see/securityserv/studio'
     | '/as/see/securityserv/teras'
+    | '/nata/admin/m/$moduleKey'
     | '/see/studio/akun'
     | '/see/studio/analitik'
     | '/see/studio/aset'
@@ -2986,6 +2996,7 @@ export interface FileRouteTypes {
     | '/as/see/securityserv/rules'
     | '/as/see/securityserv/studio'
     | '/as/see/securityserv/teras'
+    | '/nata/admin/m/$moduleKey'
     | '/see/studio/akun'
     | '/see/studio/analitik'
     | '/see/studio/aset'
@@ -3254,6 +3265,7 @@ export interface FileRouteTypes {
     | '/as/see/securityserv/rules'
     | '/as/see/securityserv/studio'
     | '/as/see/securityserv/teras'
+    | '/nata/admin/m/$moduleKey'
     | '/see/_dashboard/studio/akun'
     | '/see/_dashboard/studio/analitik'
     | '/see/_dashboard/studio/aset'
@@ -4996,6 +5008,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AsSeeSecurityservTerasRouteImport
       parentRoute: typeof AsSeeSecurityservRouteRoute
     }
+    '/nata/admin/m/$moduleKey': {
+      id: '/nata/admin/m/$moduleKey'
+      path: '/admin/m/$moduleKey'
+      fullPath: '/nata/admin/m/$moduleKey'
+      preLoaderRoute: typeof NataAdminMModuleKeyRouteImport
+      parentRoute: typeof NataRoute
+    }
     '/see/_dashboard/studio/': {
       id: '/see/_dashboard/studio/'
       path: '/studio'
@@ -5555,6 +5574,7 @@ interface NataRouteChildren {
   NataTurnamenSlugRoute: typeof NataTurnamenSlugRoute
   NataAdminIndexRoute: typeof NataAdminIndexRoute
   NataArtikelIndexRoute: typeof NataArtikelIndexRoute
+  NataAdminMModuleKeyRoute: typeof NataAdminMModuleKeyRoute
 }
 
 const NataRouteChildren: NataRouteChildren = {
@@ -5576,6 +5596,7 @@ const NataRouteChildren: NataRouteChildren = {
   NataTurnamenSlugRoute: NataTurnamenSlugRoute,
   NataAdminIndexRoute: NataAdminIndexRoute,
   NataArtikelIndexRoute: NataArtikelIndexRoute,
+  NataAdminMModuleKeyRoute: NataAdminMModuleKeyRoute,
 }
 
 const NataRouteWithChildren = NataRoute._addFileChildren(NataRouteChildren)

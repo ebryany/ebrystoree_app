@@ -11,6 +11,7 @@ import {
   adminActionNataOrder,
   listNataAdminOrders,
 } from "@/lib/natagamestore/admin.functions";
+import { escapeCsvFormulaCell } from "@/lib/natagamestore/admin-modules";
 import { formatIdr } from "@/lib/natagamestore/types";
 import { NataNativeDialog } from "../nata-shell";
 import { NataAdminShell } from "./nata-admin-shell";
@@ -93,7 +94,7 @@ export function NataAdminOrdersView() {
       "Status Proses",
       "SN",
     ];
-    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const esc = (v: unknown) => escapeCsvFormulaCell(v);
     const lines = [
       header.join(","),
       ...orders.map((o: any) =>

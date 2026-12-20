@@ -67,7 +67,7 @@ export function NataAdminLoginView() {
   const brandName = state?.brandName || "NataGamestore";
 
   return (
-    <div className="nata-root flex min-h-dvh items-center justify-center px-4 py-12">
+    <div className="nata-root nata-admin-precision flex min-h-dvh items-center justify-center px-4 py-12">
       <div className="nata-card w-full max-w-md p-6 sm:p-8">
         <div className="flex items-center gap-3">
           <span

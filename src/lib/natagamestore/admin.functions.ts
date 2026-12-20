@@ -1737,17 +1737,21 @@ export const listNataAdminTeamAndAudit = createServerFn({ method: "GET" }).handl
   }
 
   const sb = supabaseAdmin as any;
-  const [membersRes, logsRes] = await Promise.all([
-    sb
+  let membersRes = await sb
+    .from("nata_admins")
+    .select("id, email, full_name, role, is_active, permissions_json, last_login_at, created_at")
+    .order("created_at", { ascending: true });
+  if (membersRes.error && String(membersRes.error.message || "").includes("permissions_json")) {
+    membersRes = await sb
       .from("nata_admins")
       .select("id, email, full_name, role, is_active, last_login_at, created_at")
-      .order("created_at", { ascending: true }),
-    sb
-      .from("nata_audit_logs")
-      .select("id, admin_email, action, entity_type, entity_id, ip_address, created_at")
-      .order("created_at", { ascending: false })
-      .limit(80),
-  ]);
+      .order("created_at", { ascending: true });
+  }
+  const logsRes = await sb
+    .from("nata_audit_logs")
+    .select("id, admin_email, action, entity_type, entity_id, ip_address, created_at")
+    .order("created_at", { ascending: false })
+    .limit(80);
 
   return {
     unauthenticated: false as const,

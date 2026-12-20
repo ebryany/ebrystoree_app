@@ -33,6 +33,7 @@ export interface NataAdminSessionUser {
   fullName: string;
   role: NataAdminRole;
   sessionId: string;
+  permissions: Record<string, boolean>;
 }
 
 export class NataUnauthorizedError extends Error {
@@ -156,13 +157,25 @@ export async function readCurrentNataAdmin(): Promise<NataAdminSessionUser | nul
     const tokenHash = sha256Hex(rawToken);
     const uaHash = hashUserAgent(getNataUserAgent());
 
-    const { data, error } = await sb()
+    let { data, error } = await sb()
       .from("nata_admin_sessions")
       .select(
-        "id, admin_id, ua_hash, expires_at, revoked_at, nata_admins!inner(id, email, full_name, role, is_active)",
+        "id, admin_id, ua_hash, expires_at, revoked_at, nata_admins!inner(id, email, full_name, role, is_active, permissions_json)",
       )
       .eq("token_hash", tokenHash)
       .maybeSingle();
+
+    if (error && String(error.message || "").includes("permissions_json")) {
+      const fallback = await sb()
+        .from("nata_admin_sessions")
+        .select(
+          "id, admin_id, ua_hash, expires_at, revoked_at, nata_admins!inner(id, email, full_name, role, is_active)",
+        )
+        .eq("token_hash", tokenHash)
+        .maybeSingle();
+      data = fallback.data;
+      error = fallback.error;
+    }
 
     if (error || !data) return null;
     if (data.revoked_at) return null;
@@ -172,12 +185,19 @@ export async function readCurrentNataAdmin(): Promise<NataAdminSessionUser | nul
     const admin = Array.isArray(data.nata_admins) ? data.nata_admins[0] : data.nata_admins;
     if (!admin || !admin.is_active) return null;
 
+    const role = (admin.role === "owner" ? "owner" : "operator") as NataAdminRole;
+    const rawPerms =
+      admin.permissions_json && typeof admin.permissions_json === "object"
+        ? (admin.permissions_json as Record<string, boolean>)
+        : { all: true };
+
     return {
       id: String(admin.id),
       email: String(admin.email),
       fullName: String(admin.full_name),
-      role: (admin.role === "owner" ? "owner" : "operator") as NataAdminRole,
+      role,
       sessionId: String(data.id),
+      permissions: role === "owner" ? { all: true } : rawPerms,
     };
   } catch {
     return null;
@@ -193,6 +213,13 @@ export async function requireNataAdmin(requiredRole?: NataAdminRole): Promise<Na
     throw new NataForbiddenError("Hanya Owner NataGamestore yang dapat melakukan tindakan ini.");
   }
   return user;
+}
+
+export async function requireNataPermission(domain: string): Promise<NataAdminSessionUser> {
+  const user = await requireNataAdmin();
+  if (user.role === "owner") return user;
+  if (user.permissions?.all === true || user.permissions?.[domain] === true) return user;
+  throw new NataForbiddenError(`Akun operator Anda tidak memiliki izin pada domain "${domain}".`);
 }
 
 export async function writeNataAuditLog(params: {

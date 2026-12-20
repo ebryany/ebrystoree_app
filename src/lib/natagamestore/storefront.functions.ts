@@ -639,6 +639,25 @@ export const createNataGuestOrder = createServerFn({ method: "POST" })
       return { ok: false as const, error: target.error };
     }
 
+    // OWASP Anti-Fraud / Blacklist Target Guard (modul #6): tolak WA / User ID / IP terblokir sebelum buat QRIS
+    try {
+      const { data: blRows } = await sb
+        .from("nata_target_rules")
+        .select("id")
+        .eq("rule_type", "blacklist")
+        .eq("is_active", true)
+        .in("target_value", [cleanWa, target.combined, data.userId.trim(), ip].filter(Boolean))
+        .limit(1);
+      if (Array.isArray(blRows) && blRows.length > 0) {
+        return {
+          ok: false as const,
+          error: "Transaksi tidak dapat diproses oleh sistem keamanan toko. Hubungi CS resmi jika butuh bantuan.",
+        };
+      }
+    } catch {
+      // Tabel opsional sebelum migrasi 20261220180000 dijalankan
+    }
+
     if (!catalog.serviceActive) {
       return { ok: false as const, error: "Layanan top-up sedang jeda pemeliharaan sementara." };
     }
@@ -702,7 +721,7 @@ export const createNataGuestOrder = createServerFn({ method: "POST" })
           error: String(vRes?.error || "Kode voucher tidak dapat digunakan."),
         };
       }
-      discountIdr = Number(vRes.discount_idr ?? 0);
+      discountIdr = Math.min(Math.max(0, Number(vRes.discount_idr ?? 0)), Math.max(0, basePriceIdr - 1000));
       appliedVoucher = String(vRes.code);
     }
 

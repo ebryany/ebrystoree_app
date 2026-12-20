@@ -636,3 +636,134 @@ dialog.nata-dialog::backdrop {
     color: #08090a !important;
   }
 }
+
+/* ==========================================================================
+   NATAGAMESTORE ADMIN CONSOLE - Modern Precision SaaS (DNA Home Ebrystore)
+   Default Light Mode (Porcelain #FBFBFA) + 1-Klik Toggle Dark Obsidian (#08090A)
+   Hairline 1px, Manrope Variable rapat (-0.025em), tabular-nums, zero AI slop.
+   ========================================================================== */
+
+.nata-root.nata-admin-precision {
+  --nata-bg: #fbfbfa;
+  --nata-rail: #ffffff;
+  --nata-surface: #ffffff;
+  --nata-surface-2: #f4f4f2;
+  --nata-surface-3: #efefec;
+  --nata-border: #e6e6e3;
+  --nata-border-strong: #d4d4cf;
+  --nata-text: #0a0a0b;
+  --nata-muted: #5b5e66;
+  --nata-subtle: #6e727c;
+  --nata-accent: #e11d48;
+  --nata-accent-hover: #be123c;
+  --nata-accent-ink: #ffffff;
+  --nata-gold-text: #b45309;
+  --nata-emerald: #047857;
+  --nata-rose: #be123c;
+
+  color-scheme: light;
+  background-color: var(--nata-bg);
+  color: var(--nata-text);
+}
+
+.nata-root.nata-admin-precision[data-nata-admin-theme="dark"] {
+  --nata-bg: #08090a;
+  --nata-rail: #0b0c0e;
+  --nata-surface: #0e0f11;
+  --nata-surface-2: #141518;
+  --nata-surface-3: #1b1d21;
+  --nata-border: #1f2125;
+  --nata-border-strong: #2d3036;
+  --nata-text: #ededef;
+  --nata-muted: #8a8f98;
+  --nata-subtle: #737882;
+  --nata-accent: #e11d48;
+  --nata-accent-hover: #f43f5e;
+  --nata-accent-ink: #ffffff;
+  --nata-gold-text: #fbbf24;
+  --nata-emerald: #10b981;
+  --nata-rose: #fb7185;
+
+  color-scheme: dark;
+  background-color: var(--nata-bg);
+  color: var(--nata-text);
+}
+
+.nata-admin-precision .nata-input {
+  background-color: var(--nata-surface);
+  color: var(--nata-text);
+  border: 1px solid var(--nata-border-strong);
+}
+
+.nata-admin-precision .nata-input:focus-visible {
+  outline: 2px solid var(--nata-accent);
+  outline-offset: 1px;
+  border-color: var(--nata-accent);
+}
+
+.nata-admin-precision .nata-btn-secondary {
+  background-color: var(--nata-surface);
+  color: var(--nata-text);
+  border: 1px solid var(--nata-border-strong);
+}
+
+.nata-admin-precision .nata-btn-secondary:hover {
+  background-color: var(--nata-surface-2);
+}
+
+.nata-admin-precision .nata-table thead th {
+  background-color: var(--nata-surface-2);
+  color: var(--nata-muted);
+}
+
+.nata-admin-precision .nata-table tbody tr:hover td {
+  background-color: var(--nata-surface-2);
+}
+
+/* Native <details> Accordion & Disclosure (modern-web-guidance: accordion + search-hidden-content) */
+.nata-adm-details summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+}
+
+.nata-adm-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.nata-adm-details summary::before {
+  content: "▸";
+  display: inline-block;
+  font-size: 0.72rem;
+  line-height: 1;
+  color: var(--nata-muted);
+  transition: transform 160ms var(--nata-ease);
+}
+
+.nata-adm-details[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+/* Penyesuaian warna semantik status agar lulus kontras WCAG AA di Mode Terang & Gelap */
+.nata-admin-precision:not([data-nata-admin-theme="dark"]) .text-emerald-300,
+.nata-admin-precision:not([data-nata-admin-theme="dark"]) .text-emerald-200 {
+  color: #047857 !important;
+}
+
+.nata-admin-precision:not([data-nata-admin-theme="dark"]) .text-amber-300,
+.nata-admin-precision:not([data-nata-admin-theme="dark"]) .text-amber-200 {
+  color: #b45309 !important;
+}
+
+.nata-admin-precision:not([data-nata-admin-theme="dark"]) .text-rose-300,
+.nata-admin-precision:not([data-nata-admin-theme="dark"]) .text-rose-200 {
+  color: #be123c !important;
+}
+
+.nata-admin-precision:not([data-nata-admin-theme="dark"]) .bg-\[\#0d121c\],
+.nata-admin-precision:not([data-nata-admin-theme="dark"]) .bg-\[\#090d14\],
+.nata-admin-precision:not([data-nata-admin-theme="dark"]) .bg-\[\#0f1c2e\] {
+  background-color: var(--nata-surface-2) !important;
+}

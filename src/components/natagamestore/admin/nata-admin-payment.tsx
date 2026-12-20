@@ -4,10 +4,17 @@ import {
   CheckCircle2,
   KeyRound,
   Loader2,
+  Plus,
   QrCode,
   RefreshCw,
   ShieldCheck,
+  Trash2,
 } from "@/components/icons/lucide-compat";
+import type { NataCustomPaymentMethod } from "@/lib/natagamestore/admin-modules";
+import {
+  getNataCustomPaymentMethods,
+  saveNataCustomPaymentMethods,
+} from "@/lib/natagamestore/admin-suite-ops.functions";
 import {
   checkNataQrisTokenAction,
   getNataPaymentAdminStatus,
@@ -33,6 +40,8 @@ export function NataAdminPaymentView() {
   const [busy, setBusy] = useState(false);
   const [tokenBusy, setTokenBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [customMethods, setCustomMethods] = useState<NataCustomPaymentMethod[]>([]);
+  const [customBusy, setCustomBusy] = useState(false);
   const qc = useQueryClient();
 
   const { data } = useQuery({
@@ -40,6 +49,16 @@ export function NataAdminPaymentView() {
     queryFn: () => getNataPaymentAdminStatus(),
     staleTime: 15_000,
   });
+
+  const { data: customData } = useQuery({
+    queryKey: ["nata-custom-payment-methods"],
+    queryFn: () => getNataCustomPaymentMethods(),
+    staleTime: 20_000,
+  });
+
+  useEffect(() => {
+    if (customData?.ok) setCustomMethods(customData.methods);
+  }, [customData]);
 
   const d = data && !data.unauthenticated ? data : null;
 
@@ -323,6 +342,134 @@ export function NataAdminPaymentView() {
           </div>
         </div>
       </div>
+
+      {/* Metode Pembayaran Manual Custom (Bank / E-Wallet Owner, Terenkripsi AES-256-GCM) */}
+      <section className="nata-card space-y-4 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-extrabold text-[var(--nata-text)]">
+              Metode Pembayaran Manual Custom (Fallback Owner)
+            </h2>
+            <p className="text-xs text-[var(--nata-muted)]">
+              Opsional: rekening bank atau e-wallet owner (disimpan terenkripsi AES-256-GCM) jika pembayaran manual diaktifkan.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={customMethods.length >= 12}
+            onClick={() =>
+              setCustomMethods((prev) => [
+                ...prev,
+                {
+                  id: `pm-${Date.now()}`,
+                  type: "ewallet",
+                  name: "DANA",
+                  account_number: "",
+                  account_holder: "",
+                  instruction: "Transfer nominal pas lalu kirim bukti ke WhatsApp CS.",
+                  is_active: true,
+                },
+              ])
+            }
+            className="nata-btn-secondary !py-1.5 !px-3 !text-xs"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Tambah Rekening / E-Wallet
+          </button>
+        </div>
+
+        {customMethods.length === 0 ? (
+          <p className="text-xs text-[var(--nata-muted)]">
+            Belum ada metode pembayaran manual tambahan. Saat ini checkout memakai ShopeePay QRIS Otomatis 0% MDR.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {customMethods.map((m, idx) => (
+              <div key={m.id} className="grid gap-2 rounded-xl border border-[var(--nata-border)] bg-[var(--nata-surface-2)] p-3 sm:grid-cols-12">
+                <select
+                  value={m.type}
+                  onChange={(e) => {
+                    const next = [...customMethods];
+                    next[idx] = { ...m, type: e.target.value as any };
+                    setCustomMethods(next);
+                  }}
+                  className="nata-input !text-xs sm:col-span-2"
+                >
+                  <option value="ewallet">E-Wallet</option>
+                  <option value="bank">Bank</option>
+                  <option value="other">Lainnya</option>
+                </select>
+                <input
+                  value={m.name}
+                  onChange={(e) => {
+                    const next = [...customMethods];
+                    next[idx] = { ...m, name: e.target.value };
+                    setCustomMethods(next);
+                  }}
+                  placeholder="Nama (BCA / DANA)"
+                  className="nata-input !text-xs sm:col-span-2"
+                />
+                <input
+                  value={m.account_number}
+                  onChange={(e) => {
+                    const next = [...customMethods];
+                    next[idx] = { ...m, account_number: e.target.value };
+                    setCustomMethods(next);
+                  }}
+                  placeholder="Nomor Rekening / HP"
+                  className="nata-input nata-mono !text-xs sm:col-span-3"
+                />
+                <input
+                  value={m.account_holder}
+                  onChange={(e) => {
+                    const next = [...customMethods];
+                    next[idx] = { ...m, account_holder: e.target.value };
+                    setCustomMethods(next);
+                  }}
+                  placeholder="Atas Nama Pemilik"
+                  className="nata-input !text-xs sm:col-span-4"
+                />
+                <div className="flex items-center justify-end gap-2 sm:col-span-1">
+                  <input
+                    type="checkbox"
+                    checked={m.is_active}
+                    onChange={(e) => {
+                      const next = [...customMethods];
+                      next[idx] = { ...m, is_active: e.target.checked };
+                      setCustomMethods(next);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setCustomMethods(customMethods.filter((_, i) => i !== idx))}
+                    className="text-rose-300"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <button
+          type="button"
+          disabled={customBusy}
+          onClick={async () => {
+            setCustomBusy(true);
+            try {
+              const res = await saveNataCustomPaymentMethods({ data: { methods: customMethods } });
+              setMsg({ ok: res.ok, text: res.ok ? res.message : res.error });
+            } finally {
+              setCustomBusy(false);
+            }
+          }}
+          className="nata-btn-secondary !text-xs"
+        >
+          {customBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+          Simpan Metode Pembayaran Manual
+        </button>
+      </section>
     </NataAdminShell>
   );
 }
