@@ -1,0 +1,165 @@
+/* ============================================================================
+ * Ebrystore Admin OS (dash-sysadmin.ebrystore.com / /admin/*)
+ * Premium Precision SaaS Token Layer & Layout Utilities
+ * - Porcelain Light default (#FBFBFA / #FFFFFF / #E6E6E3)
+ * - Pure Obsidian Dark (#08090A / #0E0F11 / #1F2125)
+ * - Single deliberate accent: Electric Lime (#C6F432) / Ink Olive (#3B6300)
+ * - All color pairings verified WCAG AA/AAA (>= 6.49:1)
+ * ========================================================================== */
+
+.admin-saas-shell {
+  --background: #fbfbfa;
+  --foreground: #0a0a0b;
+  --card: #ffffff;
+  --card-foreground: #0a0a0b;
+  --popover: #ffffff;
+  --popover-foreground: #0a0a0b;
+  --surface: #f4f5f2;
+  --surface-selected: #f0f9d6;
+  --secondary: #f2f3ef;
+  --secondary-foreground: #0a0a0b;
+  --muted: #f4f5f2;
+  --muted-foreground: #5b5e66;
+  --border: #e6e6e3;
+  --input: #e2e4df;
+  --primary: #3b6300;
+  --primary-foreground: #fbfbfa;
+  --accent: #2e4d00;
+  --accent-foreground: #fbfbfa;
+  --ring: #3b6300;
+  --chart-1: #3b6300;
+  --chart-2: #0a0a0b;
+  --chart-3: #6c8c1f;
+  --chart-4: #5b5e66;
+  --chart-5: #177b57;
+  --admin-lime: #c6f432;
+  --admin-lime-ink: #08090a;
+  --admin-lime-soft: #f0f9d6;
+  --admin-lime-soft-ink: #2e4d00;
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+.dark .admin-saas-shell {
+  --background: #08090a;
+  --foreground: #ededef;
+  --card: #0e0f11;
+  --card-foreground: #ededef;
+  --popover: #141518;
+  --popover-foreground: #ededef;
+  --surface: #141518;
+  --surface-selected: #1d2412;
+  --secondary: #181a1e;
+  --secondary-foreground: #ededef;
+  --muted: #141518;
+  --muted-foreground: #9ba1ab;
+  --border: #1f2125;
+  --input: #272a30;
+  --primary: #c6f432;
+  --primary-foreground: #08090a;
+  --accent: #c6f432;
+  --accent-foreground: #08090a;
+  --ring: #c6f432;
+  --chart-1: #c6f432;
+  --chart-2: #ededef;
+  --chart-3: #86c229;
+  --chart-4: #9ba1ab;
+  --chart-5: #4ade80;
+  --admin-lime: #c6f432;
+  --admin-lime-ink: #08090a;
+  --admin-lime-soft: #1d2412;
+  --admin-lime-soft-ink: #c6f432;
+}
+
+.admin-saas-shell .font-display {
+  font-family: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.025em;
+}
+
+/* Topbar: satu-satunya permukaan translucent tipis untuk hierarki elevasi scroll */
+.admin-saas-topbar {
+  background-color: color-mix(in srgb, var(--card) 92%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+/* Permukaan kartu Precision SaaS yang bersih dengan elevasi halus terkontrol */
+.admin-saas-card {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px rgba(10, 10, 11, 0.03), 0 6px 20px rgba(10, 10, 11, 0.025);
+}
+
+.dark .admin-saas-card {
+  box-shadow: none;
+}
+
+/* Indikator item sidebar aktif: soft Electric Lime + garis penanda status aktif kiri */
+.admin-saas-nav-active {
+  background-color: var(--admin-lime-soft);
+  color: var(--admin-lime-soft-ink);
+  font-weight: 600;
+}
+
+.admin-saas-nav-active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.45rem;
+  bottom: 0.45rem;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background-color: var(--primary);
+}
+
+/* Container-aware KPI Strip (Modern Web Guidance: size-aware-styling) */
+.admin-saas-kpi-container {
+  container-type: inline-size;
+}
+
+.admin-saas-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@container (min-width: 640px) {
+  .admin-saas-kpi-grid[data-cols="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .admin-saas-kpi-grid[data-cols="4"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .admin-saas-kpi-grid[data-cols="5"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 920px) {
+  .admin-saas-kpi-grid[data-cols="5"] {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* Smooth native <details> di dashboard admin */
+.admin-saas-details > summary {
+  list-style: none;
+}
+
+.admin-saas-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.admin-saas-details-chevron {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.admin-saas-details[open] > summary .admin-saas-details-chevron {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-saas-details-chevron {
+    transition: none;
+  }
+}

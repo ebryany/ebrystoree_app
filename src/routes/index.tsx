@@ -21,6 +21,7 @@ import { SellerJoinSection } from "@/components/home/home-hero";
 import { MobileAppDownloadSection } from "@/components/home/mobile-app-download";
 import { FaqSection } from "@/components/home/sections";
 import { LiveOrderScrollToast } from "@/components/home/live-order-scroll-toast";
+import { SaasLiveChatWidget } from "@/components/support/saas-live-chat-widget";
 import {
   homePlatformRatingsQuery,
   PlatformRatingSection,
@@ -327,6 +328,7 @@ function Beranda() {
         <SellerJoinSection stores={proofStores} />
 
         <LiveOrderScrollToast />
+        <SaasLiveChatWidget contextLabel="Beranda" />
       </HomeAstryxProvider>
     </PageShell>
   );

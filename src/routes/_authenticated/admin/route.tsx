@@ -1,3 +1,5 @@
+import "@/styles/admin-saas.css";
+
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, Outlet, createFileRoute, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -59,7 +61,7 @@ import {
 import { sumAdminBadges } from "@/lib/admin-badges";
 import { adminPortalSignOut } from "@/lib/admin-auth.functions";
 import { getMyAccess, type AdminBadges } from "@/lib/admin.functions";
-import { getPublicWebsiteHref } from "@/lib/portal-domains";
+import { getPublicWebsiteHref, type InternalPortalKind } from "@/lib/portal-domains";
 import { useAdminBadges } from "@/hooks/use-admin-badges";
 import { reportUnauthorizedRouteAccess } from "@/lib/security.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -101,10 +103,7 @@ function NavList({
   collapsed?: boolean;
   onNavigate?: () => void;
   onSelectBadge?: (badgeKey: AdminBadgeKey) => void;
-  onSwitchPortal?: (
-    portal: "admin" | "studio" | "security" | "scale" | "ai" | "finance" | "trences",
-    path?: string,
-  ) => void;
+  onSwitchPortal?: (portal: InternalPortalKind, path?: string) => void;
 }) {
   const [search, setSearch] = useState("");
   const navigationId = useId();
@@ -157,7 +156,7 @@ function NavList({
   return (
     <div className="flex h-full min-h-0 flex-col">
       {!collapsed ? (
-        <div className="shrink-0 border-b border-border/70 px-3 py-3">
+        <div className="shrink-0 border-b border-border/80 px-3 py-3">
           <label className="sr-only" htmlFor={`${navigationId}-search`}>
             Cari menu admin
           </label>
@@ -171,11 +170,11 @@ function NavList({
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Saring menu…"
+              placeholder="Saring menu..."
               aria-label="Cari menu admin"
               aria-controls={navigationId}
               autoComplete="off"
-              className="h-9 bg-background pl-8 text-xs shadow-none focus-visible:ring-2"
+              className="h-9 rounded-xl border-border bg-surface pl-8.5 text-xs shadow-none focus-visible:bg-card focus-visible:ring-2"
             />
           </div>
         </div>
@@ -185,7 +184,7 @@ function NavList({
         id={navigationId}
         aria-label="Navigasi admin"
         className={cn(
-          "min-h-0 flex-1 overflow-y-auto overscroll-contain py-3",
+          "min-h-0 flex-1 overflow-y-auto overscroll-contain py-3.5",
           collapsed ? "space-y-2 px-2" : "space-y-5 px-2.5",
         )}
       >
@@ -199,9 +198,11 @@ function NavList({
           filteredGroups.map((group, groupIdx) => (
             <div key={group.label}>
               {collapsed ? (
-                groupIdx > 0 ? <div className="mx-2 my-2 border-t border-border/70" /> : null
+                groupIdx > 0 ? (
+                  <div className="mx-2 my-2 border-t border-border/75" />
+                ) : null
               ) : (
-                <p className="break-words px-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+                <p className="break-words px-2.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-muted-foreground/80">
                   {group.label}
                 </p>
               )}
@@ -209,80 +210,84 @@ function NavList({
                 {group.items.map((item) => {
                   const isActive = item.to === activeItem?.to;
                   const badgeCount = item.badgeKey && badges ? badges[item.badgeKey] : 0;
-                  const linkNode = item.targetPortal && onSwitchPortal ? (
-                    <button
-                      type="button"
-                      aria-label={collapsed ? item.label : undefined}
-                      onClick={() => {
-                        onNavigate?.();
-                        onSwitchPortal(item.targetPortal!, item.to);
-                      }}
-                      className={cn(
-                        "relative flex min-h-10 w-full items-center rounded-lg text-left text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
-                        collapsed ? "justify-center px-0" : "gap-2.5 px-2.5 py-2",
-                        "font-medium text-foreground/85 hover:bg-muted/80 hover:text-foreground",
-                      )}
-                    >
-                      <item.icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                      {!collapsed ? (
-                        <>
-                          <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                          <ExternalLink className="size-3 shrink-0 opacity-60" aria-hidden="true" />
-                        </>
-                      ) : null}
-                    </button>
-                  ) : (
-                    <Link
-                      to={item.to}
-                      activeOptions={{ exact: true }}
-                      activeProps={{}}
-                      aria-current={isActive ? "page" : undefined}
-                      aria-label={
-                        collapsed
-                          ? badgeCount > 0
-                            ? `${item.label}, ${badgeCount} perlu tindakan`
-                            : item.label
-                          : undefined
-                      }
-                      onClick={() => {
-                        if (item.badgeKey) onSelectBadge?.(item.badgeKey);
-                        onNavigate?.();
-                      }}
-                      className={cn(
-                        "relative flex min-h-10 items-center rounded-lg text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
-                        collapsed ? "justify-center px-0" : "gap-2.5 px-2.5 py-2",
-                        isActive
-                          ? "bg-surface-selected font-semibold text-primary"
-                          : "font-medium text-foreground/85 hover:bg-muted/80 hover:text-foreground",
-                      )}
-                    >
-                      <item.icon
+                  const linkNode =
+                    item.targetPortal && onSwitchPortal ? (
+                      <button
+                        type="button"
+                        aria-label={collapsed ? item.label : undefined}
+                        onClick={() => {
+                          onNavigate?.();
+                          onSwitchPortal(item.targetPortal!, item.to);
+                        }}
                         className={cn(
-                          "size-4 shrink-0",
-                          isActive ? "text-primary" : "text-muted-foreground",
+                          "relative flex min-h-10 w-full items-center rounded-xl text-left text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
+                          collapsed ? "justify-center px-0" : "gap-2.5 px-3 py-2",
+                          "font-medium text-foreground/85 hover:bg-surface hover:text-foreground",
                         )}
-                        aria-hidden="true"
-                      />
-                      {!collapsed ? (
-                        <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                      ) : null}
-                      {badgeCount > 0 ? (
-                        collapsed ? (
-                          <span
-                            aria-hidden="true"
-                            className="absolute right-2 top-2 size-2 rounded-full bg-destructive ring-2 ring-card"
-                          />
-                        ) : (
+                      >
+                        <item.icon
+                          className="size-4 shrink-0 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                        {!collapsed ? (
                           <>
-                            <span className="ml-auto inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-destructive px-1.5 text-[10px] font-bold leading-4 tabular-nums text-destructive-foreground">
-                              {badgeCount > 99 ? "99+" : badgeCount}
-                            </span>
-                            <span className="sr-only">, {badgeCount} perlu tindakan</span>
+                            <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                            <ExternalLink className="size-3 shrink-0 opacity-55" aria-hidden="true" />
                           </>
-                        )
-                      ) : null}
-                    </Link>
-                  );
+                        ) : null}
+                      </button>
+                    ) : (
+                      <Link
+                        to={item.to}
+                        activeOptions={{ exact: true }}
+                        activeProps={{}}
+                        aria-current={isActive ? "page" : undefined}
+                        aria-label={
+                          collapsed
+                            ? badgeCount > 0
+                              ? `${item.label}, ${badgeCount} perlu tindakan`
+                              : item.label
+                            : undefined
+                        }
+                        onClick={() => {
+                          if (item.badgeKey) onSelectBadge?.(item.badgeKey);
+                          onNavigate?.();
+                        }}
+                        className={cn(
+                          "relative flex min-h-10 items-center rounded-xl text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
+                          collapsed ? "justify-center px-0" : "gap-2.5 px-3 py-2",
+                          isActive
+                            ? "admin-saas-nav-active"
+                            : "font-medium text-foreground/85 hover:bg-surface hover:text-foreground",
+                        )}
+                      >
+                        <item.icon
+                          className={cn(
+                            "size-4 shrink-0",
+                            isActive ? "text-primary" : "text-muted-foreground",
+                          )}
+                          aria-hidden="true"
+                        />
+                        {!collapsed ? (
+                          <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                        ) : null}
+                        {badgeCount > 0 ? (
+                          collapsed ? (
+                            <span
+                              aria-hidden="true"
+                              className="absolute right-2 top-2 size-2 rounded-full bg-destructive ring-2 ring-card"
+                            />
+                          ) : (
+                            <>
+                              <span className="ml-auto inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-destructive px-1.5 text-[10px] font-bold leading-4 tabular-nums text-destructive-foreground">
+                                {badgeCount > 99 ? "99+" : badgeCount}
+                              </span>
+                              <span className="sr-only">, {badgeCount} perlu tindakan</span>
+                            </>
+                          )
+                        ) : null}
+                      </Link>
+                    );
 
                   return (
                     <li key={item.to}>
@@ -433,8 +438,10 @@ function AdminLayout() {
 
   if (isPending) {
     return (
-      <div className="mx-auto w-full max-w-[1440px] px-4 py-10">
-        <AdminLoading label="Memeriksa izin akses…" />
+      <div className="admin-saas-shell min-h-dvh">
+        <div className="mx-auto w-full max-w-[1440px] px-4 py-10">
+          <AdminLoading label="Memeriksa izin akses..." />
+        </div>
       </div>
     );
   }
@@ -470,15 +477,15 @@ function AdminLayout() {
   return (
     <AccessProvider value={data}>
       <TooltipProvider delayDuration={180}>
-        <div className="min-h-dvh bg-background text-foreground">
+        <div className="admin-saas-shell min-h-dvh bg-background text-foreground">
           <a
             href="#admin-main"
-            className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-[60] focus:flex focus:min-h-11 focus:items-center focus:rounded-md focus:bg-primary focus:px-4 focus:text-primary-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+            className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-[60] focus:flex focus:min-h-11 focus:items-center focus:rounded-xl focus:bg-[#C6F432] focus:px-4 focus:text-sm focus:font-bold focus:text-[#08090A] focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
           >
             Lewati ke konten utama
           </a>
 
-          <header className="sticky top-0 z-30 h-14 border-b border-border bg-card/95 backdrop-blur-xs">
+          <header className="admin-saas-topbar sticky top-0 z-30 h-15 border-b border-border">
             <div className="flex h-full items-center justify-between gap-2 px-3 lg:px-5">
               <div className="flex min-w-0 items-center gap-2 lg:gap-4">
                 <Sheet open={open} onOpenChange={setOpen}>
@@ -486,7 +493,7 @@ function AdminLayout() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="relative min-h-11 min-w-11 shrink-0 lg:hidden"
+                      className="relative min-h-11 min-w-11 shrink-0 rounded-xl lg:hidden"
                       aria-label={
                         totalBadgeCount > 0
                           ? `Buka menu admin, ${totalBadgeCount} antrean menunggu tindakan`
@@ -503,14 +510,17 @@ function AdminLayout() {
                   </SheetTrigger>
                   <SheetContent
                     side="left"
-                    className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-0 p-0 [&>button]:right-2 [&>button]:top-3 [&>button]:flex [&>button]:min-h-11 [&>button]:min-w-11 [&>button]:items-center [&>button]:justify-center"
+                    className="admin-saas-shell flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-0 p-0 [&>button]:right-2 [&>button]:top-3 [&>button]:flex [&>button]:min-h-11 [&>button]:min-w-11 [&>button]:items-center [&>button]:justify-center"
                   >
                     <SheetHeader className="shrink-0 border-b border-border px-4 py-4 pr-16 text-left">
-                      <SheetTitle className="break-words font-display text-base">
-                        Ebrystore Admin
+                      <SheetTitle className="flex items-center gap-2.5 break-words font-display text-base">
+                        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[#C6F432] text-xs font-black text-[#08090A]">
+                          E
+                        </span>
+                        <span>Ebrystore Admin OS</span>
                       </SheetTitle>
                       <SheetDescription className="break-words text-xs">
-                        Pusat kendali operasional marketplace.
+                        Pusat kendali operasional marketplace &amp; ekosistem.
                       </SheetDescription>
                     </SheetHeader>
                     <div className="min-h-0 flex-1 overflow-hidden">
@@ -528,33 +538,43 @@ function AdminLayout() {
 
                 <div
                   className={cn(
-                    "flex items-center gap-1.5 transition-[width] duration-150",
-                    collapsed ? "lg:w-12 lg:justify-center" : "lg:w-[216px]",
+                    "flex items-center gap-2 transition-[width] duration-150",
+                    collapsed ? "lg:w-12 lg:justify-center" : "lg:w-[228px]",
                   )}
                 >
                   <Link
                     to="/admin"
                     activeOptions={{ exact: true }}
-                    className="flex min-h-10 min-w-0 items-center gap-2 rounded-md px-1 font-display text-sm font-bold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex min-h-10 min-w-0 items-center gap-2.5 rounded-xl px-1 font-display text-sm font-bold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
+                    <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[#C6F432] font-display text-xs font-black text-[#08090A]">
                       E
                     </span>
-                    <span className={cn("truncate", collapsed && "lg:hidden")}>
-                      Ebrystore <span className="font-medium text-muted-foreground">Admin</span>
+                    <span className={cn("flex min-w-0 items-center gap-1.5", collapsed && "lg:hidden")}>
+                      <span className="truncate text-[14.5px] font-bold text-foreground">
+                        Ebrystore
+                      </span>
+                      <span className="shrink-0 rounded-md bg-surface-selected px-1.5 py-0.5 font-mono text-[10px] font-bold text-accent dark:text-primary">
+                        OS
+                      </span>
                     </span>
                   </Link>
                 </div>
 
-                <div className="hidden min-w-0 items-center gap-1.5 text-xs text-muted-foreground lg:flex">
+                <div className="hidden min-w-0 items-center gap-1.5 rounded-xl border border-border/80 bg-surface/80 px-3 py-1.5 text-xs text-muted-foreground lg:flex">
                   {activeNav ? (
                     <>
                       <span className="truncate">{activeNav.group}</span>
-                      <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/60" aria-hidden="true" />
-                      <span className="truncate font-semibold text-foreground">{activeNav.item.label}</span>
+                      <ChevronRight
+                        className="size-3.5 shrink-0 text-muted-foreground/60"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate font-semibold text-foreground">
+                        {activeNav.item.label}
+                      </span>
                     </>
                   ) : (
-                    <span className="font-semibold text-foreground">Dashboard</span>
+                    <span className="font-semibold text-foreground">Dashboard Operasional</span>
                   )}
                 </div>
               </div>
@@ -566,13 +586,13 @@ function AdminLayout() {
                   size="sm"
                   onClick={() => setCmdOpen(true)}
                   aria-label="Buka pencarian cepat admin (Ctrl+K)"
-                  className="min-h-10 gap-2 border-border bg-background/70 px-2.5 text-xs text-muted-foreground shadow-none hover:bg-muted hover:text-foreground sm:min-w-44 sm:justify-between md:min-w-56"
+                  className="min-h-10 gap-2 rounded-xl border-border bg-surface/80 px-3 text-xs text-muted-foreground shadow-none hover:bg-card hover:text-foreground sm:min-w-48 sm:justify-between md:min-w-60"
                 >
-                  <span className="inline-flex items-center gap-1.5 truncate">
+                  <span className="inline-flex items-center gap-2 truncate">
                     <Search className="size-3.5 shrink-0" aria-hidden="true" />
-                    <span className="hidden truncate sm:inline">Cari menu, order…</span>
+                    <span className="hidden truncate sm:inline">Cari menu, order, seller...</span>
                   </span>
-                  <kbd className="hidden rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground sm:inline-block">
+                  <kbd className="hidden rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] font-semibold text-muted-foreground sm:inline-block">
                     Ctrl K
                   </kbd>
                 </Button>
@@ -584,7 +604,7 @@ function AdminLayout() {
                   onClick={toggleTheme}
                   aria-label={darkMode ? "Beralih ke mode terang" : "Beralih ke mode gelap"}
                   title={darkMode ? "Mode terang" : "Mode gelap"}
-                  className="min-h-10 min-w-10 text-muted-foreground hover:text-foreground"
+                  className="min-h-10 min-w-10 rounded-xl text-muted-foreground hover:bg-surface hover:text-foreground"
                 >
                   {darkMode ? (
                     <Sun className="size-4" aria-hidden="true" />
@@ -600,7 +620,7 @@ function AdminLayout() {
                     asChild
                     variant="ghost"
                     size="sm"
-                    className="hidden min-h-10 gap-1.5 sm:inline-flex"
+                    className="hidden min-h-10 gap-1.5 rounded-xl hover:bg-surface sm:inline-flex"
                   >
                     <Link to="/admin/chat" onClick={() => markBadgeSeen("chats")}>
                       <MessagesSquare className="size-4" aria-hidden="true" />
@@ -618,7 +638,7 @@ function AdminLayout() {
                   asChild
                   variant="ghost"
                   size="sm"
-                  className="hidden min-h-10 gap-1.5 md:inline-flex"
+                  className="hidden min-h-10 gap-1.5 rounded-xl hover:bg-surface md:inline-flex"
                 >
                   <a href={getPublicWebsiteHref("/")}>
                     <ExternalLink className="size-4" aria-hidden="true" />
@@ -631,25 +651,35 @@ function AdminLayout() {
                     <Button
                       variant="outline"
                       size="sm"
-                      className="min-h-10 min-w-10 gap-1.5 shadow-none"
+                      className="min-h-10 min-w-10 gap-2 rounded-xl border-border bg-card shadow-none hover:bg-surface"
                       aria-label={`Menu akun admin, peran ${roleLabel}`}
                     >
-                      <User className="size-4 shrink-0" aria-hidden="true" />
-                      <span className="hidden max-w-36 truncate text-xs font-medium sm:inline">
+                      <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-surface-selected text-accent dark:text-primary">
+                        <User className="size-3.5" aria-hidden="true" />
+                      </span>
+                      <span className="hidden max-w-36 truncate text-xs font-semibold sm:inline">
                         {roleLabel}
                       </span>
-                      <ChevronDown className="hidden size-3.5 shrink-0 text-muted-foreground sm:block" aria-hidden="true" />
+                      <ChevronDown
+                        className="hidden size-3.5 shrink-0 text-muted-foreground sm:block"
+                        aria-hidden="true"
+                      />
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-64 max-w-[calc(100vw-2rem)]">
+                  <DropdownMenuContent
+                    align="end"
+                    className="w-64 max-w-[calc(100vw-2rem)] rounded-2xl"
+                  >
                     <DropdownMenuLabel className="break-words text-xs font-normal text-muted-foreground">
-                      <span className="block font-semibold text-foreground">Peran: {roleLabel}</span>
+                      <span className="block font-semibold text-foreground">
+                        Peran: {roleLabel}
+                      </span>
                       {data.isSuperAdmin
                         ? "Akses penuh sebagai Super Admin"
                         : `${data.permissions.length} izin aktif`}
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem className="min-h-10" onSelect={toggleTheme}>
+                    <DropdownMenuItem className="min-h-10 rounded-xl" onSelect={toggleTheme}>
                       {darkMode ? (
                         <Sun className="size-4" aria-hidden="true" />
                       ) : (
@@ -658,12 +688,25 @@ function AdminLayout() {
                       {darkMode ? "Mode terang" : "Mode gelap"}
                     </DropdownMenuItem>
                     {data.isSuperAdmin ||
+                    data.permissions.includes("staff.portal.view") ||
+                    data.permissions.includes("staff.directory.manage") ||
+                    data.permissions.includes("admin.dashboard.view") ? (
+                      <DropdownMenuItem
+                        className="min-h-10 rounded-xl"
+                        disabled={switchingTo === "staff"}
+                        onSelect={() => void switchPortal("staff", "/staff")}
+                      >
+                        <ExternalLink className="size-4" aria-hidden="true" />
+                        EbryOS Staff ERP (staff.ebrystore.com)
+                      </DropdownMenuItem>
+                    ) : null}
+                    {data.isSuperAdmin ||
                     data.permissions.includes("promo.view") ||
                     data.permissions.includes("promo.create") ||
                     data.permissions.includes("promo.approve") ||
                     data.permissions.includes("promo.accounts.manage") ? (
                       <DropdownMenuItem
-                        className="min-h-10"
+                        className="min-h-10 rounded-xl"
                         disabled={switchingTo === "studio"}
                         onSelect={() => void switchPortal("studio", "/see/studio")}
                       >
@@ -677,7 +720,7 @@ function AdminLayout() {
                     data.permissions.includes("reports.view") ||
                     data.permissions.includes("settings.manage") ? (
                       <DropdownMenuItem
-                        className="min-h-10"
+                        className="min-h-10 rounded-xl"
                         disabled={switchingTo === "scale"}
                         onSelect={() => void switchPortal("scale", "/as/scale")}
                       >
@@ -690,7 +733,7 @@ function AdminLayout() {
                     data.permissions.includes("ai.agents.manage") ||
                     data.permissions.includes("ai.budget.manage") ? (
                       <DropdownMenuItem
-                        className="min-h-10"
+                        className="min-h-10 rounded-xl"
                         disabled={switchingTo === "ai"}
                         onSelect={() => void switchPortal("ai", "/as/ai")}
                       >
@@ -703,7 +746,7 @@ function AdminLayout() {
                     data.permissions.includes("security.events.view") ||
                     data.permissions.includes("audit_logs.view") ? (
                       <DropdownMenuItem
-                        className="min-h-10"
+                        className="min-h-10 rounded-xl"
                         disabled={switchingTo === "security"}
                         onSelect={() => void switchPortal("security", "/as/see/securityserv")}
                       >
@@ -714,7 +757,7 @@ function AdminLayout() {
                     {data.isSuperAdmin ? (
                       <>
                         <DropdownMenuItem
-                          className="min-h-10"
+                          className="min-h-10 rounded-xl"
                           disabled={switchingTo === "finance"}
                           onSelect={() => void switchPortal("finance", "/as/finance-os")}
                         >
@@ -722,7 +765,7 @@ function AdminLayout() {
                           Owner Finance OS (as-finance-system)
                         </DropdownMenuItem>
                         <DropdownMenuItem
-                          className="min-h-10"
+                          className="min-h-10 rounded-xl"
                           disabled={switchingTo === "trences"}
                           onSelect={() => void switchPortal("trences", "/as/trences")}
                         >
@@ -732,20 +775,20 @@ function AdminLayout() {
                       </>
                     ) : null}
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem asChild className="min-h-10">
+                    <DropdownMenuItem asChild className="min-h-10 rounded-xl">
                       <a href={getPublicWebsiteHref("/dashboard")}>Akun saya</a>
                     </DropdownMenuItem>
-                    <DropdownMenuItem asChild className="min-h-10">
+                    <DropdownMenuItem asChild className="min-h-10 rounded-xl">
                       <a href={getPublicWebsiteHref("/")}>Kembali ke website</a>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                       disabled={signingOut}
-                      className="min-h-10 text-destructive focus:text-destructive"
+                      className="min-h-10 rounded-xl text-destructive focus:text-destructive"
                       onSelect={() => void handleSignOut()}
                     >
                       <LogOut className="size-4" aria-hidden="true" />
-                      {signingOut ? "Sedang keluar…" : "Keluar"}
+                      {signingOut ? "Sedang keluar..." : "Keluar"}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -756,8 +799,8 @@ function AdminLayout() {
           <aside
             aria-label="Menu admin desktop"
             className={cn(
-              "fixed bottom-0 left-0 top-14 hidden border-r border-border bg-card transition-[width] duration-150 lg:flex lg:flex-col",
-              collapsed ? "w-16" : "w-60",
+              "fixed bottom-0 left-0 top-15 hidden border-r border-border bg-card transition-[width] duration-150 lg:flex lg:flex-col",
+              collapsed ? "w-[68px]" : "w-[252px]",
             )}
           >
             <div className="min-h-0 flex-1 overflow-hidden">
@@ -770,7 +813,7 @@ function AdminLayout() {
                 onSwitchPortal={(portal, path) => void switchPortal(portal, path)}
               />
             </div>
-            <div className="shrink-0 border-t border-border/70 p-2">
+            <div className="shrink-0 border-t border-border/80 bg-surface/50 p-2.5">
               <Button
                 type="button"
                 variant="ghost"
@@ -779,18 +822,18 @@ function AdminLayout() {
                 aria-label={collapsed ? "Perluas sidebar" : "Ciutkan sidebar"}
                 title={collapsed ? "Perluas sidebar ([)" : "Ciutkan sidebar ([)"}
                 className={cn(
-                  "min-h-10 w-full text-xs text-muted-foreground hover:text-foreground",
+                  "min-h-10 w-full rounded-xl text-xs text-muted-foreground hover:bg-card hover:text-foreground",
                   collapsed ? "justify-center px-0" : "justify-between px-2.5",
                 )}
               >
-                <span className={cn("inline-flex items-center gap-2", collapsed && "sr-only")}>
+                <span className={cn("inline-flex items-center gap-2 font-medium", collapsed && "sr-only")}>
                   <PanelLeftClose className="size-4" aria-hidden="true" />
                   Ciutkan sidebar
                 </span>
                 {collapsed ? (
                   <PanelLeftOpen className="size-4" aria-hidden="true" />
                 ) : (
-                  <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
+                  <kbd className="rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10px]">
                     [
                   </kbd>
                 )}
@@ -801,13 +844,13 @@ function AdminLayout() {
           <div
             className={cn(
               "min-w-0 transition-[padding-left] duration-150",
-              collapsed ? "lg:pl-16" : "lg:pl-60",
+              collapsed ? "lg:pl-[68px]" : "lg:pl-[252px]",
             )}
           >
             <main
               id="admin-main"
               tabIndex={-1}
-              className="mx-auto min-w-0 w-full max-w-[1440px] break-words px-4 py-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-6 lg:px-7 lg:py-6"
+              className="mx-auto min-w-0 w-full max-w-[1440px] break-words px-4 py-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-6 lg:px-8 lg:py-7"
             >
               <Outlet />
             </main>

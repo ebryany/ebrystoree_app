@@ -1,0 +1,187 @@
+/* ============================================================================
+ * Ebrystore Support Hub (/bantuan) & SaaS Live Chat CS Widget
+ * Precision SaaS Porcelain Light (#FBFBFA/#FFFFFF) & Obsidian Dark (#08090A)
+ * Accent: Electric Lime (#C6F432 / #3B6300). Modern Web Guidance compliant.
+ * ========================================================================== */
+
+/* 1. Native <details> smooth disclosure (accordion + search-hidden-content) */
+.bantuan-accordion > summary {
+  list-style: none;
+}
+
+.bantuan-accordion > summary::-webkit-details-marker {
+  display: none;
+}
+
+.bantuan-accordion-chevron {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bantuan-accordion[open] > summary .bantuan-accordion-chevron {
+  transform: rotate(90deg);
+}
+
+.bantuan-accordion::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+.bantuan-accordion:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bantuan-accordion::details-content {
+    transition-property: block-size, content-visibility, display;
+    transition-duration: 0.26s;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    transition-behavior: allow-discrete;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bantuan-accordion-chevron {
+    transition: none;
+  }
+}
+
+/* 2. Container-aware support triage & escalation cards (size-aware-styling) */
+.bantuan-triage-container {
+  container-type: inline-size;
+}
+
+.bantuan-triage-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
+}
+
+@container (min-width: 640px) {
+  .bantuan-triage-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 920px) {
+  .bantuan-triage-grid {
+    grid-template-columns: minmax(0, 1.15fr) repeat(2, minmax(0, 1fr));
+  }
+}
+
+.bantuan-escalation-container {
+  container-type: inline-size;
+}
+
+.bantuan-escalation-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+@container (min-width: 720px) {
+  .bantuan-escalation-layout {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+/* 3. Non-modal Floating SaaS Live Chat CS Panel (<dialog popover="manual">)
+      Bottom-RIGHT positioning (zero overlap with bottom-LEFT .ebry-order-toast) */
+.ebry-livechat-panel {
+  position: fixed;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  inset: auto 0.75rem calc(4.75rem + env(safe-area-inset-bottom, 0px)) 0.75rem;
+  inline-size: auto;
+  max-inline-size: calc(100vw - 1.5rem);
+  max-block-size: min(82dvh, 640px);
+  overflow: visible;
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.24s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ebry-livechat-panel {
+    transform: translateY(14px) scale(0.97);
+  }
+}
+
+@media (min-width: 640px) {
+  .ebry-livechat-panel {
+    inset: auto 1.25rem calc(4.75rem + env(safe-area-inset-bottom, 0px)) auto;
+    inline-size: 24.25rem;
+    max-inline-size: calc(100vw - 2.5rem);
+  }
+}
+
+@media (min-width: 1024px) {
+  .ebry-livechat-panel {
+    inset: auto 1.5rem 5.25rem auto;
+  }
+}
+
+.ebry-livechat-panel:is(:popover-open, .\:popover-open, [data-fallback-open="true"]):where(
+    :not([data-closing])
+  ) {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ebry-livechat-panel:is(:popover-open, .\:popover-open, [data-fallback-open="true"]):where(
+      :not([data-closing])
+    ) {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@starting-style {
+  .ebry-livechat-panel:is(:popover-open, [data-fallback-open="true"]) {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .ebry-livechat-panel:is(:popover-open, [data-fallback-open="true"]) {
+      transform: translateY(14px) scale(0.97);
+    }
+  }
+}
+
+@supports not selector(:popover-open) {
+  .ebry-livechat-panel:not([data-fallback-open="true"]) {
+    display: none;
+  }
+
+  .ebry-livechat-panel[data-fallback-open="true"] {
+    display: block;
+    z-index: 48;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ebry-livechat-panel {
+    transform: none;
+    transition-duration: 0.1s;
+  }
+}
+
+.ebry-livechat-launcher {
+  position: fixed;
+  z-index: 44;
+  right: 1rem;
+  bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 1024px) {
+  .ebry-livechat-launcher {
+    right: 1.5rem;
+    bottom: 1.5rem;
+  }
+}

@@ -54,11 +54,12 @@ const tooltipStyle = {
   contentStyle: {
     background: "var(--popover)",
     border: "1px solid var(--border)",
-    borderRadius: "0.6rem",
+    borderRadius: "0.75rem",
     color: "var(--popover-foreground)",
     fontSize: 12,
+    boxShadow: "0 8px 24px rgba(10, 10, 11, 0.08)",
   },
-  labelStyle: { color: "var(--muted-foreground)", fontSize: 12 },
+  labelStyle: { color: "var(--muted-foreground)", fontSize: 11.5, fontWeight: 600 },
 } as const;
 
 const axisProps = {

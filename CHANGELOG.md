@@ -2,6 +2,18 @@
 
 ## Belum dirilis
 
+### Redesain Pusat Bantuan (`/bantuan`), Live Chat CS SaaS di Beranda & Full Redesain Dashboard Admin Precision SaaS (`ebrystore-20261221-04`)
+
+- **Public SaaS Live Chat CS Terintegrasi Staff ERP ([public-live-chat.server.ts](src/lib/public-live-chat.server.ts), [public-live-chat.functions.ts](src/lib/public-live-chat.functions.ts), [saas-live-chat-widget.tsx](src/components/support/saas-live-chat-widget.tsx), [support-saas.css](src/styles/support-saas.css), [index.tsx](src/routes/index.tsx))**:
+  - Menambahkan widget Live Chat CS floating bottom-right (tidak bertabrakan dengan `LiveOrderScrollToast` di bottom-left) berbasis native `<dialog popover="manual">` + `@starting-style` + `transition-behavior: allow-discrete` + fallback cross-browser, terhubung nyata ke tabel `cs_tickets`, `cs_ticket_messages`, dan notifikasi `#cs-eskalasi` di `staff.ebrystore.com/chat`.
+  - Dilindungi token sesi tamu HMAC-SHA256 (`timingSafeEqual`, anti-IDOR), verifikasi JWT opsional untuk user login, Zod `.strict()`, honeypot, `enforceRateLimit`, sanitasi teks, validasi `safeExternalHref()` untuk tautan WA, serta filter ketat `is_internal_note = false` & non-`ai_draft`.
+- **Full Redesain Pusat Bantuan `/bantuan` ([bantuan.tsx](src/routes/bantuan.tsx))**:
+  - Beralih ke `<PageShell tone="precision">` (Porcelain Light adaptif + Electric Lime `#C6F432` / `#3B6300` + Dark Obsidian), command search ber-shortcut `/` & `Esc`, kartu Meja Dukungan Langsung dengan status staf CS nyata & CTA *Mulai Live Chat CS*, 3 jalur triase cepat berbasis Container Query, accordion `<details>` `::details-content` halus yang tetap bisa dicari `Ctrl+F` & deep-link `#topik`, serta eskalasi omnichannel.
+- **Full Redesain Dashboard Admin Precision SaaS ([admin-saas.css](src/styles/admin-saas.css), [admin/route.tsx](src/routes/_authenticated/admin/route.tsx), [admin-ui.tsx](src/components/admin/admin-ui.tsx), [admin/index.tsx](src/routes/_authenticated/admin/index.tsx), [report-charts.tsx](src/components/admin/report-charts.tsx))**:
+  - Mengangkat seluruh 30+ halaman `/admin/*` ke lapisan token Precision SaaS (`.admin-saas-shell`, Porcelain Light / Pure Obsidian Dark, Electric Lime `#C6F432` / `#3B6300` lolos WCAG AAA), memperbarui topbar komando, sidebar aktif ber-indikator soft-lime, dropdown & kartu Portal Ekosistem (termasuk `EbryOS Staff ERP`), `StatStrip` berbasis Container Query, `StatusTabs` soft-lime adaptif, serta ringkasan operasional asimetris dengan bar proporsi antrean & rasio lunas nyata.
+- **Verifikasi & Status Rilis**:
+  - Vitest 16/16 suite 115/115 tes lulus ([bantuan-livechat-admin-saas.test.ts](src/lib/__tests__/bantuan-livechat-admin-saas.test.ts) + seluruh suite Baseline 1–4 & Staff ERP), `tsc --noEmit` 0 error pada berkas tersentuh, WCAG AAA contrast check 9/9 PASS, build Nitro bersih di detached worktree (`NITRO_PRESET=node-server`), push ke GitHub `origin/main`, dan deploy VPS rilis `ebrystore-20261221-04`.
+
 ### EbryOS Staff ERP (`staff.ebrystore.com`) — HRIS ala Mekari, Payroll PPh 21 TER/BPJS, EbryFlex, EbrySign, Real-Time Chat & CS Inbox, EbryFlow Canvas ala n8n (`@xyflow/react`), Composio HR & EbrySkill (`ebrystore-20261221-03`)
 
 - **Database ERP & Keamanan OWASP Top 10 / UU PDP ([20261221030000_ebryos_staff_erp_suite.sql](supabase/migrations/20261221030000_ebryos_staff_erp_suite.sql))**:
