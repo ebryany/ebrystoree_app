@@ -56,7 +56,7 @@ import { reportUnauthorizedRouteAccess } from "@/lib/security.functions";
 import { cn } from "@/lib/utils";
 
 /**
- * Shell mandiri Portal Scale Produk (`scaleproduk.ebrystore.my.id`, `/as/scale/*`).
+ * Shell mandiri Portal Scale Produk (`scaleproduk.ebrystore.com`, `/as/scale/*`).
  * Gaya Apple macOS sidebar translucent + top bar kaca + isolasi ketat MFA admin.
  */
 export const Route = createFileRoute("/as/scale")({
@@ -463,7 +463,7 @@ function ScalePortalLayout() {
                         Scale Produk
                       </span>
                       <span className="hidden truncate text-[11px] text-muted-foreground sm:block">
-                        scaleproduk.ebrystore.my.id
+                        scaleproduk.ebrystore.com
                       </span>
                     </span>
                   ) : null}

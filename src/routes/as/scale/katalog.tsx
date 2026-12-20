@@ -279,7 +279,7 @@ function ScaleKatalogPage() {
           id="scale-audit-heading"
           eyebrow="F-183 · Jejak Audit Permanen"
           title="Riwayat Perubahan Tarif, OPEX & Payout"
-          description="Setiap mutasi kebijakan ekonomi melalui scaleproduk.ebrystore.my.id otomatis dicatat di audit_logs."
+          description="Setiap mutasi kebijakan ekonomi melalui scaleproduk.ebrystore.com otomatis dicatat di audit_logs."
         />
 
         {auditQ.isPending ? (

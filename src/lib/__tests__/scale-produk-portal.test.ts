@@ -110,34 +110,34 @@ describe("Scale Produk Economics Engine (Anti-Boncos Math)", () => {
   });
 });
 
-describe("Portal Isolation & Security for scaleproduk.ebrystore.my.id", () => {
-  it("isolates scaleproduk.ebrystore.my.id routing and blocks cross-portal path traversal", () => {
-    expect(PORTAL_HOSTS.scale).toBe("scaleproduk.ebrystore.my.id");
-    expect(portalKindFromHost("scaleproduk.ebrystore.my.id")).toBe("scale");
-    expect(isIsolatedPortalHost("scaleproduk.ebrystore.my.id")).toBe(true);
+describe("Portal Isolation & Security for scaleproduk.ebrystore.com", () => {
+  it("isolates scaleproduk.ebrystore.com routing and blocks cross-portal path traversal", () => {
+    expect(PORTAL_HOSTS.scale).toBe("scaleproduk.ebrystore.com");
+    expect(portalKindFromHost("scaleproduk.ebrystore.com")).toBe("scale");
+    expect(isIsolatedPortalHost("scaleproduk.ebrystore.com")).toBe(true);
     expect(defaultPathForPortal("scale")).toBe("/as/scale");
 
-    expect(computePortalHostRedirect("scaleproduk.ebrystore.my.id", "/")).toBe(
-      "https://scaleproduk.ebrystore.my.id/as/scale",
+    expect(computePortalHostRedirect("scaleproduk.ebrystore.com", "/")).toBe(
+      "https://scaleproduk.ebrystore.com/as/scale",
     );
-    expect(computePortalHostRedirect("scaleproduk.ebrystore.my.id", "/as/scale/tarif")).toBeNull();
-    expect(computePortalHostRedirect("app.ebrystore.my.id", "/as/scale/tarif")).toBe(
-      "https://scaleproduk.ebrystore.my.id/as/scale/tarif",
+    expect(computePortalHostRedirect("scaleproduk.ebrystore.com", "/as/scale/tarif")).toBeNull();
+    expect(computePortalHostRedirect("ebrystore.com", "/as/scale/tarif")).toBe(
+      "https://scaleproduk.ebrystore.com/as/scale/tarif",
     );
-    expect(computePortalHostRedirect("scaleproduk.ebrystore.my.id", "/admin")).toBe(
-      "https://dash-sysadmin.ebrystore.my.id/admin",
+    expect(computePortalHostRedirect("scaleproduk.ebrystore.com", "/admin")).toBe(
+      "https://dash-sysadmin.ebrystore.com/admin",
     );
-    expect(computePortalHostRedirect("scaleproduk.ebrystore.my.id", "/produk")).toBe(
-      "https://app.ebrystore.my.id/produk",
+    expect(computePortalHostRedirect("scaleproduk.ebrystore.com", "/produk")).toBe(
+      "https://ebrystore.com/produk",
     );
 
     expect(safeTargetPathForPortal("scale", "/as/scale/laba-rugi")).toBe("/as/scale/laba-rugi");
     expect(safeTargetPathForPortal("scale", "/as/scale/../../admin")).toBe("/as/scale");
     expect(
-      isTrustedPortalHandoffUrl("https://scaleproduk.ebrystore.my.id/as/portal-handoff?code=abc"),
+      isTrustedPortalHandoffUrl("https://scaleproduk.ebrystore.com/as/portal-handoff?code=abc"),
     ).toBe(true);
     expect(
-      isTrustedPortalHandoffUrl("https://scaleproduk.ebrystore.my.id.evil.com/as/portal-handoff"),
+      isTrustedPortalHandoffUrl("https://scaleproduk.ebrystore.com.evil.com/as/portal-handoff"),
     ).toBe(false);
   });
 

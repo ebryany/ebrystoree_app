@@ -2,6 +2,20 @@
 
 ## Belum dirilis
 
+### Full Migrasi Domain Produksi `app.ebrystore.my.id` → `ebrystore.com` + Paritas Keamanan Cloudflare, Supabase & VPS (`ebrystore-20261220-06`)
+
+- **Cloudflare DNS, Keamanan Edge, WAF, Rate Limiting, Cache & Turnstile (Zona `ebrystore.com` `2868a775fed80262a7155b8459b58b71`)**:
+  - Membersihkan 2 record A parking lama (`66.223.49.89`) tanpa menyentuh record email bisnis (`MX`, `SPF`, `DMARC`, `_acme-challenge`), dan menautkan 12 record `CNAME` terproksi ke Cloudflare Tunnel `ebrystore-origin` (`a4a58cfc-7234-4525-803f-b66d20e2c5b5`): `ebrystore.com`, `www`, `app`, `dash-sysadmin`, `studio-sys`, `syssecurity-system`, `scaleproduk`, `aisystem`, `as-finance-system`, `trences-system`, `api`, dan `router`.
+  - Menyamakan penuh 15 pengaturan zona (`ssl: strict`, `always_use_https: on`, `min_tls_version: 1.2`, `tls_1_3: zrt`, `0rtt: on`, `early_hints: on`, `brotli: on`, `http3: on`, `browser_check: on`, `security_level: medium`), Bot Fight Mode + JS Detection + `ai_training: disallow`, 3 aturan WAF Custom (`http_request_firewall_custom`), L7 Auth Rate Limit (`30 req / 10s`), Mobile API Cache Isolation (`http_request_cache_settings`), serta allowlist Turnstile Widget (`0x4AAAAAAGgTiqyJfd0jxmGy`).
+- **Isolasi Portal, Transisi Zero-Downtime, Keamanan, Backend & Frontend ([portal-domains.ts](src/lib/portal-domains.ts), [turnstile.server.ts](src/lib/turnstile.server.ts), [cloudflare-edge.server.ts](src/lib/cloudflare-edge.server.ts), [seo-url.ts](src/lib/seo-url.ts), [email.server.ts](src/lib/email.server.ts), [email-layout.ts](src/lib/email-layout.ts), [email-templates.ts](src/lib/email-templates.ts), [trences-web3-exec.server.ts](src/lib/trences-web3-exec.server.ts), [live-security-telemetry.server.ts](src/lib/live-security-telemetry.server.ts), [website-settings.ts](src/lib/website-settings.ts), [robots.txt](public/robots.txt), serta seluruh route & komponen portal)**:
+  - Memindahkan seluruh `PORTAL_HOSTS` ke `ebrystore.com` dan 7 subdomain `*.ebrystore.com`, memperketat `isTrustedPortalHandoffUrl()` & SIWS/SIWE Web3 domain binding ke `*.ebrystore.com`, serta menambahkan `APP_HOST_ALIASES` (`www.ebrystore.com`, `app.ebrystore.com`) dan `LEGACY_PORTAL_HOSTS` (`*.ebrystore.my.id`) agar trafik browser lama otomatis diarahkan ke `ebrystore.com` sementara jalur teknis `/api/public/*` (webhook pembayaran/supplier) tetap berfungsi tanpa downtime.
+  - Mempertahankan kompatibilitas `@auth.ebrystore.my.id` (akun sintetis existing) dan pengirim SMTP terverifikasi `noreply@email.ebrystore.my.id` agar email transaksional tidak gagal SPF/DKIM.
+- **Database, Supabase Auth & Infrastruktur VPS (`43.156.83.235`)**:
+  - Memperbarui `public.system_settings`, `public.security_soc_settings`, dan `ai_private.provider_config` secara atomik ke `ebrystore.com` / `router.ebrystore.com`, serta memperbarui Supabase Auth `site_url` (`https://ebrystore.com`) dan `additional_redirect_urls` tanpa mengubah konfigurasi Google OAuth/MFA TOTP/Pooler.
+  - Memperbarui `/etc/cloudflared/config.yml`, 3 vhost Nginx (`ebrystore` + blok `301` `www`/`app`, `ebrystore-mobile-api`, `9router`), `/srv/ebrystore/app/.env` (`SITE_URL`, `PUBLIC_SITE_URL`, `WEB_PUSH_VAPID_SUBJECT`, serta menghapus `NATA_BOOTSTRAP_KEY` yang sudah selesai dipakai), dan `/etc/ebrystore/mobile-api.env`.
+- **Verifikasi & Status Rilis**:
+  - `tsc --noEmit` (0 error baru pada file migrasi), Vitest 18/18 suite 169/169 tes lulus ([portal-subdomain-isolation.test.ts](src/lib/__tests__/portal-subdomain-isolation.test.ts) + 11 suite domain/keamanan/NataGamestore + 6 suite Baseline 1–4 Ebrystore), build Nitro bersih di detached worktree (`NITRO_PRESET=node-server`), push ke GitHub `origin/main`, dan deploy VPS rilis `ebrystore-20261220-06`.
+
 ### 40 Modul Dashboard Admin NataGamestore, Tema Modern Precision SaaS, Pengaturan Website 1:1 Ebrystore, Pengguna 5-Segmentasi, SMTP/Mailgun, WhatsApp OpenWA & SQL OWASP (`ebrystore-20261220-05`)
 
 - **Migrasi Database OWASP (`20261220180000_natagamestore_admin_40_modules_suite.sql`)**:

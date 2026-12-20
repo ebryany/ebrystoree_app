@@ -127,8 +127,8 @@ function AdminMobileAppPage() {
   const forceUpdateActive =
     releaseConfig.minVersion === releaseConfig.latestVersion &&
     releaseConfig.latestVersion !== "1.0.0";
-  const arm64FullUrl = `https://app.ebrystore.my.id${bundleRelease.arm64.href}`;
-  const armv7FullUrl = `https://app.ebrystore.my.id${bundleRelease.armeabiV7a.href}`;
+  const arm64FullUrl = `https://ebrystore.com${bundleRelease.arm64.href}`;
+  const armv7FullUrl = `https://ebrystore.com${bundleRelease.armeabiV7a.href}`;
   const safeApkHref = safeExternalHref(releaseConfig.apkDownloadUrl);
 
   return (

@@ -74,10 +74,10 @@ function SocRulesAndRetentionPage() {
   const [tgEnabled, setTgEnabled] = useState(false);
   const [tgMinSeverity, setTgMinSeverity] = useState<"MEDIUM" | "HIGH" | "CRITICAL">("HIGH");
   const [tgChatId, setTgChatId] = useState("");
-  const [secContact, setSecContact] = useState("mailto:security@ebrystore.my.id");
-  const [secPolicyUrl, setSecPolicyUrl] = useState("https://app.ebrystore.my.id/kebijakan-privasi");
+  const [secContact, setSecContact] = useState("mailto:security@ebrystore.com");
+  const [secPolicyUrl, setSecPolicyUrl] = useState("https://ebrystore.com/kebijakan-privasi");
   const [secLangs, setSecLangs] = useState("id, en");
-  const [secCanonical, setSecCanonical] = useState("https://app.ebrystore.my.id/.well-known/security.txt");
+  const [secCanonical, setSecCanonical] = useState("https://ebrystore.com/.well-known/security.txt");
   const [secExpiresDays, setSecExpiresDays] = useState(180);
 
   // Form tambah IP Blocklist manual

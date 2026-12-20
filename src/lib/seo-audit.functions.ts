@@ -82,7 +82,7 @@ export const runSeoAuditNow = createServerFn({ method: "POST" })
     const limited = await enforceRateLimit(ctx.userId, "seo.audit");
     if (limited) return { ok: false as const, error: limited.error };
 
-    const baseUrl = process.env["SITE_URL"] ?? "https://app.ebrystore.my.id";
+    const baseUrl = process.env["SITE_URL"] ?? "https://ebrystore.com";
     const paths = await collectPaths();
     const { runSeoAudit } = await import("./seo-audit.server");
     const result = await runSeoAudit(baseUrl, paths);
@@ -104,7 +104,7 @@ export const auditSingleSeoUrlNow = createServerFn({ method: "POST" })
     if (!(await canSeo(ctx, "admin.dashboard.view"))) {
       return { ok: false as const, error: "Anda tidak punya izin memeriksa URL." };
     }
-    const baseUrl = process.env["SITE_URL"] ?? "https://app.ebrystore.my.id";
+    const baseUrl = process.env["SITE_URL"] ?? "https://ebrystore.com";
     const { auditSinglePageDetailed } = await import("./seo-audit.server");
     return auditSinglePageDetailed(baseUrl, data.urlPath);
   });

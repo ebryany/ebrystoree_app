@@ -215,7 +215,7 @@ function SeoAndAdsWorkspace() {
 
   const d = auditQ.data as any;
   const hub = hubQ.data && !hubQ.data.forbidden ? hubQ.data : null;
-  const siteOrigin = hub?.siteOrigin ?? "https://app.ebrystore.my.id";
+  const siteOrigin = hub?.siteOrigin ?? "https://ebrystore.com";
   const summary = d?.summary;
   const allIssues = useMemo(() => (d?.issues ?? []) as Issue[], [d]);
   const activeIssues = useMemo(() => allIssues.filter((i) => !i.ignored_at), [allIssues]);

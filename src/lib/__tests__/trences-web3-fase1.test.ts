@@ -61,7 +61,7 @@ describe("TRENCES Web3 Fase 1: Non-Custodial Real Mainnet Core Security & Crypto
 
     const userId = "00000000-0000-4000-8000-000000000001";
     const challenge = createSiwsChallenge(solWalletAddress, userId);
-    expect(challenge.domain).toBe("trences-system.ebrystore.my.id");
+    expect(challenge.domain).toBe("trences-system.ebrystore.com");
     expect(challenge.message).toContain(solWalletAddress);
 
     const sigBytes = cryptoSign(null, Buffer.from(challenge.message, "utf8"), privateKey);

@@ -308,7 +308,7 @@ export async function renderWaOrderReceiptImage(
 
   <!-- Footer Ink-Teal -->
   <path d="M ${cardX} ${footerTopY} H ${cardX + cardW} V ${cardTop + cardH - 34} Q ${cardX + cardW} ${cardTop + cardH} ${cardX + cardW - 34} ${cardTop + cardH} H ${cardX + 34} Q ${cardX} ${cardTop + cardH} ${cardX} ${cardTop + cardH - 34} Z" fill="#0F3D39" />
-  <text x="${innerLeft}" y="${footerTopY + 50}" font-family="DejaVu Sans, Arial, sans-serif" font-size="20" font-weight="700" fill="#FFFFFF">app.ebrystore.my.id</text>
+  <text x="${innerLeft}" y="${footerTopY + 50}" font-family="DejaVu Sans, Arial, sans-serif" font-size="20" font-weight="700" fill="#FFFFFF">ebrystore.com</text>
   <text x="${innerRight}" y="${footerTopY + 50}" text-anchor="end" font-family="DejaVu Sans, Arial, sans-serif" font-size="19" fill="#99F6E4">Rekber Otomatis &amp; Produk Digital</text>
 </svg>`;
 

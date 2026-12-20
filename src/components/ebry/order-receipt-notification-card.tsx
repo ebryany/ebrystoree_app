@@ -351,7 +351,7 @@ function printReceiptPdf(item: EnrichedNotificationDTO, brandName: string, logoS
     <table>
       ${rows.map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(v)}</td></tr>`).join("")}
     </table>
-    <p class="foot">Struk transaksi resmi app.ebrystore.my.id · Dicetak ${escapeHtml(formatWibLong(new Date().toISOString()))}</p>
+    <p class="foot">Struk transaksi resmi ebrystore.com · Dicetak ${escapeHtml(formatWibLong(new Date().toISOString()))}</p>
   </div>
   <script>window.onload = function () { window.print(); };</script>
 </body>

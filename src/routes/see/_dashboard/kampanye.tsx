@@ -135,7 +135,7 @@ const EMPTY_FORM: FormState = {
 
 function buildUtmLink(form: FormState): string {
   if (!form.utmSource || !form.utmCampaign) return "";
-  const origin = typeof window !== "undefined" ? window.location.origin : "https://ebrystore.my.id";
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://ebrystore.com";
   const params = new URLSearchParams({ utm_source: form.utmSource });
   if (form.utmMedium) params.set("utm_medium", form.utmMedium);
   params.set("utm_campaign", form.utmCampaign);

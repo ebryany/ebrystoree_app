@@ -151,7 +151,7 @@ export const loadWaCommerceAdmin = createServerFn({ method: "GET" })
       : { ...DEFAULT_WA_COMMERCE_CONFIG };
 
     const aiRouter = {
-      baseUrl: aiSnap?.baseUrl ?? "https://router.ebrystore.my.id/v1",
+      baseUrl: aiSnap?.baseUrl ?? "https://router.ebrystore.com/v1",
       hasApiKey: Boolean(aiSnap?.hasApiKey),
       killSwitch: Boolean(aiSnap?.killSwitch),
       defaultModel: aiSnap?.defaultModel ?? "cx/gpt-6-sol",

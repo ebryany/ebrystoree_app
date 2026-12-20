@@ -94,29 +94,29 @@ describe("SEC-027: Portal target path, origin validation, and canonical host res
   it("accepts only exact trusted portal HTTPS handoff URLs", () => {
     expect(
       isTrustedPortalHandoffUrl(
-        "https://dash-sysadmin.ebrystore.my.id/as/portal-handoff?code=abc",
+        "https://dash-sysadmin.ebrystore.com/as/portal-handoff?code=abc",
       ),
     ).toBe(true);
     expect(
-      isTrustedPortalHandoffUrl("https://studio-sys.ebrystore.my.id/as/portal-handoff?code=abc"),
+      isTrustedPortalHandoffUrl("https://studio-sys.ebrystore.com/as/portal-handoff?code=abc"),
     ).toBe(true);
     expect(
       isTrustedPortalHandoffUrl(
-        "https://syssecurity-system.ebrystore.my.id/as/portal-handoff?code=abc",
+        "https://syssecurity-system.ebrystore.com/as/portal-handoff?code=abc",
       ),
     ).toBe(true);
 
     // Spoofed prefix, wrong protocol, wrong path, userinfo, non-portal domain
     expect(
       isTrustedPortalHandoffUrl(
-        "https://dash-sysadmin.ebrystore.my.id.evil.com/as/portal-handoff?code=abc",
+        "https://dash-sysadmin.ebrystore.com.evil.com/as/portal-handoff?code=abc",
       ),
     ).toBe(false);
     expect(
-      isTrustedPortalHandoffUrl("http://dash-sysadmin.ebrystore.my.id/as/portal-handoff?code=abc"),
+      isTrustedPortalHandoffUrl("http://dash-sysadmin.ebrystore.com/as/portal-handoff?code=abc"),
     ).toBe(false);
     expect(
-      isTrustedPortalHandoffUrl("https://dash-sysadmin.ebrystore.my.id/admin"),
+      isTrustedPortalHandoffUrl("https://dash-sysadmin.ebrystore.com/admin"),
     ).toBe(false);
     expect(
       isTrustedPortalHandoffUrl("javascript:alert(1)"),
@@ -126,13 +126,13 @@ describe("SEC-027: Portal target path, origin validation, and canonical host res
   it("prefers authoritative Host header over spoofed X-Forwarded-Host", () => {
     expect(
       resolveCanonicalRequestHost(
-        "dash-sysadmin.ebrystore.my.id",
-        "app.ebrystore.my.id",
+        "dash-sysadmin.ebrystore.com",
+        "ebrystore.com",
       ),
-    ).toBe("dash-sysadmin.ebrystore.my.id");
+    ).toBe("dash-sysadmin.ebrystore.com");
     expect(
-      resolveCanonicalRequestHost("127.0.0.1:3000", "studio-sys.ebrystore.my.id"),
-    ).toBe("studio-sys.ebrystore.my.id");
+      resolveCanonicalRequestHost("127.0.0.1:3000", "studio-sys.ebrystore.com"),
+    ).toBe("studio-sys.ebrystore.com");
   });
 });
 

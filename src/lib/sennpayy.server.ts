@@ -196,7 +196,7 @@ export function isSafeSennpayyPublicUrl(value: unknown): value is string {
 export function defaultSennpayyCallbackUrl(
   env: Record<string, string | undefined> = process.env,
 ): string {
-  const site = (env["SITE_URL"]?.trim() || "https://app.ebrystore.my.id").replace(/\/+$/, "");
+  const site = (env["SITE_URL"]?.trim() || "https://ebrystore.com").replace(/\/+$/, "");
   return `${site}/api/public/payments/webhook/sennpayy`;
 }
 

@@ -252,7 +252,7 @@ function StudioReportsPage() {
             ) : (
               <ul className="mt-3 divide-y divide-border text-sm">
                 {res.shortlinks.map((s) => {
-                  const fullUrl = `https://app.ebrystore.my.id${s.target_path}?utm_source=${encodeURIComponent(
+                  const fullUrl = `https://ebrystore.com${s.target_path}?utm_source=${encodeURIComponent(
                     s.utm_source,
                   )}&utm_medium=${encodeURIComponent(s.utm_medium)}&utm_campaign=${encodeURIComponent(
                     s.utm_campaign,

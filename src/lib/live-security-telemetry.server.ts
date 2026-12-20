@@ -65,10 +65,10 @@ export const DEFAULT_SOC_SETTINGS: SocRuntimeSettings = {
   telegram_alerts_enabled: false,
   telegram_min_severity: "HIGH",
   telegram_chat_id: null,
-  security_txt_contact: "mailto:security@ebrystore.my.id",
-  security_txt_policy_url: "https://app.ebrystore.my.id/kebijakan-privasi",
+  security_txt_contact: "mailto:security@ebrystore.com",
+  security_txt_policy_url: "https://ebrystore.com/kebijakan-privasi",
   security_txt_preferred_languages: "id, en",
-  security_txt_canonical: "https://app.ebrystore.my.id/.well-known/security.txt",
+  security_txt_canonical: "https://ebrystore.com/.well-known/security.txt",
   security_txt_expires_at: new Date(Date.now() + 180 * 24 * 3600 * 1000).toISOString(),
 };
 

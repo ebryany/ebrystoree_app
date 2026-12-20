@@ -387,6 +387,8 @@ const EXACT_PROTECTED_TERMS = new Set([
   "ctrl k",
   "ctrl+k",
   "febryanus tambing",
+  "ebrystore.com",
+  "www.ebrystore.com",
   "app.ebrystore.my.id",
   "ebrystore.my.id",
   "sandbox",

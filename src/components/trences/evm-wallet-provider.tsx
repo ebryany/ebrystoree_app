@@ -250,7 +250,7 @@ export function TrencesEvmWalletProvider({ children }: { children: ReactNode }) 
       return false;
     }
     const msg = [
-      "trences-system.ebrystore.my.id meminta bukti kepemilikan alamat EVM Anda (SIWE Non-Custodial).",
+      "trences-system.ebrystore.com meminta bukti kepemilikan alamat EVM Anda (SIWE Non-Custodial).",
       `Address: ${evmAddress}`,
       `Issued At: ${new Date().toISOString()}`,
     ].join("\n");

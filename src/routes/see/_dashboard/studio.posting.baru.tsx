@@ -122,7 +122,7 @@ function StudioCreatePostPage() {
       `JUDUL: ${title || "Konten Ebrystore"}`,
       `KANAL: ${selectedChannels.map((c) => PROMO_CHANNEL_LABELS[c]).join(", ")}`,
       `JADWAL WIB: ${scheduledWib || "Segera"}`,
-      `TAUTAN: https://app.ebrystore.my.id${targetPath}${utmContent ? `?utm_content=${utmContent}` : ""}`,
+      `TAUTAN: https://ebrystore.com${targetPath}${utmContent ? `?utm_content=${utmContent}` : ""}`,
       `LABEL AI: ${isAiLabeled ? "Ya (wajib centang label AI di platform)" : "Tidak"}`,
       "",
       "CAPTION:",

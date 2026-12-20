@@ -1,16 +1,18 @@
 /**
  * Pemetaan subdomain terisolasi untuk portal internal Ebrystore.
  *
- * - `app.ebrystore.my.id`                -> Toko publik, pembeli, seller, Teras, checkout, webhooks
- * - `dash-sysadmin.ebrystore.my.id`      -> Dashboard Admin (`/admin/*`) & Social Admin (`/see/as/socialadmin/*`)
- * - `studio-sys.ebrystore.my.id`         -> Dashboard Studio Promosi & Pertumbuhan (`/see/studio/*`, `/see/*`)
- * - `syssecurity-system.ebrystore.my.id` -> Dashboard Security SOC (`/as/see/securityserv/*`)
- * - `scaleproduk.ebrystore.my.id`        -> Portal Scale Produk, Tarif & Laba Rugi (`/as/scale/*`)
- * - `aisystem.ebrystore.my.id`           -> Portal Control Plane AI Lintas Platform (`/as/ai/*`)
- * - `as-finance-system.ebrystore.my.id`  -> Brankas Owner Finance OS (`/as/finance-os/*`, super_admin + MFA berlapis)
- * - `trences-system.ebrystore.my.id`     -> Trenches Memecoin & 100-Rule Anti-Rug Sniper Terminal (`/as/trences/*`, super_admin + MFA)
+ * - `ebrystore.com`                     -> Toko publik, pembeli, seller, Teras, checkout, webhooks
+ * - `dash-sysadmin.ebrystore.com`       -> Dashboard Admin (`/admin/*`) & Social Admin (`/see/as/socialadmin/*`)
+ * - `studio-sys.ebrystore.com`          -> Dashboard Studio Promosi & Pertumbuhan (`/see/studio/*`, `/see/*`)
+ * - `syssecurity-system.ebrystore.com`  -> Dashboard Security SOC (`/as/see/securityserv/*`)
+ * - `scaleproduk.ebrystore.com`         -> Portal Scale Produk, Tarif & Laba Rugi (`/as/scale/*`)
+ * - `aisystem.ebrystore.com`            -> Portal Control Plane AI Lintas Platform (`/as/ai/*`)
+ * - `as-finance-system.ebrystore.com`   -> Brankas Owner Finance OS (`/as/finance-os/*`, super_admin + MFA berlapis)
+ * - `trences-system.ebrystore.com`      -> Trenches Memecoin & 100-Rule Anti-Rug Sniper Terminal (`/as/trences/*`, super_admin + MFA)
  *
- * Domain root `ebrystore.my.id` tidak disentuh oleh router subdomain ini.
+ * Alias transisi (`www.ebrystore.com`, `app.ebrystore.com`) dan seluruh domain legacy
+ * `*.ebrystore.my.id` me-redirect trafik browser ke host kanonis `ebrystore.com` tanpa memutus
+ * jalur teknis `/api/*` (webhook pembayaran, supplier, cron).
  */
 
 export type PortalKind =
@@ -25,6 +27,24 @@ export type PortalKind =
 export type InternalPortalKind = Exclude<PortalKind, "app">;
 
 export const PORTAL_HOSTS: Record<PortalKind, string> = {
+  app: "ebrystore.com",
+  admin: "dash-sysadmin.ebrystore.com",
+  studio: "studio-sys.ebrystore.com",
+  security: "syssecurity-system.ebrystore.com",
+  scale: "scaleproduk.ebrystore.com",
+  ai: "aisystem.ebrystore.com",
+  finance: "as-finance-system.ebrystore.com",
+  trences: "trences-system.ebrystore.com",
+};
+
+/** Alias host publik yang diarahkan ke apex kanonis `ebrystore.com`. */
+export const APP_HOST_ALIASES = [
+  "www.ebrystore.com",
+  "app.ebrystore.com",
+] as const;
+
+/** Host legacy `ebrystore.my.id` yang dipertahankan sementara untuk redirect browser & kontinuitas webhook. */
+export const LEGACY_PORTAL_HOSTS: Record<PortalKind, string> = {
   app: "app.ebrystore.my.id",
   admin: "dash-sysadmin.ebrystore.my.id",
   studio: "studio-sys.ebrystore.my.id",
@@ -108,8 +128,26 @@ export function portalKindFromHost(rawHost: string | null | undefined): PortalKi
   return null;
 }
 
+export function legacyPortalKindFromHost(rawHost: string | null | undefined): PortalKind | null {
+  const host = normalizeHostname(rawHost);
+  if ((APP_HOST_ALIASES as readonly string[]).includes(host)) return "app";
+  if (host === LEGACY_PORTAL_HOSTS.app) return "app";
+  if (host === LEGACY_PORTAL_HOSTS.admin) return "admin";
+  if (host === LEGACY_PORTAL_HOSTS.studio) return "studio";
+  if (host === LEGACY_PORTAL_HOSTS.security) return "security";
+  if (host === LEGACY_PORTAL_HOSTS.scale) return "scale";
+  if (host === LEGACY_PORTAL_HOSTS.ai) return "ai";
+  if (host === LEGACY_PORTAL_HOSTS.finance) return "finance";
+  if (host === LEGACY_PORTAL_HOSTS.trences) return "trences";
+  return null;
+}
+
 export function isProductionPortalHost(rawHost: string | null | undefined): boolean {
-  return portalKindFromHost(rawHost) !== null || isNataGamestoreHost(rawHost);
+  return (
+    portalKindFromHost(rawHost) !== null ||
+    legacyPortalKindFromHost(rawHost) !== null ||
+    isNataGamestoreHost(rawHost)
+  );
 }
 
 export function isIsolatedPortalHost(rawHost: string | null | undefined): boolean {
@@ -128,7 +166,7 @@ export function defaultPathForPortal(portal: PortalKind): string {
   return "/";
 }
 
-function isBypassPath(lowerPath: string): boolean {
+function isTechnicalBypassPath(lowerPath: string): boolean {
   return (
     lowerPath.startsWith("/_serverfn") ||
     lowerPath.startsWith("/api/") ||
@@ -136,9 +174,6 @@ function isBypassPath(lowerPath: string): boolean {
     lowerPath.startsWith("/assets/") ||
     lowerPath.startsWith("/_build/") ||
     lowerPath.startsWith("/.well-known/") ||
-    lowerPath === "/as/portal-handoff" ||
-    lowerPath === "/as/feb/auth/admin" ||
-    lowerPath === "/see/masuk" ||
     lowerPath === "/favicon.ico" ||
     lowerPath === "/robots.txt" ||
     lowerPath === "/sitemap.xml" ||
@@ -146,6 +181,18 @@ function isBypassPath(lowerPath: string): boolean {
     lowerPath === "/sw.js" ||
     lowerPath.startsWith("/icons/")
   );
+}
+
+function isAuthEntryBypassPath(lowerPath: string): boolean {
+  return (
+    lowerPath === "/as/portal-handoff" ||
+    lowerPath === "/as/feb/auth/admin" ||
+    lowerPath === "/see/masuk"
+  );
+}
+
+function isBypassPath(lowerPath: string): boolean {
+  return isTechnicalBypassPath(lowerPath) || isAuthEntryBypassPath(lowerPath);
 }
 
 export function isAdminPortalPath(pathname: string): boolean {
@@ -309,6 +356,21 @@ export function computePortalHostRedirect(
     return null;
   }
 
+  const legacyKind = legacyPortalKindFromHost(rawHost);
+  if (legacyKind) {
+    const lowerLegacy = pathname.toLowerCase();
+    // Pertahankan jalur teknis (/api/* webhook, /_serverFn, aset) tanpa redirect agar callback tidak putus
+    if (isTechnicalBypassPath(lowerLegacy)) return null;
+    if (legacyKind !== "app" && (pathname === "/" || pathname === "")) {
+      return `https://${PORTAL_HOSTS[legacyKind]}${defaultPathForPortal(legacyKind)}${search}`;
+    }
+    if (isAuthEntryBypassPath(lowerLegacy)) {
+      return `https://${PORTAL_HOSTS[legacyKind]}${pathname}${search}`;
+    }
+    const targetKind = portalKindForPath(pathname);
+    return `https://${PORTAL_HOSTS[targetKind]}${pathname}${search}`;
+  }
+
   const currentKind = portalKindFromHost(rawHost);
   if (!currentKind) return null;
 
@@ -327,7 +389,7 @@ export function computePortalHostRedirect(
   return `https://${PORTAL_HOSTS[expectedKind]}${suffix}`;
 }
 
-/** URL untuk kembali ke website publik (`app.ebrystore.my.id`) dari subdomain portal internal. */
+/** URL untuk kembali ke website publik (`ebrystore.com`) dari subdomain portal internal. */
 export function getPublicWebsiteHref(path = "/"): string {
   const normalized = path.startsWith("/") ? path : `/${path}`;
   if (typeof window !== "undefined" && isIsolatedPortalHost(window.location.hostname)) {

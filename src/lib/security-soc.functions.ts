@@ -700,7 +700,7 @@ export const getSocInfraAndCronHealth = createServerFn({ method: "GET" })
         "/api/public/jobs/shopeepay-reconcile",
         "/api/public/jobs/telegram-dispatch",
         "/api/public/jobs/wa-dispatch",
-        "https://api.ebrystore.my.id/health (Mobile API)",
+        "https://api.ebrystore.com/health (Mobile API)",
       ],
       scheduledJobs: (jobsQ.data ?? []) as Array<{
         id: string;
@@ -1256,7 +1256,7 @@ export const toggleCloudflareUnderAttack = createServerFn({ method: "POST" })
     await writeAudit(auth.ctx, {
       action: "security.cloudflare.security_level",
       entityType: "cloudflare_zone",
-      entityId: "ebrystore.my.id",
+      entityId: "ebrystore.com",
       after: { security_level: res.value },
     });
     return { ok: true as const, level: res.value };

@@ -8,8 +8,8 @@
  *   status informatif tanpa error.
  */
 
-export const DEFAULT_CLOUDFLARE_ZONE_ID = "2fac14d25890a3881a81ba31d9cc6b60";
-export const DEFAULT_CLOUDFLARE_ZONE_NAME = "ebrystore.my.id";
+export const DEFAULT_CLOUDFLARE_ZONE_ID = "2868a775fed80262a7155b8459b58b71";
+export const DEFAULT_CLOUDFLARE_ZONE_NAME = "ebrystore.com";
 export const DEFAULT_CLOUDFLARE_ACCOUNT_ID = "06ff3a2fe45924cd71469ff9c252a8d0";
 
 export type CloudflareSecurityLevel = "essentially_off" | "low" | "medium" | "high" | "under_attack";

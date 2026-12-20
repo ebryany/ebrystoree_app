@@ -43,7 +43,7 @@ describe("NataGamestore white-label host & path isolation", () => {
     expect(isNataGamestoreHost("natagamestore.com")).toBe(true);
     expect(isNataGamestoreHost("www.natagamestore.com")).toBe(true);
     expect(isNataGamestoreHost("admin.natagamestore.com")).toBe(true);
-    expect(isNataGamestoreHost("app.ebrystore.my.id")).toBe(false);
+    expect(isNataGamestoreHost("ebrystore.com")).toBe(false);
     expect(isNataGamestoreHost("fake-natagamestore.com")).toBe(false);
     expect(isNataGamestoreHost("natagamestore.com.evil.tld")).toBe(false);
   });
@@ -80,14 +80,14 @@ describe("NataGamestore white-label host & path isolation", () => {
       "https://admin.natagamestore.com/admin",
     );
     expect(computePortalHostRedirect("natagamestore.com", "/topup/mlbb", "")).toBeNull();
-    expect(computePortalHostRedirect("app.ebrystore.my.id", "/nata/admin", "")).toBeNull();
+    expect(computePortalHostRedirect("ebrystore.com", "/nata/admin", "")).toBeNull();
   });
 
   it("resolveNataHref menyesuaikan prefix /nata saat preview vs root bersih di natagamestore.com", () => {
     expect(resolveNataHref("/topup/mlbb", "natagamestore.com")).toBe("/topup/mlbb");
     expect(resolveNataHref("/nata/admin/pembayaran", "natagamestore.com")).toBe("/admin/pembayaran");
     expect(resolveNataHref("/", "natagamestore.com")).toBe("/");
-    expect(resolveNataHref("/topup/mlbb", "app.ebrystore.my.id")).toBe("/nata/topup/mlbb");
+    expect(resolveNataHref("/topup/mlbb", "ebrystore.com")).toBe("/nata/topup/mlbb");
     expect(resolveNataHref("/", "localhost")).toBe("/nata");
   });
 });

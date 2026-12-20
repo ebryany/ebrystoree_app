@@ -599,7 +599,7 @@ function SellerOverview() {
   async function handleCopyStoreLink() {
     if (!store?.slug) return;
     const origin =
-      typeof window !== "undefined" ? window.location.origin : "https://app.ebrystore.my.id";
+      typeof window !== "undefined" ? window.location.origin : "https://ebrystore.com";
     const url = `${origin}/toko/${store.slug}`;
     try {
       await navigator.clipboard.writeText(url);

@@ -100,7 +100,7 @@ describe("perimeter headers (runtime response contract)", () => {
     }));
     try {
       const { default: handler } = await import("@/server");
-      const res = await handler.fetch(new Request("https://app.ebrystore.my.id/"), {}, {});
+      const res = await handler.fetch(new Request("https://ebrystore.com/"), {}, {});
       const csp = res.headers.get("Content-Security-Policy") ?? "";
       expect(csp).toContain("frame-ancestors 'self'");
       expect(csp).toContain("object-src 'none'");

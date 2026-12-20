@@ -629,7 +629,7 @@ async function renderShareCardToCanvas(
   ctx.textAlign = "center";
   ctx.fillStyle = theme.footerInk;
   ctx.font = `500 20px ${fontBody}`;
-  ctx.fillText("Teras Komunitas · app.ebrystore.my.id", W / 2, H - 64);
+  ctx.fillText("Teras Komunitas · ebrystore.com", W / 2, H - 64);
   ctx.textAlign = "left";
 
   return true;
@@ -663,7 +663,7 @@ export function ThreadShareModal({
   const [copyingImage, setCopyingImage] = useState(false);
 
   const origin =
-    typeof window !== "undefined" ? window.location.origin : "https://app.ebrystore.my.id";
+    typeof window !== "undefined" ? window.location.origin : "https://ebrystore.com";
   const shareUrl = post ? buildPublicThreadUrl(origin, post.targetPostId, viewerHandle) : "";
 
   useEffect(() => {

@@ -159,24 +159,24 @@ describe("TRENCES 100-Feature Defensive Anti-Rug Pull Auto-Sniper & Split Portal
   });
 
   it("isolates as-finance-system and trences-system as separate HTTPS trusted handoff origins", () => {
-    expect(PORTAL_HOSTS.finance).toBe("as-finance-system.ebrystore.my.id");
-    expect(PORTAL_HOSTS.trences).toBe("trences-system.ebrystore.my.id");
+    expect(PORTAL_HOSTS.finance).toBe("as-finance-system.ebrystore.com");
+    expect(PORTAL_HOSTS.trences).toBe("trences-system.ebrystore.com");
 
     expect(
-      isTrustedPortalHandoffUrl("https://as-finance-system.ebrystore.my.id/as/portal-handoff?code=abc"),
+      isTrustedPortalHandoffUrl("https://as-finance-system.ebrystore.com/as/portal-handoff?code=abc"),
     ).toBe(true);
     expect(
-      isTrustedPortalHandoffUrl("https://trences-system.ebrystore.my.id/as/portal-handoff?code=abc"),
+      isTrustedPortalHandoffUrl("https://trences-system.ebrystore.com/as/portal-handoff?code=abc"),
     ).toBe(true);
     expect(
-      isTrustedPortalHandoffUrl("https://evil-trences-system.ebrystore.my.id/as/portal-handoff?code=abc"),
+      isTrustedPortalHandoffUrl("https://evil-trences-system.ebrystore.com/as/portal-handoff?code=abc"),
     ).toBe(false);
 
-    expect(computePortalHostRedirect("as-finance-system.ebrystore.my.id", "/as/trences")).toBe(
-      "https://trences-system.ebrystore.my.id/as/trences",
+    expect(computePortalHostRedirect("as-finance-system.ebrystore.com", "/as/trences")).toBe(
+      "https://trences-system.ebrystore.com/as/trences",
     );
-    expect(computePortalHostRedirect("trences-system.ebrystore.my.id", "/as/finance-os")).toBe(
-      "https://as-finance-system.ebrystore.my.id/as/finance-os",
+    expect(computePortalHostRedirect("trences-system.ebrystore.com", "/as/finance-os")).toBe(
+      "https://as-finance-system.ebrystore.com/as/finance-os",
     );
   });
 

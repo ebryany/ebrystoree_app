@@ -11,7 +11,7 @@ const authz = () => import("./authz.server");
 
 const MOBILE_META_SETTING_KEY = "mobile_app_admin_meta";
 const SEMVER_RE = /^\d+\.\d+\.\d+$/;
-const APK_URL_RE = /^https:\/\/app\.ebrystore\.my\.id\/downloads\/[A-Za-z0-9._-]+\.apk$/;
+const APK_URL_RE = /^https:\/\/ebrystore\.com\/downloads\/[A-Za-z0-9._-]+\.apk$/;
 
 export type MobileAppAdminMeta = {
   releaseNotes: string;
@@ -41,7 +41,7 @@ const saveMobileReleaseSchema = z
     apkDownloadUrl: z
       .string()
       .trim()
-      .regex(APK_URL_RE, "URL APK wajib dari https://app.ebrystore.my.id/downloads/*.apk"),
+      .regex(APK_URL_RE, "URL APK wajib dari https://ebrystore.com/downloads/*.apk"),
     releaseNotes: z.string().trim().max(1000),
     maintenanceMode: z.boolean(),
     maintenanceMessage: z.string().trim().max(240),

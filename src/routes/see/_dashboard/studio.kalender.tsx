@@ -126,7 +126,7 @@ function StudioCalendarPage() {
         .replace(/\.\d{3}Z$/, "Z");
       lines.push(
         "BEGIN:VEVENT",
-        `UID:${t.id}@ebrystore.my.id`,
+        `UID:${t.id}@ebrystore.com`,
         `DTSTART:${dt}`,
         `SUMMARY:[${PROMO_CHANNEL_LABELS[t.platform]}] ${t.post_title.replace(/[\r\n,;]/g, " ")}`,
         "END:VEVENT",

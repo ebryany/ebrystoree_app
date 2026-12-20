@@ -983,7 +983,7 @@ export const userPortalSignUp = createServerFn({ method: "POST" })
     const safeNext = safeUserNextPath(data.redirectPath) ?? "/dashboard";
     const origin =
       process.env.NODE_ENV === "production"
-        ? "https://app.ebrystore.my.id"
+        ? "https://ebrystore.com"
         : "http://localhost:3000";
 
     const authClient = await createEphemeralAuthClient();
@@ -1165,7 +1165,7 @@ const crossPortalHandoffSchema = z.object({
 /**
  * Buat kode handoff sekali-pakai (30 detik, AES-256-GCM) untuk berpindah mulus
  * antar-subdomain portal internal (`dash-sysadmin` <-> `studio-sys` <-> `syssecurity-system`)
- * tanpa menaruh cookie wildcard di `.ebrystore.my.id`.
+ * tanpa menaruh cookie wildcard di `.ebrystore.com`.
  */
 export const createCrossPortalHandoff = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

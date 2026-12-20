@@ -1,5 +1,5 @@
 /**
- * Definisi navigasi dan formatter untuk Portal Control Plane AI (`aisystem.ebrystore.my.id/as/ai`).
+ * Definisi navigasi dan formatter untuk Portal Control Plane AI (`aisystem.ebrystore.com/as/ai`).
  */
 export type AiNavItem = {
   to:

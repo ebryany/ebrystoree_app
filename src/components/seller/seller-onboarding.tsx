@@ -472,7 +472,7 @@ export function SellerOnboarding() {
                     {previewName}
                   </p>
                   <p className="truncate font-mono text-xs text-primary">
-                    app.ebrystore.my.id/toko/{previewSlug}
+                    ebrystore.com/toko/{previewSlug}
                   </p>
                 </div>
                 <p className="mt-2.5 line-clamp-3 text-xs leading-relaxed text-muted-foreground">

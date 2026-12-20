@@ -52,7 +52,7 @@ import { useSession } from "@/hooks/use-session";
 export const Route = createFileRoute("/as/finance-os")({
   head: () => ({
     meta: [
-      { title: "Owner Finance OS | as-finance-system.ebrystore.my.id" },
+      { title: "Owner Finance OS | as-finance-system.ebrystore.com" },
       {
         name: "description",
         content: "Brankas Keuangan Pribadi, Laba Bersih Bisnis EBRYSTORE, & 9Router AI Personal CFO terisolasi dengan keamanan berlapis khusus Super Administrator.",

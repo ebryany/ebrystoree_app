@@ -73,7 +73,7 @@ const DOMAIN_SEEDS: DomainSeed[] = [
       ["Cryptographic Nonce Replay Guard", "LIVE_ACTIVE", "5-minute TTL + timingSafeEqual HMAC check"],
       ["Watch-Only Multi-Address Vault", "LIVE_ACTIVE", "Unlimited watch-only public wallets in Trackers"],
       ["Super Admin + MFA AAL2 Step-Up", "LIVE_ACTIVE", "assertOwnerFinanceAccess on every endpoint"],
-      ["Domain-Bound Anti-Phishing SIWS", "LIVE_ACTIVE", "Hard-bound to trences-system.ebrystore.my.id"],
+      ["Domain-Bound Anti-Phishing SIWS", "LIVE_ACTIVE", "Hard-bound to trences-system.ebrystore.com"],
       ["Delegated Program Allowlist Policy", "LIVE_ACTIVE", "Pre-sign simulation rejects SetAuthority/Assign"],
       ["Strategy Wallet Cohort Tagging", "LIVE_ACTIVE", "smart_money / kol / whale / dev_watch / known_rugger"],
     ],
@@ -563,7 +563,7 @@ const DOMAIN_SEEDS: DomainSeed[] = [
     items: [
       ["Teras Social Media Theme Redesign", "LIVE_ACTIVE", "TerasMark + Sora/Manrope + Obsidian Pills + Ink-Teal"],
       ["Teras Light & Dark Theme Switcher", "LIVE_ACTIVE", "color-scheme synced with localStorage & storage event"],
-      ["Strict Subdomain Isolation", "LIVE_ACTIVE", "trences-system.ebrystore.my.id + deterrent 404"],
+      ["Strict Subdomain Isolation", "LIVE_ACTIVE", "trences-system.ebrystore.com + deterrent 404"],
       ["Strict HTTPS Anti-SSRF Allowlist", "LIVE_ACTIVE", "17 verified Web3 hosts, redirect: error"],
       ["FORCE RLS Private Schema Vault", "LIVE_ACTIVE", "17/17 owner_finance_private tables protected"],
       ["Immutable Execution Audit Log", "LIVE_ACTIVE", "SN100 permanent scan & decision history"],

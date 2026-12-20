@@ -85,7 +85,7 @@ export function createSiwsChallenge(walletAddress: string, userId: string): Siws
   if (!isValidTokenAddress("solana", walletAddress)) {
     throw new Error("INVALID_SOLANA_ADDRESS");
   }
-  const domain = "trences-system.ebrystore.my.id";
+  const domain = "trences-system.ebrystore.com";
   const nonce = randomBytes(16).toString("hex");
   const now = Date.now();
   const issuedAt = new Date(now).toISOString();
@@ -145,7 +145,7 @@ export function verifySiwsOwnershipProof(params: {
     return { ok: false, error: "Payload tantangan SIWS rusak." };
   }
 
-  if (claims.domain !== "trences-system.ebrystore.my.id") {
+  if (claims.domain !== "trences-system.ebrystore.com") {
     return { ok: false, error: "Domain SIWS tidak cocok." };
   }
   if (claims.userId !== params.userId || claims.walletAddress !== params.walletAddress) {

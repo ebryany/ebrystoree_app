@@ -572,7 +572,7 @@ export const SCALE_ROADMAP_200: ScaleRoadmapDomain[] = [
     plannedP2: 12,
     highlights: [
       { code: "F-181", label: "Dual-control perubahan tarif & persetujuan payout", priority: "P0", live: true },
-      { code: "F-182", label: "Isolasi portal scaleproduk.ebrystore.my.id + MFA TOTP + RBAC", priority: "P0", live: true },
+      { code: "F-182", label: "Isolasi portal scaleproduk.ebrystore.com + MFA TOTP + RBAC", priority: "P0", live: true },
       { code: "F-183", label: "Audit log permanen untuk setiap perubahan tarif & OPEX", priority: "P0", live: true },
       { code: "F-189", label: "Checklist kepatuhan BI QRIS pada konfigurasi biaya layanan", priority: "P1", live: true },
       { code: "F-200", label: "Halaman Daily Owner Pulse (1 layar ringkas keputusan owner)", priority: "P0", live: true },

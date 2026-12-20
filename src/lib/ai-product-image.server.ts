@@ -24,7 +24,7 @@ import net from "node:net";
 import { isPrivateOrReservedIp, type DnsResolver } from "./promo-security.server";
 import { clearServerCache, getOrLoad } from "./server-cache.server";
 
-export const AI_IMAGE_DEFAULT_BASE_URL = "https://router.ebrystore.my.id/v1";
+export const AI_IMAGE_DEFAULT_BASE_URL = "https://router.ebrystore.com/v1";
 export const AI_IMAGE_DEFAULT_MODELS = [
   "cx/gpt-image-2.6-flare",
   "cx/gpt-image-2.5-flare",

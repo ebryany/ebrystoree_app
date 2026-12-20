@@ -57,7 +57,7 @@ function rupiah(value: number | string | null): string {
 }
 
 function siteUrl(path: string): string {
-  const base = env("PUBLIC_SITE_URL") ?? "https://ebrystore.my.id";
+  const base = env("PUBLIC_SITE_URL") ?? "https://ebrystore.com";
   return `${base.replace(/\/$/, "")}${path}`;
 }
 

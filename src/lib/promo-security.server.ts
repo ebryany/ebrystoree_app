@@ -122,6 +122,8 @@ export const TREND_REFERENCE_ALLOWED_HOSTS: ReadonlySet<string> = new Set([
   "facebook.com",
   "www.facebook.com",
   "fb.watch",
+  "ebrystore.com",
+  "www.ebrystore.com",
   "app.ebrystore.my.id",
 ]);
 

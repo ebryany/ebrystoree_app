@@ -896,12 +896,12 @@ export const generateAiSeoOrAdPack = createServerFn({ method: "POST" })
     const systemPrompt =
       data.mode === "seo_fix"
         ? [
-            "Kamu adalah Technical SEO Specialist untuk Ebrystore (https://app.ebrystore.my.id).",
+            "Kamu adalah Technical SEO Specialist untuk Ebrystore (https://ebrystore.com).",
             "Kembalikan HANYA JSON object valid dengan kunci persis:",
             '{"title":"48-58 char tajam","metaDescription":"135-155 char mengundang klik","h1":"1 H1 jelas","keywords":["kw1","kw2","kw3","kw4","kw5"],"schemaJsonLd":"string JSON-LD valid Product/WebPage/Article"}',
           ].join("\n")
         : [
-            "Kamu adalah Performance Marketing & Paid Ads Strategist untuk Ebrystore (https://app.ebrystore.my.id).",
+            "Kamu adalah Performance Marketing & Paid Ads Strategist untuk Ebrystore (https://ebrystore.com).",
             "Buat paket iklan lengkap siap pasang untuk Google Search Ads, Meta Ads (FB/IG), TikTok Ads, dan LinkedIn Ads.",
             "Kembalikan HANYA JSON object valid dengan kunci persis:",
             '{"googleAds":{"headlines":["maks 30 char","maks 30 char","maks 30 char"],"descriptions":["maks 90 char","maks 90 char"],"keywords":["kw exact 1","kw exact 2","kw exact 3","kw exact 4"],"negativeKeywords":["gratis bajakan","crack"]},"metaAds":{"hook":"kalimat pembuka 1 baris","primaryText":"copy 3-4 baris konversi tinggi","headline":"maks 40 char"},"tiktokAds":{"hook3s":"hook 3 detik pertama","script":"skrip singkat 15-20 detik"},"linkedinAds":{"introText":"copy profesional B2B/Founder","headline":"maks 70 char"}}',
@@ -988,15 +988,15 @@ export const generateAiSeoOrAdPack = createServerFn({ method: "POST" })
               },
               metaAds: {
                 hook: `Masih repot cari ${data.targetUrlOrTopic.slice(0, 45)} yang langsung siap pakai?`,
-                primaryText: `Di Ebrystore, kamu bisa langsung belanja ${data.targetUrlOrTopic}, bayar lewat QRIS otomatis, dan semua transaksi dilindungi Escrow.\n\nCek katalog lengkapnya sekarang di app.ebrystore.my.id.`,
+                primaryText: `Di Ebrystore, kamu bisa langsung belanja ${data.targetUrlOrTopic}, bayar lewat QRIS otomatis, dan semua transaksi dilindungi Escrow.\n\nCek katalog lengkapnya sekarang di ebrystore.com.`,
                 headline: "Belanja Digital Aman di Ebrystore",
               },
               tiktokAds: {
                 hook3s: `Stop buang waktu berjam-jam! Coba ${data.targetUrlOrTopic.slice(0, 35)} langsung jadi di Ebrystore.`,
-                script: `0-3s: Hook masalah harian.\n3-12s: Tunjukkan layar checkout QRIS 5 detik di app.ebrystore.my.id.\n12-18s: Tunjukkan file langsung terunduh + CTA klik link di bio.`,
+                script: `0-3s: Hook masalah harian.\n3-12s: Tunjukkan layar checkout QRIS 5 detik di ebrystore.com.\n12-18s: Tunjukkan file langsung terunduh + CTA klik link di bio.`,
               },
               linkedinAds: {
-                introText: `Tim & kreator di Indonesia memakai Ebrystore untuk distribusi produk digital, layanan ber-Escrow, dan transaksi QRIS terotomasi. Pelajari ekosistemnya di app.ebrystore.my.id.`,
+                introText: `Tim & kreator di Indonesia memakai Ebrystore untuk distribusi produk digital, layanan ber-Escrow, dan transaksi QRIS terotomasi. Pelajari ekosistemnya di ebrystore.com.`,
                 headline: `Ebrystore: Ekosistem Digital & Escrow untuk ${data.targetUrlOrTopic.slice(0, 28)}`,
               },
             };

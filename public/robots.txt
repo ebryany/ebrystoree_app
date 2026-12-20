@@ -40,4 +40,4 @@ Disallow: /dashboard
 Disallow: /seller
 Disallow: /operator
 
-Sitemap: https://app.ebrystore.my.id/sitemap.xml
+Sitemap: https://ebrystore.com/sitemap.xml

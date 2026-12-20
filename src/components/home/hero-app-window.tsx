@@ -68,7 +68,7 @@ export function HeroAppWindow({ products }: { products: ShelfProduct[] }) {
             <span className="size-2.5 rounded-full bg-[var(--home-border-strong)]" />
           </span>
           <span className="mx-auto hidden w-64 truncate rounded-full border border-[var(--home-border)] bg-[var(--home-bg)] px-3 py-0.5 text-center font-mono text-[11px] text-[var(--home-ink-muted)] sm:block">
-            app.ebrystore.my.id/dashboard
+            ebrystore.com/dashboard
           </span>
           <span className="hidden items-center gap-1 rounded-full border border-[var(--home-border)] bg-[var(--home-bg)] px-2 py-0.5 text-[10px] font-medium text-[var(--home-ink-muted)] sm:inline-flex">
             <MetaSearchIcon className="size-2.5" />

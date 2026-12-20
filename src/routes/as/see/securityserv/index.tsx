@@ -424,8 +424,8 @@ function SocCommandCenterPage() {
                       </AlertDialogTitle>
                       <AlertDialogDescription>
                         {isUnderAttackCf
-                          ? "Zone ebrystore.my.id akan dikembalikan ke security_level = medium untuk trafik normal."
-                          : "Seluruh pengunjung ebrystore.my.id akan menerima JS challenge Cloudflare sementara sebelum masuk ke server VPS untuk meredam serangan DDoS L7."}
+                          ? "Zone ebrystore.com akan dikembalikan ke security_level = medium untuk trafik normal."
+                          : "Seluruh pengunjung ebrystore.com akan menerima JS challenge Cloudflare sementara sebelum masuk ke server VPS untuk meredam serangan DDoS L7."}
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -613,7 +613,7 @@ function SocCommandCenterPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <Cloud className="size-4 shrink-0 text-primary" aria-hidden="true" />
                 <span className="font-semibold text-foreground">
-                  Cloudflare Edge ({cf?.zoneName ?? "ebrystore.my.id"})
+                  Cloudflare Edge ({cf?.zoneName ?? "ebrystore.com"})
                 </span>
                 <SocStatusBadge
                   label={cf?.configured ? `Level: ${cf.securityLevel}` : "WAF & TLS Aktif"}

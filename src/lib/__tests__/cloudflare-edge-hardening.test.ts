@@ -12,7 +12,7 @@ async function runServerWith(
   }));
   try {
     const { default: handler } = await import("@/server");
-    return await handler.fetch(new Request("https://app.ebrystore.my.id/dashboard/pesanan/test.css"), {}, {});
+    return await handler.fetch(new Request("https://ebrystore.com/dashboard/pesanan/test.css"), {}, {});
   } finally {
     vi.unstubAllEnvs();
     vi.doUnmock("@tanstack/react-start/server-entry");
@@ -82,7 +82,7 @@ describe("Cloudflare edge & cache isolation headers (src/server.ts)", () => {
       "production",
     );
     const prodCsp = prodRes.headers.get("Content-Security-Policy") ?? "";
-    expect(prodCsp).toContain("connect-src 'self' https://example.supabase.co wss://example.supabase.co;");
+    expect(prodCsp).toContain("connect-src 'self' https://challenges.cloudflare.com https://example.supabase.co wss://example.supabase.co;");
     expect(prodCsp).not.toContain("lovable.app");
 
     const devRes = await runServerWith(

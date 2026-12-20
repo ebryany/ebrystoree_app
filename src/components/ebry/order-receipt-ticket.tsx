@@ -438,7 +438,7 @@ function printOrderTicketPdf(
         })
         .join("")}
     </table>
-    <p class="foot">Struk transaksi resmi app.ebrystore.my.id · Dicetak ${escapeHtml(formatWibDateTime(new Date().toISOString()))}</p>
+    <p class="foot">Struk transaksi resmi ebrystore.com · Dicetak ${escapeHtml(formatWibDateTime(new Date().toISOString()))}</p>
   </div>
   <script>window.onload = function () { window.print(); };</script>
 </body>

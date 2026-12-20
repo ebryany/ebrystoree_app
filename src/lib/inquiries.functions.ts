@@ -1378,7 +1378,7 @@ export const reverseGeocodeLocation = createServerFn({ method: "POST" })
       url.searchParams.set("addressdetails", "1");
       const res = await fetch(url.toString(), {
         headers: {
-          "User-Agent": "EbrystoreChat/1.0 (https://app.ebrystore.my.id)",
+          "User-Agent": "EbrystoreChat/1.0 (https://ebrystore.com)",
           "Accept-Language": "id,en;q=0.8",
         },
         signal: AbortSignal.timeout(4000),
@@ -1446,7 +1446,7 @@ export const searchLocationPlaces = createServerFn({ method: "POST" })
       url.searchParams.set("addressdetails", "1");
       const res = await fetch(url.toString(), {
         headers: {
-          "User-Agent": "EbrystoreChat/1.0 (https://app.ebrystore.my.id)",
+          "User-Agent": "EbrystoreChat/1.0 (https://ebrystore.com)",
           "Accept-Language": "id,en;q=0.8",
         },
         signal: AbortSignal.timeout(4500),

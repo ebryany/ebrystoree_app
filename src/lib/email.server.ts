@@ -331,7 +331,8 @@ export async function sendEmail(params: {
     .maybeSingle();
 
   const to = params.toOverride ?? (profile?.email as string | undefined) ?? "";
-  if (to.toLowerCase().endsWith("@auth.ebrystore.my.id")) {
+  const lowerTo = to.toLowerCase();
+  if (lowerTo.endsWith("@auth.ebrystore.my.id") || lowerTo.endsWith("@auth.ebrystore.com")) {
     return { ok: true, skipped: true, reason: "synthetic-phone-account" };
   }
   if (!to) {

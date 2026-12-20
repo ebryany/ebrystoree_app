@@ -1,5 +1,5 @@
 /**
- * Server Functions Control Plane AI (`https://aisystem.ebrystore.my.id/as/ai`).
+ * Server Functions Control Plane AI (`https://aisystem.ebrystore.com/as/ai`).
  *
  * Seluruh endpoint:
  * - Memakai `requireSupabaseAuth` + `assertPermission()` (otomatis menegakkan cookie HMAC
@@ -390,8 +390,8 @@ const mobilePropagationSchema = z
         apkDownloadUrl: z
           .string()
           .regex(
-            /^https:\/\/app\.ebrystore\.my\.id\/downloads\/[A-Za-z0-9._-]+\.apk$/,
-            "URL APK wajib dari https://app.ebrystore.my.id/downloads/*.apk",
+            /^https:\/\/ebrystore\.com\/downloads\/[A-Za-z0-9._-]+\.apk$/,
+            "URL APK wajib dari https://ebrystore.com/downloads/*.apk",
           ),
       })
       .strict(),

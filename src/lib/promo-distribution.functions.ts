@@ -396,7 +396,7 @@ export const createPromoPostWithTargets = createServerFn({ method: "POST" })
       // Publikasi NYATA langsung ke Teras Ebrystore bila mode = publish_teras_now
       if (data.mode === "publish_teras_now" && t.platform === "teras") {
         const bodyWithLink = safeTargetPath
-          ? `${hydratedCaption}\n\nhttps://app.ebrystore.my.id${safeTargetPath}${
+          ? `${hydratedCaption}\n\nhttps://ebrystore.com${safeTargetPath}${
               data.utm_content ? `?utm_source=teras&utm_content=${encodeURIComponent(data.utm_content)}` : ""
             }`
           : hydratedCaption;

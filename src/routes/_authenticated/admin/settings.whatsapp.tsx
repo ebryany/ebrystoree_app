@@ -378,7 +378,7 @@ function WhatsAppGatewaySettingsPage() {
         deadline_line: "\nBatas waktu bayar: 7 Des 2026, 22.30 WIB",
         status_note: "Menunggu pelunasan QRIS atau Saldo Ebrystore.",
         delivery_content: "",
-        order_url: "https://app.ebrystore.my.id/dashboard/pesanan/8f14e45f-ceea-467a-a8f7-1029384756ab",
+        order_url: "https://ebrystore.com/dashboard/pesanan/8f14e45f-ceea-467a-a8f7-1029384756ab",
       },
       order_cancelled: {
         buyer_name: "Febry",
@@ -392,7 +392,7 @@ function WhatsAppGatewaySettingsPage() {
         status_note:
           'Catatan pembatalan: "Ingin mengganti ke paket varian Pro". Tidak ada dana yang terpotong dari akunmu untuk pesanan ini.',
         delivery_content: "",
-        order_url: "https://app.ebrystore.my.id/dashboard/pesanan/8f14e45f-ceea-467a-a8f7-1029384756ab",
+        order_url: "https://ebrystore.com/dashboard/pesanan/8f14e45f-ceea-467a-a8f7-1029384756ab",
       },
       order_paid: {
         buyer_name: "Febry",
@@ -404,7 +404,7 @@ function WhatsAppGatewaySettingsPage() {
         status_note:
           "Sistem sedang menyiapkan akses produk digitalmu secara otomatis dan akan mengirimkannya ke WhatsApp ini begitu siap.",
         delivery_content: "",
-        order_url: "https://app.ebrystore.my.id/dashboard/pesanan/8f14e45f-ceea-467a-a8f7-1029384756ab",
+        order_url: "https://ebrystore.com/dashboard/pesanan/8f14e45f-ceea-467a-a8f7-1029384756ab",
       },
       digital_ready: {
         buyer_name: "Febry",
@@ -415,7 +415,7 @@ function WhatsAppGatewaySettingsPage() {
         deadline_line: "",
         status_note: "",
         delivery_content: snippet,
-        order_url: "https://app.ebrystore.my.id/dashboard/pesanan/8f14e45f-ceea-467a-a8f7-1029384756ab",
+        order_url: "https://ebrystore.com/dashboard/pesanan/8f14e45f-ceea-467a-a8f7-1029384756ab",
       },
       service_delivered: {
         buyer_name: "Febry",
@@ -426,7 +426,7 @@ function WhatsAppGatewaySettingsPage() {
         deadline_line: "",
         status_note: "",
         delivery_content: "",
-        order_url: "https://app.ebrystore.my.id/dashboard/pesanan/9b24e45f-ceea-467a-a8f7-1029384756cd",
+        order_url: "https://ebrystore.com/dashboard/pesanan/9b24e45f-ceea-467a-a8f7-1029384756cd",
       },
       seller_new_order: {
         buyer_name: "Citra",
@@ -438,7 +438,7 @@ function WhatsAppGatewaySettingsPage() {
         status_note:
           "Tinjau kebutuhan (requirements) pembeli dan mulai pengerjaan sesuai SLA agar dana Rekber lancar dicairkan.",
         delivery_content: "",
-        order_url: "https://app.ebrystore.my.id/seller/jasa-pesanan",
+        order_url: "https://ebrystore.com/seller/jasa-pesanan",
       },
       service_revision: {
         buyer_name: "Citra",
@@ -449,7 +449,7 @@ function WhatsAppGatewaySettingsPage() {
         deadline_line: "",
         status_note: "Kuota revisi terpakai: 1 dari 2. Tenggat pengerjaan: 9 Des 2026, 18.00 WIB.",
         delivery_content: "",
-        order_url: "https://app.ebrystore.my.id/seller/jasa-pesanan",
+        order_url: "https://ebrystore.com/seller/jasa-pesanan",
       },
       order_completed: {
         buyer_name: "Citra",
@@ -460,7 +460,7 @@ function WhatsAppGatewaySettingsPage() {
         deadline_line: "",
         status_note: "",
         delivery_content: "",
-        order_url: "https://app.ebrystore.my.id/seller/keuangan",
+        order_url: "https://ebrystore.com/seller/keuangan",
       },
       topup_paid: {
         buyer_name: "Febry",
@@ -471,7 +471,7 @@ function WhatsAppGatewaySettingsPage() {
         deadline_line: "",
         status_note: "",
         delivery_content: "",
-        order_url: "https://app.ebrystore.my.id/dashboard/saldo",
+        order_url: "https://ebrystore.com/dashboard/saldo",
       },
       po_quoted: {
         buyer_name: "Febry",
@@ -482,7 +482,7 @@ function WhatsAppGatewaySettingsPage() {
         deadline_line: "\nUang muka (DP 30%): *Rp450.000*",
         status_note: "",
         delivery_content: "",
-        order_url: "https://app.ebrystore.my.id/dashboard/po/7c34e45f-ceea-467a-a8f7-1029384756ef",
+        order_url: "https://ebrystore.com/dashboard/po/7c34e45f-ceea-467a-a8f7-1029384756ef",
       },
       refund_completed: {
         buyer_name: "Febry",
@@ -494,7 +494,7 @@ function WhatsAppGatewaySettingsPage() {
         status_note:
           "Terkait pesanan *EBS-20261206-3310* (nomor pengajuan *RFD-20261207-0019*).",
         delivery_content: "",
-        order_url: "https://app.ebrystore.my.id/dashboard/pesanan/8f14e45f-ceea-467a-a8f7-1029384756ab",
+        order_url: "https://ebrystore.com/dashboard/pesanan/8f14e45f-ceea-467a-a8f7-1029384756ab",
       },
     };
 

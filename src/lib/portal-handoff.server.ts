@@ -2,9 +2,9 @@
  * Engine Single-Use Portal Handoff Token (AES-256-GCM + SHA-256 + TTL 30 detik).
  *
  * Keamanan:
- * - Memindahkan sesi autentikasi dari halaman login (`app.ebrystore.my.id` atau antar-portal)
+ * - Memindahkan sesi autentikasi dari halaman login (`ebrystore.com` atau antar-portal)
  *   ke subdomain target (`dash-sysadmin`, `studio-sys`, `syssecurity-system`) TANPA
- *   wildcard cookie `.ebrystore.my.id` (mencegah kebocoran sesi ke `ebrystore.my.id`).
+ *   wildcard cookie `.ebrystore.com` (mencegah kebocoran sesi lintas subdomain).
  * - Hanya kode opaque acak 64-hex yang melewati query string; access_token & refresh_token
  *   tidak pernah muncul di URL, log, atau Referer.
  * - Kode terikat ke `target_host` + `ua_hash`, berlaku 30 detik, dan hangus atomik setelah

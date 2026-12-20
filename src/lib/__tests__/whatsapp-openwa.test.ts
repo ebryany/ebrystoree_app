@@ -116,7 +116,7 @@ describe("OpenWA WhatsApp Gateway (Security, Normalization, Lifecycle & Unique C
         product_name: "UI Kit",
         total: formatWaRupiah(49000),
         status_note: "Sedang disiapkan.",
-        order_url: "https://app.ebrystore.my.id/dashboard/pesanan/123",
+        order_url: "https://ebrystore.com/dashboard/pesanan/123",
       },
       "order.paid:123:user-1",
     );
@@ -134,7 +134,7 @@ describe("OpenWA WhatsApp Gateway (Security, Normalization, Lifecycle & Unique C
         product_name: "Akun Cloud",
         total: "Rp75.000",
         delivery_content: `Login: rina@demo.id\nPassword: ${trickyPassword}`,
-        order_url: "https://app.ebrystore.my.id/dashboard/pesanan/777",
+        order_url: "https://ebrystore.com/dashboard/pesanan/777",
       },
       "digital.ready:777:user-2",
     );
@@ -185,7 +185,7 @@ describe("OpenWA WhatsApp Gateway (Security, Normalization, Lifecycle & Unique C
       expect(built.text).toContain("Batas waktu bayar:");
       expect(built.text).toContain("WIB");
       expect(built.text).toContain(
-        "https://app.ebrystore.my.id/dashboard/pesanan/11111111-2222-3333-4444-555555555555",
+        "https://ebrystore.com/dashboard/pesanan/11111111-2222-3333-4444-555555555555",
       );
       expect(built.text.toLowerCase()).toMatch(/menunggu (pembayaran|pelunasan)/);
       expect(built.text.toLowerCase()).toMatch(/lunasi|selesaikan pembayaran/);
@@ -295,7 +295,7 @@ describe("OpenWA WhatsApp Gateway (Security, Normalization, Lifecycle & Unique C
       );
       expect(manualCancel.text).toContain("Tidak ada dana yang terpotong");
       expect(manualCancel.text).toContain(
-        "https://app.ebrystore.my.id/dashboard/pesanan/55555555-2222-3333-4444-555555555555",
+        "https://ebrystore.com/dashboard/pesanan/55555555-2222-3333-4444-555555555555",
       );
       expect(manualCancel.text).not.toContain("\u2014");
     }
@@ -376,7 +376,7 @@ describe("OpenWA WhatsApp Gateway (Security, Normalization, Lifecycle & Unique C
           product_name: "Template UI",
           amount_due: "Rp25.000",
           deadline_line: "",
-          order_url: "https://app.ebrystore.my.id/dashboard/pesanan/demo",
+          order_url: "https://ebrystore.com/dashboard/pesanan/demo",
         },
         seed,
       );
@@ -391,7 +391,7 @@ describe("OpenWA WhatsApp Gateway (Security, Normalization, Lifecycle & Unique C
             product_name: "Template UI",
             amount_due: "Rp25.000",
             deadline_line: "",
-            order_url: "https://app.ebrystore.my.id/dashboard/pesanan/demo",
+            order_url: "https://ebrystore.com/dashboard/pesanan/demo",
           },
           seed,
         ),
@@ -422,14 +422,14 @@ describe("OpenWA WhatsApp Gateway (Security, Normalization, Lifecycle & Unique C
           cancel_intro: "pembatalan pesanan *Produk Contoh* sudah kami proses sesuai permintaanmu.",
           status_note: "Catatan status pengujian.",
           delivery_content: "File: demo.zip",
-          order_url: "https://app.ebrystore.my.id/dashboard/pesanan/1122",
+          order_url: "https://ebrystore.com/dashboard/pesanan/1122",
         },
         `${meta.event}:entity-1:user-1`,
       );
       expect(rendered).not.toContain("\u2014");
       expect(rendered).not.toContain("{{");
       expect(rendered).not.toMatch(/\{[^{}]+\|[^{}]+\}/);
-      expect(rendered).toContain("https://app.ebrystore.my.id/");
+      expect(rendered).toContain("https://ebrystore.com/");
     }
   });
 

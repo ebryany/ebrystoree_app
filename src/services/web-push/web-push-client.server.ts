@@ -194,7 +194,7 @@ export function readWebPushConfig(): WebPushVapidConfig | null {
   const publicKey = process.env["WEB_PUSH_VAPID_PUBLIC_KEY"]?.trim() ?? "";
   const privateKey = process.env["WEB_PUSH_VAPID_PRIVATE_KEY"]?.trim() ?? "";
   const subject =
-    process.env["WEB_PUSH_VAPID_SUBJECT"]?.trim() || "mailto:support@ebrystore.my.id";
+    process.env["WEB_PUSH_VAPID_SUBJECT"]?.trim() || "mailto:support@ebrystore.com";
   if (!publicKey || !privateKey) return null;
   if (!subject.startsWith("mailto:") && !subject.startsWith("https://")) return null;
 

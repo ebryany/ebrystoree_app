@@ -420,9 +420,9 @@ function AdminPortalLoginPage() {
                 {mfa
                   ? "Masukkan 6 digit kode dari aplikasi autentikator Anda untuk mengaktifkan sesi terverifikasi AAL2."
                   : resolvedTargetPortal === "finance"
-                    ? "Akses terisolasi as-finance-system.ebrystore.my.id dengan keamanan berlapis (Super Admin, Turnstile, Passcode, HMAC, & TOTP AAL2)."
+                    ? "Akses terisolasi as-finance-system.ebrystore.com dengan keamanan berlapis (Super Admin, Turnstile, Passcode, HMAC, & TOTP AAL2)."
                     : resolvedTargetPortal === "trences"
-                      ? "Akses terisolasi trences-system.ebrystore.my.id khusus Super Administrator untuk Pulse Terminal & 100-Rule Anti-Rug Auto-Sniper."
+                      ? "Akses terisolasi trences-system.ebrystore.com khusus Super Administrator untuk Pulse Terminal & 100-Rule Anti-Rug Auto-Sniper."
                       : "Masuk dengan akun operator atau administrator berwenang untuk mengakses panel operasional."}
               </p>
             </motion.div>
@@ -544,7 +544,7 @@ function AdminPortalLoginPage() {
                     setFocusField("idle");
                     validateSingleField("email");
                   }}
-                  placeholder="admin@ebrystore.my.id"
+                  placeholder="admin@ebrystore.com"
                   className={inputClass}
                   aria-invalid={Boolean(fieldErrors.email)}
                   aria-describedby={fieldErrors.email ? "admin-email-error" : undefined}

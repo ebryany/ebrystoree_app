@@ -18,7 +18,7 @@ import {
   testAiImageConnection,
 } from "@/lib/ai-product-image.functions";
 
-const DEFAULT_BASE_URL = "https://router.ebrystore.my.id/v1";
+const DEFAULT_BASE_URL = "https://router.ebrystore.com/v1";
 const DEFAULT_MODELS_TEXT = [
   "cx/gpt-image-2.6-flare",
   "cx/gpt-image-2.5-flare",

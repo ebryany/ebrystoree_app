@@ -337,7 +337,7 @@ function TrencesTerminalLayoutInner() {
           </div>
           <p className="text-xs leading-relaxed text-[var(--trn-ink-muted)]">
             Portal Teras Web3{" "}
-            <code className="trn-mono text-[var(--trn-ink)]">trences-system.ebrystore.my.id</code>{" "}
+            <code className="trn-mono text-[var(--trn-ink)]">trences-system.ebrystore.com</code>{" "}
             mewajibkan sesi Super Admin terverifikasi AAL2.
           </p>
           <div className="mt-5 flex flex-wrap gap-2">

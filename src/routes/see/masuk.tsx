@@ -287,7 +287,7 @@ function HalamanMasukSee() {
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="nama@ebrystore.my.id"
+                    placeholder="nama@ebrystore.com"
                     className="min-h-11 pl-9"
                     required
                   />

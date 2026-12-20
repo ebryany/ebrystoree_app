@@ -35,41 +35,41 @@ afterEach(() => {
   delete process.env.TURNSTILE_HOSTNAMES;
 });
 
-describe("Portal Isolation & Auth Security for aisystem.ebrystore.my.id (/as/ai)", () => {
-  it("isolates aisystem.ebrystore.my.id routing across all 6 portals and prevents path traversal", () => {
-    expect(PORTAL_HOSTS.ai).toBe("aisystem.ebrystore.my.id");
-    expect(portalKindFromHost("aisystem.ebrystore.my.id")).toBe("ai");
-    expect(isIsolatedPortalHost("aisystem.ebrystore.my.id")).toBe(true);
+describe("Portal Isolation & Auth Security for aisystem.ebrystore.com (/as/ai)", () => {
+  it("isolates aisystem.ebrystore.com routing across all 6 portals and prevents path traversal", () => {
+    expect(PORTAL_HOSTS.ai).toBe("aisystem.ebrystore.com");
+    expect(portalKindFromHost("aisystem.ebrystore.com")).toBe("ai");
+    expect(isIsolatedPortalHost("aisystem.ebrystore.com")).toBe(true);
     expect(defaultPathForPortal("ai")).toBe("/as/ai");
     expect(isAiPortalPath("/as/ai")).toBe(true);
     expect(isAiPortalPath("/as/ai/mobile")).toBe(true);
     expect(isAiPortalPath("/as/scale")).toBe(false);
 
-    expect(computePortalHostRedirect("aisystem.ebrystore.my.id", "/")).toBe(
-      "https://aisystem.ebrystore.my.id/as/ai",
+    expect(computePortalHostRedirect("aisystem.ebrystore.com", "/")).toBe(
+      "https://aisystem.ebrystore.com/as/ai",
     );
-    expect(computePortalHostRedirect("aisystem.ebrystore.my.id", "/as/ai/budget")).toBeNull();
-    expect(computePortalHostRedirect("app.ebrystore.my.id", "/as/ai/mobile")).toBe(
-      "https://aisystem.ebrystore.my.id/as/ai/mobile",
+    expect(computePortalHostRedirect("aisystem.ebrystore.com", "/as/ai/budget")).toBeNull();
+    expect(computePortalHostRedirect("ebrystore.com", "/as/ai/mobile")).toBe(
+      "https://aisystem.ebrystore.com/as/ai/mobile",
     );
-    expect(computePortalHostRedirect("dash-sysadmin.ebrystore.my.id", "/as/ai/agents")).toBe(
-      "https://aisystem.ebrystore.my.id/as/ai/agents",
+    expect(computePortalHostRedirect("dash-sysadmin.ebrystore.com", "/as/ai/agents")).toBe(
+      "https://aisystem.ebrystore.com/as/ai/agents",
     );
-    expect(computePortalHostRedirect("aisystem.ebrystore.my.id", "/admin")).toBe(
-      "https://dash-sysadmin.ebrystore.my.id/admin",
+    expect(computePortalHostRedirect("aisystem.ebrystore.com", "/admin")).toBe(
+      "https://dash-sysadmin.ebrystore.com/admin",
     );
-    expect(computePortalHostRedirect("aisystem.ebrystore.my.id", "/katalog")).toBe(
-      "https://app.ebrystore.my.id/katalog",
+    expect(computePortalHostRedirect("aisystem.ebrystore.com", "/katalog")).toBe(
+      "https://ebrystore.com/katalog",
     );
 
     expect(safeTargetPathForPortal("ai", "/as/ai/guardrails")).toBe("/as/ai/guardrails");
     expect(safeTargetPathForPortal("ai", "/as/ai/../../admin")).toBe("/as/ai");
     expect(safeTargetPathForPortal("ai", "//evil.example/as/ai")).toBe("/as/ai");
     expect(
-      isTrustedPortalHandoffUrl("https://aisystem.ebrystore.my.id/as/portal-handoff?code=abc"),
+      isTrustedPortalHandoffUrl("https://aisystem.ebrystore.com/as/portal-handoff?code=abc"),
     ).toBe(true);
     expect(
-      isTrustedPortalHandoffUrl("https://aisystem.ebrystore.my.id.evil.com/as/portal-handoff"),
+      isTrustedPortalHandoffUrl("https://aisystem.ebrystore.com.evil.com/as/portal-handoff"),
     ).toBe(false);
   });
 
@@ -80,8 +80,9 @@ describe("Portal Isolation & Auth Security for aisystem.ebrystore.my.id (/as/ai)
 
   it("includes both scaleproduk and aisystem in Turnstile defaults and blocks /as/* in user next paths", () => {
     const hosts = resolveTurnstileExpectedHostnames();
-    expect(hosts.has("scaleproduk.ebrystore.my.id")).toBe(true);
-    expect(hosts.has("aisystem.ebrystore.my.id")).toBe(true);
+    expect(hosts.has("scaleproduk.ebrystore.com")).toBe(true);
+    expect(hosts.has("aisystem.ebrystore.com")).toBe(true);
+    expect(hosts.has("ebrystore.com")).toBe(true);
 
     for (const blocked of ["/as/ai", "/as/ai/budget", "/as/scale", "/as/see/securityserv", "/as/portal-handoff"]) {
       expect(safeUserNextPath(blocked)).toBeNull();
@@ -97,7 +98,7 @@ describe("Phase 0 Anti-SSRF, Silent URL Fallback & Rate-Limit Sync", () => {
     expect(normalizeAiImageBaseUrl("https://[fc00::1]/v1")).toBeNull();
     expect(normalizeAiImageBaseUrl("https://[fe80::1]/v1")).toBeNull();
     expect(normalizeAiImageBaseUrl("https://100.64.0.10/v1")).toBeNull();
-    expect(normalizeAiImageBaseUrl("https://router.ebrystore.my.id:8443/v1")).toBeNull();
+    expect(normalizeAiImageBaseUrl("https://router.ebrystore.com:8443/v1")).toBeNull();
     expect(normalizeAiImageBaseUrl("https://metadata.internal/v1")).toBeNull();
 
     const rebindLoopback = await verifySafeAiOutboundUrl("https://evil.example/v1", async () => [
@@ -115,10 +116,10 @@ describe("Phase 0 Anti-SSRF, Silent URL Fallback & Rate-Limit Sync", () => {
     ]);
     expect(rebindMappedV4.ok).toBe(false);
 
-    const safePublic = await verifySafeAiOutboundUrl("https://router.ebrystore.my.id/v1", async () => [
+    const safePublic = await verifySafeAiOutboundUrl("https://router.ebrystore.com/v1", async () => [
       { address: "43.156.83.235" },
     ]);
-    expect(safePublic).toEqual({ ok: true, url: "https://router.ebrystore.my.id/v1" });
+    expect(safePublic).toEqual({ ok: true, url: "https://router.ebrystore.com/v1" });
   });
 
   it("fails closed when override baseUrl in testAiRouterConnection is invalid (no silent fallback)", async () => {

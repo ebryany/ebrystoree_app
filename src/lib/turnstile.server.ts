@@ -4,12 +4,12 @@
  * Keamanan:
  * - Secret dibaca HANYA dari `process.env.TURNSTILE_SECRET` (tidak pernah di client/log/DB).
  * - Hostname yang diterima di produksi WAJIB domain produksi (`TURNSTILE_HOSTNAMES`, default
- *   `app.ebrystore.my.id`), tidak pernah mengizinkan `localhost` / `127.0.0.1` di produksi.
+ *   `ebrystore.com` + seluruh subdomain portal), tidak pernah mengizinkan `localhost` / `127.0.0.1` di produksi.
  * - Validasi ketat: `success === true`, `action === expectedAction`, `expectedHostnames.has(hostname)`.
  * - Fail-closed pada error jaringan, HTTP non-2xx, atau JSON tidak valid.
  */
 
-import { NATAGAMESTORE_HOSTS, PORTAL_HOSTS } from "./portal-domains";
+import { LEGACY_PORTAL_HOSTS, NATAGAMESTORE_HOSTS, PORTAL_HOSTS } from "./portal-domains";
 
 export const DEFAULT_TURNSTILE_SITE_KEY = "0x4AAAAAAGgTiqyJfd0jxmGy";
 
@@ -51,7 +51,11 @@ export function resolveTurnstileExpectedHostnames(): Set<string> {
       });
     return new Set(parsed);
   }
-  const prodHosts = [...Object.values(PORTAL_HOSTS), ...NATAGAMESTORE_HOSTS];
+  const prodHosts = [
+    ...Object.values(PORTAL_HOSTS),
+    ...Object.values(LEGACY_PORTAL_HOSTS),
+    ...NATAGAMESTORE_HOSTS,
+  ];
   return new Set(isProd ? prodHosts : ["localhost", "127.0.0.1", ...prodHosts]);
 }
 

@@ -22,7 +22,7 @@ import { formatRupiah } from "./format";
 export type EmailContent = { subject: string; html: string; text: string };
 
 function siteUrl(path: string): string {
-  const base = (process.env["SITE_URL"] ?? "https://app.ebrystore.my.id").replace(/\/$/, "");
+  const base = (process.env["SITE_URL"] ?? "https://ebrystore.com").replace(/\/$/, "");
   return `${base}${path}`;
 }
 

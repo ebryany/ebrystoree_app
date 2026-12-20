@@ -30,7 +30,7 @@ export const DIGIFLAZZ_PRICELIST_COOLDOWN_SECONDS = 305;
 /** IP statis outbound VPS produksi Ebrystore yang didaftarkan di Whitelist IP Digiflazz. */
 export const DIGIFLAZZ_PRODUCTION_VPS_IP = "43.156.83.235";
 
-/** Path endpoint webhook publik Digiflazz di domain utama `app.ebrystore.my.id`. */
+/** Path endpoint webhook publik Digiflazz di domain utama `ebrystore.com`. */
 export const DIGIFLAZZ_WEBHOOK_PUBLIC_PATH = "/api/public/suppliers/webhook/digiflazz";
 
 /** Path target etalase pembeli PPOB yang ditetapkan pemilik untuk Fase 2. */

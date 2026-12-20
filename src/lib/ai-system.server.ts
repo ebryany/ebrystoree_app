@@ -113,7 +113,7 @@ export const DEFAULT_MOBILE_AI_FLAGS: MobileAiFlags = {
 export const DEFAULT_MOBILE_RELEASE_CONFIG: MobileReleaseConfig = {
   latestVersion: "1.4.2",
   minVersion: "1.0.0",
-  apkDownloadUrl: "https://app.ebrystore.my.id/downloads/TerasSosial-v1.4.2-arm64.apk",
+  apkDownloadUrl: "https://ebrystore.com/downloads/TerasSosial-v1.4.2-arm64.apk",
 };
 
 const AI_SYS_CACHE_NS = "ai-sys-cfg";

@@ -86,7 +86,7 @@ export type EmailLayoutInput = {
 };
 
 function defaultLogoUrl(): string {
-  const base = (process.env["SITE_URL"] ?? "https://app.ebrystore.my.id").replace(/\/$/, "");
+  const base = (process.env["SITE_URL"] ?? "https://ebrystore.com").replace(/\/$/, "");
   return `${base}/brand/ebrystore-logo-mark.png`;
 }
 
@@ -334,7 +334,7 @@ export function renderEmail(input: EmailLayoutInput): string {
         <tr>
           <td align="center" style="padding:28px 20px 6px 20px;font-family:${FONT_STACK};font-size:12px;line-height:1.75;color:${EMAIL_COLORS.footerMuted};">
             <div style="font-size:12.5px;font-weight:600;color:${EMAIL_COLORS.footerPrimary};">Ebrystore</div>
-            <div style="padding-top:4px;">Dikirim otomatis untuk aktivitas akunmu di app.ebrystore.my.id</div>
+            <div style="padding-top:4px;">Dikirim otomatis untuk aktivitas akunmu di ebrystore.com</div>
             <div style="padding-top:10px;">
               <a href="${escapeHtml(input.helpUrl)}" style="color:${EMAIL_COLORS.footerPrimary};text-decoration:underline;">Pusat Bantuan</a>
               &nbsp;&middot;&nbsp;

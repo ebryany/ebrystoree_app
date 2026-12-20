@@ -209,14 +209,14 @@ describe("Owner Finance OS — Deterministic Math, Anti-Rug & Security Invariant
     expect(isAdminPortalPath("/as/finance-os")).toBe(false);
     expect(isTrencesPortalPath("/as/trences")).toBe(true);
     expect(isTrencesPortalPath("/as/trences/sniper")).toBe(true);
-    expect(computePortalHostRedirect("app.ebrystore.my.id", "/as/finance-os")).toBe(
-      "https://as-finance-system.ebrystore.my.id/as/finance-os",
+    expect(computePortalHostRedirect("ebrystore.com", "/as/finance-os")).toBe(
+      "https://as-finance-system.ebrystore.com/as/finance-os",
     );
-    expect(computePortalHostRedirect("dash-sysadmin.ebrystore.my.id", "/as/finance-os")).toBe(
-      "https://as-finance-system.ebrystore.my.id/as/finance-os",
+    expect(computePortalHostRedirect("dash-sysadmin.ebrystore.com", "/as/finance-os")).toBe(
+      "https://as-finance-system.ebrystore.com/as/finance-os",
     );
-    expect(computePortalHostRedirect("app.ebrystore.my.id", "/as/trences")).toBe(
-      "https://trences-system.ebrystore.my.id/as/trences",
+    expect(computePortalHostRedirect("ebrystore.com", "/as/trences")).toBe(
+      "https://trences-system.ebrystore.com/as/trences",
     );
 
     const financeNav = adminNav.flatMap((g) => g.items).find((i) => i.to === "/as/finance-os");

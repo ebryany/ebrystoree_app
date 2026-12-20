@@ -106,7 +106,7 @@ export async function sendTelegramSecurityAlert(params: {
     params.ip ? `IP: <code>${escapeHtml(params.ip)}</code>` : null,
     params.endpoint ? `Path: <code>${escapeHtml(params.endpoint.slice(0, 160))}</code>` : null,
     `Waktu: ${escapeHtml(wibTime)} WIB`,
-    `SOC: https://app.ebrystore.my.id/as/see/securityserv`,
+    `SOC: https://syssecurity-system.ebrystore.com/as/see/securityserv`,
   ].filter(Boolean);
 
   try {

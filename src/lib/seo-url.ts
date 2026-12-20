@@ -1,5 +1,5 @@
 /** Domain publik produksi; dipakai untuk og:url, canonical, dan gambar pratinjau. */
-export const SITE_ORIGIN = "https://app.ebrystore.my.id";
+export const SITE_ORIGIN = "https://ebrystore.com";
 
 const CATALOG_PREFIX = "/api/public/catalog-image/";
 

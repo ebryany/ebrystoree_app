@@ -122,7 +122,7 @@ function AiMobilePropagationPage() {
             Path A: Dampak Langsung ke APK v1.4.2 (Zero-APK-Update, TTL 0-15 Detik)
           </legend>
           <p className="mt-1 text-xs text-muted-foreground">
-            Berjalan 100% di sisi server pada api.ebrystore.my.id tanpa memerlukan pengguna mengunduh ulang APK.
+            Berjalan 100% di sisi server pada api.ebrystore.com tanpa memerlukan pengguna mengunduh ulang APK.
           </p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {(
@@ -273,7 +273,7 @@ function AiMobilePropagationPage() {
               className="min-h-11 rounded-lg border border-input bg-background px-3 text-sm font-mono"
             />
             <span className="text-xs text-muted-foreground">
-              Wajib menggunakan origin resmi https://app.ebrystore.my.id/downloads/*.apk.
+              Wajib menggunakan origin resmi https://ebrystore.com/downloads/*.apk.
             </span>
           </div>
         </fieldset>

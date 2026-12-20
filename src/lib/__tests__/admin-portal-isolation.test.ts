@@ -112,11 +112,11 @@ describe("User Login Isolation — Redirect & Header Hardening", () => {
     try {
       const { default: handler } = await import("@/server");
       for (const path of ["/as/feb/auth/admin", "/admin", "/admin/orders"]) {
-        const res = await handler.fetch(new Request(`https://app.ebrystore.my.id${path}`), {}, {});
+        const res = await handler.fetch(new Request(`https://ebrystore.com${path}`), {}, {});
         expect(res.headers.get("X-Robots-Tag")).toBe("noindex, nofollow, noarchive");
         expect(res.headers.get("Cache-Control")).toContain("no-store");
       }
-      const home = await handler.fetch(new Request("https://app.ebrystore.my.id/"), {}, {});
+      const home = await handler.fetch(new Request("https://ebrystore.com/"), {}, {});
       expect(home.headers.get("X-Robots-Tag")).toBeNull();
     } finally {
       vi.doUnmock("@tanstack/react-start/server-entry");

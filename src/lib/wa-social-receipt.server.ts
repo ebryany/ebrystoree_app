@@ -124,7 +124,7 @@ export async function renderSocialReceiptCardJpeg(input: {
 
   <rect x="130" y="${metaTop + 340}" width="820" height="120" rx="22" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="2" />
   <text x="164" y="${metaTop + 392}" font-family="DejaVu Sans, Arial, sans-serif" font-size="24" font-weight="700" fill="#0F3D39">Belanja produk digital &amp; jasa aman pakai rekber</text>
-  <text x="164" y="${metaTop + 432}" font-family="DejaVu Sans, Arial, sans-serif" font-size="24" fill="#475569">app.ebrystore.my.id  |  Order cepat via WhatsApp</text>
+  <text x="164" y="${metaTop + 432}" font-family="DejaVu Sans, Arial, sans-serif" font-size="24" fill="#475569">ebrystore.com  |  Order cepat via WhatsApp</text>
 </svg>`;
 
   const sharpMod = await import("sharp");
@@ -467,7 +467,7 @@ export async function enqueueSocialReceiptForOrder(orderId: string): Promise<voi
   }
 
   const publicImageUrl = `${SITE_ORIGIN}/api/public/catalog-image/${storagePath}`;
-  const caption = `Transaksi lunas ${productTitlePublic} (${orderNumberMasked}) via ${channelLabel}. Order aman dengan rekber di app.ebrystore.my.id.`;
+  const caption = `Transaksi lunas ${productTitlePublic} (${orderNumberMasked}) via ${channelLabel}. Order aman dengan rekber di ebrystore.com.`;
 
   const initialStatus = quotaSkipped
     ? "skipped_quota"

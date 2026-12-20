@@ -216,7 +216,7 @@ export async function renderLightStudioBannerJpeg(input: {
   <rect x="148" y="${ctaY + 20}" width="64" height="64" rx="32" fill="#C6F432" />
   <text x="180" y="${ctaY + 62}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="30" font-weight="800" fill="#0A0A0B">→</text>
   <text x="236" y="${ctaY + 52}" font-family="DejaVu Sans, Arial, sans-serif" font-size="27" font-weight="700" fill="#FFFFFF">${escapeXml(stripEmDash(input.ctaText).slice(0, 38))}</text>
-  <text x="236" y="${ctaY + 84}" font-family="DejaVu Sans, Arial, sans-serif" font-size="20" font-weight="500" fill="#A1A6B0">app.ebrystore.my.id</text>
+  <text x="236" y="${ctaY + 84}" font-family="DejaVu Sans, Arial, sans-serif" font-size="20" font-weight="500" fill="#A1A6B0">ebrystore.com</text>
 </svg>`;
 
   const sharpMod = await import("sharp");
@@ -317,7 +317,7 @@ export async function generateLightStudioAiBannerJpeg(input: {
   <line x1="0" y1="${stripY}" x2="${width}" y2="${stripY}" stroke="#E5E5E0" stroke-width="2" />
   <rect x="72" y="${stripY + 34}" width="16" height="16" rx="4" fill="#C6F432" />
   <text x="100" y="${stripY + 48}" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="800" fill="#0A0A0B" letter-spacing="1">EBRYSTORE</text>
-  <text x="${width - 72}" y="${stripY + 48}" text-anchor="end" font-family="DejaVu Sans, Arial, sans-serif" font-size="20" font-weight="600" fill="#52565E">app.ebrystore.my.id</text>
+  <text x="${width - 72}" y="${stripY + 48}" text-anchor="end" font-family="DejaVu Sans, Arial, sans-serif" font-size="20" font-weight="600" fill="#52565E">ebrystore.com</text>
   ${headlineOverlay}
   <text x="72" y="${height - 32}" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="600" fill="#3F434A">${escapeXml(stripEmDash(input.ctaText).slice(0, 56))}</text>
 </svg>`;
@@ -459,7 +459,7 @@ export async function executeMarketingSkillsPipeline(input: {
   // Skill 2: Multi-Channel Copywriter (9Router + fallback deterministik)
   const copySkill = skillMap.get("marketing_copywriter");
   const aiSystemPrompt = [
-    `Kamu adalah Founder Marketing Copywriter untuk Ebrystore (Founder: Febryanus Tambing, website: https://app.ebrystore.my.id).`,
+    `Kamu adalah Founder Marketing Copywriter untuk Ebrystore (Founder: Febryanus Tambing, website: https://ebrystore.com).`,
     copySkill?.system_instruction ??
       "Tulis copy Bahasa Indonesia alami, lugas, gaya SaaS modern tanpa em-dash dan tanpa hiperbola AI.",
     `Kembalikan HANYA JSON object valid dengan kunci persis:`,
@@ -470,10 +470,10 @@ export async function executeMarketingSkillsPipeline(input: {
     `  "banner_subheadline": "subheadline 8-14 kata",`,
     `  "banner_bullets": ["poin 1 maks 34 char", "poin 2 maks 34 char", "poin 3 maks 34 char"],`,
     `  "cta_text": "CTA singkat maks 34 char",`,
-    `  "story_wa": "caption 1-2 kalimat singkat untuk Story WhatsApp + link app.ebrystore.my.id",`,
+    `  "story_wa": "caption 1-2 kalimat singkat untuk Story WhatsApp + link ebrystore.com",`,
     `  "instagram": "caption Instagram informatif 3-5 baris + 4 hashtag relevan",`,
     `  "linkedin": "postingan Founder LinkedIn 2-3 paragraf profesional, autentik, tanpa klise AI",`,
-    `  "twitter": "post X/Twitter ringkas maksimal 240 karakter + app.ebrystore.my.id",`,
+    `  "twitter": "post X/Twitter ringkas maksimal 240 karakter + ebrystore.com",`,
     `  "teras": "postingan komunitas Teras hangat dan langsung ke manfaat maksimal 360 karakter"`,
     `}`,
   ].join("\n");
@@ -533,21 +533,21 @@ export async function executeMarketingSkillsPipeline(input: {
           ],
     cta_text: stripEmDash(aiOut?.cta_text || "Coba langsung di Ebrystore").slice(0, 44),
     story_wa: stripEmDash(
-      aiOut?.story_wa || `${scrubbedBrief}\nCek langsung di https://app.ebrystore.my.id`,
+      aiOut?.story_wa || `${scrubbedBrief}\nCek langsung di https://ebrystore.com`,
     ),
     instagram: stripEmDash(
       aiOut?.instagram ||
-        `${scrubbedBrief}\n\nBelanja produk digital, jasa Escrow, dan TerasPPOB 24 jam di app.ebrystore.my.id.\n#Ebrystore #ProdukDigital #SaaSIndonesia`,
+        `${scrubbedBrief}\n\nBelanja produk digital, jasa Escrow, dan TerasPPOB 24 jam di ebrystore.com.\n#Ebrystore #ProdukDigital #SaaSIndonesia`,
     ),
     linkedin: stripEmDash(
       aiOut?.linkedin ||
-        `Update terbaru dari pembangunan Ebrystore:\n\n${scrubbedBrief}\n\nFokus kami tetap sederhana: bikin transaksi produk digital, jasa, dan PPOB berjalan otomatis dengan perlindungan Escrow yang jelas.\n\nCoba live di https://app.ebrystore.my.id`,
+        `Update terbaru dari pembangunan Ebrystore:\n\n${scrubbedBrief}\n\nFokus kami tetap sederhana: bikin transaksi produk digital, jasa, dan PPOB berjalan otomatis dengan perlindungan Escrow yang jelas.\n\nCoba live di https://ebrystore.com`,
     ),
     twitter: stripEmDash(
-      aiOut?.twitter || `${scrubbedBrief.slice(0, 185)} -> https://app.ebrystore.my.id`,
+      aiOut?.twitter || `${scrubbedBrief.slice(0, 185)} -> https://ebrystore.com`,
     ).slice(0, 275),
     teras: stripEmDash(
-      aiOut?.teras || `${scrubbedBrief}\n\nLihat detail & coba langsung di https://app.ebrystore.my.id`,
+      aiOut?.teras || `${scrubbedBrief}\n\nLihat detail & coba langsung di https://ebrystore.com`,
     ).slice(0, 480),
   };
 
@@ -887,7 +887,7 @@ export async function generateOutreachPitchForLead(input: {
     `{`,
     `  "research_angle": "1-2 kalimat alasan relevansi Ebrystore dengan fokus penerima",`,
     `  "email_subject": "subjek sopan 5-9 kata tanpa huruf kapital semua",`,
-    `  "email_body": "isi email personal 115-165 kata, plain text rapi, sertakan demo https://app.ebrystore.my.id, link pitch deck bila ada, CTA ringan 15 menit, dan tutup dengan kalimat: Jika belum sesuai fokus Anda saat ini, cukup balas 'skip'.",`,
+    `  "email_body": "isi email personal 115-165 kata, plain text rapi, sertakan demo https://ebrystore.com, link pitch deck bila ada, CTA ringan 15 menit, dan tutup dengan kalimat: Jika belum sesuai fokus Anda saat ini, cukup balas 'skip'.",`,
     `  "followup_1_body": "follow-up 1 (Hari +3) singkat 50-80 kata sopan di thread sama + opsi balas 'skip'",`,
     `  "followup_2_body": "follow-up terakhir (Hari +7) sangat singkat 40-65 kata sopan menutup loop + opsi balas 'skip'"`,
     `}`,
@@ -931,12 +931,12 @@ export async function generateOutreachPitchForLead(input: {
 
   const body = stripEmDash(
     aiOut?.email_body ||
-      `Halo ${lead.full_name},\n\nPerkenalkan, saya ${campaign.sender_name}, ${campaign.sender_role}. Saya melihat fokus ${lead.company || "tim Anda"} di bidang ${lead.focus_thesis || "teknologi dan produk digital"}, dan ingin berbagi singkat tentang Ebrystore.\n\nEbrystore (https://app.ebrystore.my.id) adalah ekosistem marketplace produk digital, jasa ber-Escrow otomatis, komunitas kreator Teras, serta TerasPPOB 24 jam dengan pembayaran QRIS otomatis (termasuk kanal QRIS UMI 0% biaya).${deckLine}${calLine}\n\nBoleh saya kirimkan ringkasan 1 halaman atau berdiskusi singkat 15 menit minggu ini untuk melihat potensi kolaborasi investasi/proyek?\n\nJika belum sesuai fokus Anda saat ini, cukup balas 'skip'.\n\nSalam,\n${campaign.sender_name}\n${campaign.sender_role}`,
+      `Halo ${lead.full_name},\n\nPerkenalkan, saya ${campaign.sender_name}, ${campaign.sender_role}. Saya melihat fokus ${lead.company || "tim Anda"} di bidang ${lead.focus_thesis || "teknologi dan produk digital"}, dan ingin berbagi singkat tentang Ebrystore.\n\nEbrystore (https://ebrystore.com) adalah ekosistem marketplace produk digital, jasa ber-Escrow otomatis, komunitas kreator Teras, serta TerasPPOB 24 jam dengan pembayaran QRIS otomatis (termasuk kanal QRIS UMI 0% biaya).${deckLine}${calLine}\n\nBoleh saya kirimkan ringkasan 1 halaman atau berdiskusi singkat 15 menit minggu ini untuk melihat potensi kolaborasi investasi/proyek?\n\nJika belum sesuai fokus Anda saat ini, cukup balas 'skip'.\n\nSalam,\n${campaign.sender_name}\n${campaign.sender_role}`,
   );
 
   const followup1 = stripEmDash(
     aiOut?.followup_1_body ||
-      `Halo ${lead.full_name},\n\nIzin menindaklanjuti singkat email saya sebelumnya terkait Ebrystore (https://app.ebrystore.my.id). Kalau Anda berkenan melihat demo live atau ringkasan singkatnya, saya siap menyesuaikan waktu 15 menit.${calLine}\n\nJika belum sesuai fokus Anda saat ini, cukup balas 'skip'.\n\nTerima kasih,\n${campaign.sender_name}`,
+      `Halo ${lead.full_name},\n\nIzin menindaklanjuti singkat email saya sebelumnya terkait Ebrystore (https://ebrystore.com). Kalau Anda berkenan melihat demo live atau ringkasan singkatnya, saya siap menyesuaikan waktu 15 menit.${calLine}\n\nJika belum sesuai fokus Anda saat ini, cukup balas 'skip'.\n\nTerima kasih,\n${campaign.sender_name}`,
   );
 
   const followup2 = stripEmDash(
