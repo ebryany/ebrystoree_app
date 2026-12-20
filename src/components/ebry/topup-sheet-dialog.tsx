@@ -44,10 +44,11 @@ function supportsTopLayerExit(): boolean {
 }
 
 /**
- * Pop-Up Isi Saldo Ebrystore (Precision SaaS Vault + Native `<dialog>` Top Layer):
+ * Pop-Up Isi Saldo Ebrystore (Precision SaaS Adaptif + Native `<dialog>` Top Layer):
  * - Mobile: bottom sheet halus (`rounded-t-[26px]`) dengan single tactile handle.
  * - Desktop (`sm+`): modal terpusat berbingkai tajam (`sm:inset-0 sm:my-auto sm:rounded-2xl`).
- * - Header Obsidian Balance Vault menampilkan Saldo Aktif, Proyeksi Saldo live, dan strip aplikasi QRIS resmi.
+ * - Header terang adaptif (`bg-surface/75`, tanpa blok hitam di Light Mode) menampilkan Saldo Aktif,
+ *   Proyeksi Saldo live, dan strip aplikasi QRIS resmi.
  * - Menerapkan `closedby="any"` + fallback pointer light-dismiss + `overscroll-contain` (`modern-web-guidance: dialog`).
  * - Menampilkan `TopUpReceiptTicket` langsung di dalam dialog saat top-up berhasil.
  */
@@ -180,10 +181,10 @@ export function TopupBottomSheet({
             </div>
           ) : (
             <>
-              {/* Obsidian Balance Vault Header */}
-              <div className="relative bg-[#08090A] px-5 pb-4.5 pt-3.5 text-[#FBFBFA] sm:px-6 sm:pt-5">
+              {/* Clean Precision Balance Header (terang adaptif, tanpa blok hitam) */}
+              <div className="relative border-b border-border/80 bg-surface/75 px-5 pb-4.5 pt-3.5 text-foreground sm:px-6 sm:pt-5">
                 <div
-                  className="mx-auto mb-3 h-1 w-9 rounded-full bg-white/25 sm:hidden"
+                  className="mx-auto mb-3 h-1 w-9 rounded-full bg-border sm:hidden"
                   aria-hidden="true"
                 />
 
@@ -191,35 +192,37 @@ export function TopupBottomSheet({
                   type="button"
                   onClick={() => void requestClose()}
                   aria-label="Tutup panel isi saldo"
-                  className="ios-press absolute right-4 top-3.5 grid size-9 place-items-center rounded-full border border-white/15 bg-white/[0.06] text-white/75 transition-colors hover:bg-white/[0.12] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6F432] sm:right-5 sm:top-4.5"
+                  className="ios-press absolute right-4 top-3.5 grid size-9 place-items-center rounded-full border border-border/80 bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:right-5 sm:top-4.5"
                 >
                   <X className="size-4" aria-hidden="true" />
                 </button>
 
                 <div className="pr-11">
-                  <p className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#C6F432]">
+                  <p className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#3B6300] dark:text-[#C6F432]">
                     <WalletIcon className="size-3.5" aria-hidden="true" />
                     <span>Saldo Ebrystore</span>
                   </p>
                   <h1
                     id={titleId}
-                    className="mt-1 font-display text-[20px] font-bold tracking-[-0.025em] text-[#FBFBFA] sm:text-[21px]"
+                    className="mt-1 font-display text-[20px] font-bold tracking-[-0.025em] text-foreground sm:text-[21px]"
                   >
                     Isi Saldo Instan
                   </h1>
                 </div>
 
-                {/* Live Balance Vault Summary */}
-                <div className="mt-3.5 grid grid-cols-2 gap-2 rounded-xl border border-white/12 bg-white/[0.04] p-3">
+                {/* Live Balance Summary */}
+                <div className="mt-3.5 grid grid-cols-2 gap-2 rounded-xl border border-border/85 bg-card p-3 shadow-2xs">
                   <div className="min-w-0">
-                    <p className="text-[10.5px] font-medium text-white/60">Saldo aktif</p>
-                    <p className="mt-0.5 truncate font-display text-[16px] font-bold tabular-nums text-[#FBFBFA]">
+                    <p className="text-[10.5px] font-medium text-muted-foreground">Saldo aktif</p>
+                    <p className="mt-0.5 truncate font-display text-[16px] font-bold tabular-nums text-foreground">
                       {typeof balance === "number" ? formatRupiah(balance) : "Rp 0"}
                     </p>
                   </div>
-                  <div className="min-w-0 border-l border-white/10 pl-3">
-                    <p className="text-[10.5px] font-medium text-white/60">Estimasi setelah isi</p>
-                    <p className="mt-0.5 truncate font-display text-[16px] font-bold tabular-nums text-[#C6F432]">
+                  <div className="min-w-0 border-l border-border/80 pl-3">
+                    <p className="text-[10.5px] font-medium text-muted-foreground">
+                      Estimasi setelah isi
+                    </p>
+                    <p className="mt-0.5 truncate font-display text-[16px] font-bold tabular-nums text-[#3B6300] dark:text-[#C6F432]">
                       {projectedBalance !== null
                         ? formatRupiah(projectedBalance)
                         : selectedAmount >= 10_000
@@ -230,12 +233,18 @@ export function TopupBottomSheet({
                 </div>
 
                 {/* Strip aplikasi QRIS resmi self-hosted */}
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/65">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
                   <span className="inline-flex items-center gap-1.5">
-                    <ShieldCheckIcon className="size-3.5 shrink-0 text-[#C6F432]" aria-hidden="true" />
+                    <ShieldCheckIcon
+                      className="size-3.5 shrink-0 text-[#3B6300] dark:text-[#C6F432]"
+                      aria-hidden="true"
+                    />
                     <span>Otomatis masuk via QRIS</span>
                   </span>
-                  <div className="flex items-center gap-1.5" aria-label="Mendukung DANA, OVO, GoPay, dan ShopeePay">
+                  <div
+                    className="flex items-center gap-1.5"
+                    aria-label="Mendukung DANA, OVO, GoPay, dan ShopeePay"
+                  >
                     {TOPUP_APP_STRIP.map((app) => (
                       <img
                         key={app.name}
@@ -245,7 +254,7 @@ export function TopupBottomSheet({
                         height={18}
                         loading="lazy"
                         decoding="async"
-                        className="size-[18px] rounded-[5px] bg-white object-contain ring-1 ring-white/15"
+                        className="size-[18px] rounded-[5px] border border-border/70 bg-white object-contain"
                       />
                     ))}
                   </div>

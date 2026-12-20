@@ -2,6 +2,13 @@
 
 ## Belum dirilis
 
+### Penyempurnaan Pop-Up Isi Saldo Adaptif Terang Tanpa Blok Hitam (`ebrystore-20261221-02`)
+
+- **Pop-Up Isi Saldo Adaptif ([topup-sheet-dialog.tsx](src/components/ebry/topup-sheet-dialog.tsx), [topup-panel.tsx](src/components/ebry/topup-panel.tsx), [wave1-home-teras-ui-redesign.test.ts](src/lib/__tests__/wave1-home-teras-ui-redesign.test.ts))**:
+  - Mengubah header pop-up *Isi Saldo Instan* dari `bg-[#08090A]` ke permukaan terang adaptif (`bg-surface/75` + kartu saldo `bg-card` + aksen `#3B6300` / `#C6F432`), serta mengganti state terpilih preset nominal dan metode pembayaran dari blok hitam `#0A0A0B` ke tint soft-lime (`bg-[#C6F432]/28`, `border-[#3B6300]`) agar serasi di Light Mode dan tetap konsisten di Dark Mode.
+- **Verifikasi & Status Rilis**:
+  - Vitest 2/2 suite 18/18 tes lulus ([wave1-home-teras-ui-redesign.test.ts](src/lib/__tests__/wave1-home-teras-ui-redesign.test.ts), [notifications-separation.test.ts](src/lib/__tests__/notifications-separation.test.ts)), build Nitro bersih di detached worktree (`NITRO_PRESET=node-server`), push ke GitHub `origin/main`, dan deploy VPS rilis `ebrystore-20261221-02`.
+
 ### Wave 1 Home Hero Payment App Icons, Redesign Story Tray & Pop-Up Isi Saldo Precision SaaS, Keranjang di Sidebar Teras, Ikon Ebry Precision Duotone & Pembaruan 13 Skill (`ebrystore-20261221-01`)
 
 - **Ikon Aplikasi Pembayaran Resmi Home Hero ([hero.tsx](src/components/home/hero.tsx), [hero.test.tsx](src/components/home/hero.test.tsx), [public/images/payments/](public/images/payments))**:

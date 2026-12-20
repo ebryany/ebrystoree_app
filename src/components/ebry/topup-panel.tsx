@@ -420,7 +420,7 @@ export function TopupPanel({
           <label
             htmlFor={amountInputId}
             className={cn(
-              "flex items-center gap-2 rounded-2xl border-2 bg-surface/60 px-4 py-3 transition-colors focus-within:border-[#0A0A0B] focus-within:bg-background dark:focus-within:border-[#C6F432]",
+              "flex items-center gap-2 rounded-2xl border-2 bg-surface/60 px-4 py-3 transition-colors focus-within:border-[#3B6300] focus-within:bg-background dark:focus-within:border-[#C6F432]",
               amountTooLow || amountTooHigh ? "border-destructive/75" : "border-border/80",
             )}
           >
@@ -452,7 +452,7 @@ export function TopupPanel({
                   className={cn(
                     "ios-press relative flex min-h-11 items-center justify-center gap-1.5 rounded-xl border-2 px-2 text-[13px] font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     selected
-                      ? "border-[#0A0A0B] bg-[#0A0A0B] text-[#FBFBFA] dark:border-[#C6F432] dark:bg-[#C6F432]/15 dark:text-[#C6F432]"
+                      ? "border-[#3B6300] bg-[#C6F432]/28 text-[#0A0A0B] dark:border-[#C6F432] dark:bg-[#C6F432]/18 dark:text-[#C6F432]"
                       : "border-border/80 bg-card text-foreground hover:border-foreground/30 hover:bg-surface",
                   )}
                 >
@@ -545,7 +545,7 @@ export function TopupPanel({
                     className={cn(
                       "flex min-h-[60px] w-full items-center gap-3 rounded-2xl border-2 px-3.5 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       selected
-                        ? "border-[#0A0A0B] bg-surface/75 dark:border-[#C6F432] dark:bg-[#C6F432]/[0.07]"
+                        ? "border-[#3B6300] bg-[#C6F432]/14 dark:border-[#C6F432] dark:bg-[#C6F432]/[0.08]"
                         : "border-border/80 bg-card hover:border-foreground/25 hover:bg-surface/50",
                     )}
                   >
@@ -553,7 +553,7 @@ export function TopupPanel({
                       className={cn(
                         "grid size-10 shrink-0 place-items-center rounded-xl transition-colors",
                         selected
-                          ? "bg-[#0A0A0B] text-[#C6F432] dark:bg-[#C6F432] dark:text-[#08090A]"
+                          ? "bg-[#C6F432]/35 text-[#2E4D00] dark:bg-[#C6F432] dark:text-[#08090A]"
                           : "bg-surface text-foreground/80",
                       )}
                       aria-hidden="true"
@@ -570,7 +570,7 @@ export function TopupPanel({
                           className={cn(
                             "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold",
                             isZeroFee
-                              ? "bg-[#C6F432]/25 text-[#2E4D00] dark:bg-[#C6F432]/20 dark:text-[#C6F432]"
+                              ? "bg-[#C6F432]/30 text-[#2E4D00] dark:bg-[#C6F432]/20 dark:text-[#C6F432]"
                               : opt.badge === "Instan"
                                 ? "bg-foreground/[0.07] text-foreground dark:bg-white/10"
                                 : "bg-muted text-muted-foreground",
@@ -589,7 +589,7 @@ export function TopupPanel({
                       className={cn(
                         "grid size-5 shrink-0 place-items-center rounded-full border-2 transition-colors",
                         selected
-                          ? "border-[#0A0A0B] bg-[#0A0A0B] text-[#C6F432] dark:border-[#C6F432] dark:bg-[#C6F432] dark:text-[#08090A]"
+                          ? "border-[#3B6300] bg-[#C6F432] text-[#08090A] dark:border-[#C6F432] dark:bg-[#C6F432] dark:text-[#08090A]"
                           : "border-border bg-background",
                       )}
                     >

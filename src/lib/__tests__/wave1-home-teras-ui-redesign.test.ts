@@ -61,7 +61,7 @@ describe("Wave 1: Home Hero Official Payment Icons, Teras Precision UI, Top-Up V
     expect(composerSrc).not.toContain("\u2014");
   });
 
-  it("redesigned Pop-Up Isi Saldo with Obsidian Balance Vault, Top Layer overscroll containment, and constant-border choice cards", () => {
+  it("redesigned Pop-Up Isi Saldo with adaptive light-safe Balance Header, Top Layer overscroll containment, and constant-border choice cards", () => {
     const sheetSrc = readRel("src/components/ebry/topup-sheet-dialog.tsx");
     const panelSrc = readRel("src/components/ebry/topup-panel.tsx");
 
@@ -71,7 +71,8 @@ describe("Wave 1: Home Hero Official Payment Icons, Teras Precision UI, Top-Up V
     expect(sheetSrc).toContain("overscroll-contain");
     expect(sheetSrc).toContain("backdrop:overscroll-contain");
     expect(sheetSrc).toContain("sm:my-auto");
-    expect(sheetSrc).toContain("bg-[#08090A]");
+    expect(sheetSrc).toContain("bg-surface/75");
+    expect(sheetSrc).not.toContain("bg-[#08090A]");
     expect(sheetSrc).toContain("Estimasi setelah isi");
     expect(sheetSrc).toContain("/images/payments/dana.webp");
     expect(sheetSrc).toContain("/images/payments/shopeepay.webp");
