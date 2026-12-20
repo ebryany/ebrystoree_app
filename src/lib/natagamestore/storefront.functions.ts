@@ -1193,3 +1193,172 @@ export const logoutNataMemberFn = createServerFn({ method: "POST" }).handler(asy
   await clearNataMemberSession();
   return { ok: true as const };
 });
+
+function mapArticleRow(a: any): NataArticleItem {
+  return {
+    id: String(a.id),
+    slug: String(a.slug),
+    title: String(a.title),
+    excerpt: String(a.excerpt ?? ""),
+    content: String(a.content ?? ""),
+    category: String(a.category || "Panduan"),
+    game_name: String(a.game_name || "Gaming"),
+    cover_url: String(a.cover_url ?? ""),
+    accent_hex: String(a.accent_hex || "#E11D48"),
+    published_at: String(a.published_at ?? a.created_at ?? new Date().toISOString()),
+  };
+}
+
+function mapTournamentRow(t: any): NataTournamentItem {
+  return {
+    id: String(t.id),
+    slug: String(t.slug),
+    title: String(t.title),
+    game_name: String(t.game_name),
+    game_slug: String(t.game_slug || "mlbb"),
+    prize_pool: String(t.prize_pool ?? ""),
+    max_teams: Number(t.max_teams ?? 16),
+    registered_teams: Number(t.registered_teams ?? 0),
+    schedule_label: String(t.schedule_label ?? ""),
+    cover_url: String(t.cover_url ?? ""),
+    accent_hex: String(t.accent_hex || "#E11D48"),
+    status: (t.status === "ongoing" || t.status === "closed" ? t.status : "open") as
+      | "open"
+      | "ongoing"
+      | "closed",
+  };
+}
+
+/** Daftar seluruh artikel aktif NataGamestore untuk halaman penuh `/artikel`. */
+export const listNataArticlesPublic = createServerFn({ method: "GET" }).handler(async () => {
+  const [{ supabaseAdmin }, { loadNataBrandSettingsServer }] = await Promise.all([
+    import("@/integrations/supabase/client.server"),
+    import("./brand.server"),
+  ]);
+  const sb = supabaseAdmin as any;
+  const [brand, articlesRes] = await Promise.all([
+    loadNataBrandSettingsServer(),
+    sb
+      .from("nata_articles")
+      .select("*")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true })
+      .order("published_at", { ascending: false })
+      .limit(50),
+  ]);
+  return {
+    brand,
+    articles: (articlesRes.data ?? []).map(mapArticleRow) as NataArticleItem[],
+  };
+});
+
+/** Detail 1 artikel + artikel terkait + game rekomendasi untuk halaman penuh `/artikel/$slug`. */
+export const getNataArticleBySlug = createServerFn({ method: "GET" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        slug: z.string().trim().min(1).max(120).regex(/^[a-z0-9-]+$/),
+      })
+      .strict()
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const [{ supabaseAdmin }, { loadNataBrandSettingsServer }] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("./brand.server"),
+    ]);
+    const sb = supabaseAdmin as any;
+    const [brand, artRes, relRes, gamesRes] = await Promise.all([
+      loadNataBrandSettingsServer(),
+      sb
+        .from("nata_articles")
+        .select("*")
+        .eq("slug", data.slug)
+        .eq("is_active", true)
+        .maybeSingle(),
+      sb
+        .from("nata_articles")
+        .select("*")
+        .eq("is_active", true)
+        .neq("slug", data.slug)
+        .order("sort_order", { ascending: true })
+        .order("published_at", { ascending: false })
+        .limit(4),
+      sb
+        .from("nata_games")
+        .select("id, slug, name, category, cover_url, accent_hex")
+        .eq("is_active", true)
+        .eq("is_popular", true)
+        .order("sort_order", { ascending: true })
+        .limit(4),
+    ]);
+
+    if (!artRes.data) {
+      return { found: false as const, brand };
+    }
+
+    return {
+      found: true as const,
+      brand,
+      article: mapArticleRow(artRes.data),
+      related: (relRes.data ?? []).map(mapArticleRow) as NataArticleItem[],
+      quickGames: (gamesRes.data ?? []).map((g: any) => ({
+        slug: String(g.slug),
+        name: String(g.name),
+        category: g.category as NataGameItem["category"],
+        cover_url: String(g.cover_url ?? ""),
+        accent_hex: String(g.accent_hex || "#E11D48"),
+      })) as Array<{
+        slug: string;
+        name: string;
+        category: NataGameItem["category"];
+        cover_url: string;
+        accent_hex: string;
+      }>,
+    };
+  });
+
+/** Detail 1 turnamen komunitas untuk halaman penuh `/turnamen/$slug` (non-popup). */
+export const getNataTournamentBySlug = createServerFn({ method: "GET" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        slug: z.string().trim().min(1).max(120).regex(/^[a-z0-9-]+$/),
+      })
+      .strict()
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const [{ supabaseAdmin }, { loadNataBrandSettingsServer }] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("./brand.server"),
+    ]);
+    const sb = supabaseAdmin as any;
+    const [brand, trnRes, othersRes] = await Promise.all([
+      loadNataBrandSettingsServer(),
+      sb
+        .from("nata_tournaments")
+        .select("*")
+        .eq("slug", data.slug)
+        .eq("is_active", true)
+        .maybeSingle(),
+      sb
+        .from("nata_tournaments")
+        .select("*")
+        .eq("is_active", true)
+        .neq("slug", data.slug)
+        .order("sort_order", { ascending: true })
+        .limit(4),
+    ]);
+
+    if (!trnRes.data) {
+      return { found: false as const, brand };
+    }
+
+    return {
+      found: true as const,
+      brand,
+      tournament: mapTournamentRow(trnRes.data),
+      others: (othersRes.data ?? []).map(mapTournamentRow) as NataTournamentItem[],
+    };
+  });

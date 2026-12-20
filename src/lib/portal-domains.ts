@@ -58,6 +58,11 @@ export function isNataGamestoreAllowedPath(pathname: string): boolean {
     lower === "/" ||
     lower === "/lacak" ||
     lower === "/daftar-harga" ||
+    lower === "/masuk" ||
+    lower === "/artikel" ||
+    lower.startsWith("/artikel/") ||
+    lower === "/turnamen" ||
+    lower.startsWith("/turnamen/") ||
     lower === "/admin" ||
     lower.startsWith("/admin/") ||
     lower === "/topup" ||
@@ -79,7 +84,8 @@ export function isNataGamestoreAllowedPath(pathname: string): boolean {
     lower === "/robots.txt" ||
     lower === "/sitemap.xml" ||
     lower === "/manifest.webmanifest" ||
-    lower.startsWith("/icons/")
+    lower.startsWith("/icons/") ||
+    lower.startsWith("/images/nata-games/")
   );
 }
 

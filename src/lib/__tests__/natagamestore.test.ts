@@ -41,6 +41,11 @@ describe("NataGamestore white-label host & path isolation", () => {
     expect(isNataGamestoreAllowedPath("/invoice/NATA-261220-AB12CD")).toBe(true);
     expect(isNataGamestoreAllowedPath("/lacak")).toBe(true);
     expect(isNataGamestoreAllowedPath("/daftar-harga")).toBe(true);
+    expect(isNataGamestoreAllowedPath("/masuk")).toBe(true);
+    expect(isNataGamestoreAllowedPath("/artikel")).toBe(true);
+    expect(isNataGamestoreAllowedPath("/artikel/tips-topup-aman")).toBe(true);
+    expect(isNataGamestoreAllowedPath("/turnamen/nata-cup-s1")).toBe(true);
+    expect(isNataGamestoreAllowedPath("/images/nata-games/mlbb.webp")).toBe(true);
     expect(isNataGamestoreAllowedPath("/admin")).toBe(true);
     expect(isNataGamestoreAllowedPath("/admin/pembayaran")).toBe(true);
 
@@ -200,5 +205,57 @@ describe("NataGamestore SQL migration & UI Anti-Slop invariants", () => {
     const shellCode = readFileSync("src/components/natagamestore/nata-shell.tsx", "utf8");
     expect(shellCode).toMatch(/safeExternalHref/);
     expect(shellCode).toMatch(/rel="noopener noreferrer"/);
+    // Mobile login harus menuju halaman penuh /masuk (bukan pop-up)
+    expect(shellCode).toContain('resolveNataHref("/masuk")');
+    expect(shellCode).toContain("min-width: 1024px");
+
+    // Artikel & Turnamen harus navigasi halaman penuh (bukan pop-up)
+    const homeCode = readFileSync("src/components/natagamestore/nata-home-view.tsx", "utf8");
+    expect(homeCode).toContain("/artikel/${art.slug}");
+    expect(homeCode).toContain("/turnamen/${trn.slug}");
+    expect(homeCode).not.toContain("NataNativeDialog");
+    expect(homeCode).not.toContain("repeating-linear-gradient");
+
+    // Aset 25 ikon resmi game & PPOB dihosting lokal (OWASP A03, tanpa hotlink eksternal)
+    const artworkCode = readFileSync("src/components/natagamestore/nata-game-artwork.tsx", "utf8");
+    expect(artworkCode).not.toMatch(/https?:\/\//);
+    for (const slug of [
+      "free-fire",
+      "mlbb",
+      "google-play",
+      "garena-shell",
+      "roblox",
+      "pubg-mobile",
+      "honor-of-kings",
+      "magic-chess-gogo",
+      "valorant",
+      "genshin-impact",
+      "call-of-duty-mobile",
+      "steam-wallet",
+      "token-pln",
+      "telkomsel",
+      "indosat",
+      "xl",
+      "axis",
+      "tri",
+      "smartfren",
+      "byu",
+      "dana",
+      "gopay",
+      "ovo",
+      "shopeepay",
+      "linkaja",
+    ]) {
+      expect(statSync(`public/images/nata-games/${slug}.webp`).size).toBeGreaterThan(500);
+    }
+
+    const sql3 = readFileSync(
+      "supabase/migrations/20261220160000_natagamestore_ppob_brand_tiles.sql",
+      "utf8",
+    );
+    expect(sql3).toMatch(/ON CONFLICT \(slug\) DO NOTHING/);
+    for (const s of ["telkomsel", "indosat", "xl", "axis", "tri", "smartfren", "byu", "dana", "gopay", "ovo", "shopeepay", "linkaja"]) {
+      expect(sql3).toContain(`'${s}'`);
+    }
   });
 });

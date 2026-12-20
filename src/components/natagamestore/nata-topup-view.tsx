@@ -28,7 +28,7 @@ import {
   type NataPublicSku,
 } from "@/lib/natagamestore/types";
 import { detectIndonesianCarrier, matchesDetectedCarrier } from "@/lib/terasppob";
-import { NataGameAppIcon } from "./nata-game-artwork";
+import { NataGameAppIcon, resolvePpobBrandIcon } from "./nata-game-artwork";
 import { NataNativeDialog, NataShell } from "./nata-shell";
 
 function createIdempotencyKey(): string {
@@ -281,12 +281,7 @@ export function NataTopupView({ slug, initialSku }: { slug: string; initialSku?:
             <div className="space-y-5 lg:col-span-8">
               {/* Header Identitas Game */}
               <div className="nata-card overflow-hidden">
-                <div
-                  className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center"
-                  style={{
-                    background: "linear-gradient(120deg, #27171E 0%, #1E202C 65%)",
-                  }}
-                >
+                <div className="flex flex-col gap-4 bg-[var(--nata-surface)] p-5 sm:flex-row sm:items-center">
                   <div className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-[var(--nata-border-strong)]">
                     <NataGameAppIcon
                       slug={game.slug}
@@ -399,8 +394,18 @@ export function NataTopupView({ slug, initialSku }: { slug: string; initialSku?:
                     <p className="nata-field-error">Isi {game.user_id_label} dengan benar.</p>
 
                     {detectedCarrier ? (
-                      <p className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-300">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
+                      <p className="mt-2 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+                        {resolvePpobBrandIcon(detectedCarrier.label) ? (
+                          <img
+                            src={resolvePpobBrandIcon(detectedCarrier.label) ?? ""}
+                            alt={detectedCarrier.label}
+                            width={18}
+                            height={18}
+                            className="h-4 w-4 rounded object-cover"
+                          />
+                        ) : (
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                        )}
                         Operator terdeteksi: {detectedCarrier.label}
                       </p>
                     ) : null}
@@ -558,9 +563,21 @@ export function NataTopupView({ slug, initialSku }: { slug: string; initialSku?:
                               >
                                 <div>
                                   <div className="flex items-start justify-between gap-2">
-                                    <span className="text-xs font-bold leading-snug text-[var(--nata-text)] sm:text-[13px]">
-                                      {sku.display_name}
-                                    </span>
+                                    <div className="flex items-center gap-2 min-w-0">
+                                      {resolvePpobBrandIcon(sku.brand) ? (
+                                        <img
+                                          src={resolvePpobBrandIcon(sku.brand) ?? ""}
+                                          alt={sku.brand}
+                                          width={20}
+                                          height={20}
+                                          loading="lazy"
+                                          className="h-5 w-5 shrink-0 rounded object-cover"
+                                        />
+                                      ) : null}
+                                      <span className="text-xs font-bold leading-snug text-[var(--nata-text)] sm:text-[13px]">
+                                        {sku.display_name}
+                                      </span>
+                                    </div>
                                     {selected ? (
                                       <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--nata-accent)] text-[var(--nata-accent-ink)]">
                                         <Check className="h-3 w-3" />
@@ -629,7 +646,7 @@ export function NataTopupView({ slug, initialSku }: { slug: string; initialSku?:
                 </div>
 
                 {/* Metode Pembayaran QRIS NataGamestore */}
-                <div className="rounded-xl border border-[var(--nata-accent)]/60 bg-[#25171F] p-4">
+                <div className="rounded-xl border border-[var(--nata-border-strong)] bg-[var(--nata-surface-2)] p-4">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--nata-accent)]/15 text-[var(--nata-accent)]">

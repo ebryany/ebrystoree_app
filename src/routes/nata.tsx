@@ -13,7 +13,7 @@ export const Route = createFileRoute("/nata")({
         { title: b.seo_title || `${b.brand_name} - Top-Up Game Instan 24 Jam` },
         { name: "description", content: b.seo_description },
         ...(b.seo_keywords ? [{ name: "keywords", content: b.seo_keywords }] : []),
-        { name: "theme-color", content: "#0b0e14" },
+        { name: "theme-color", content: "#08090a" },
         { property: "og:title", content: b.seo_title || b.brand_name },
         { property: "og:description", content: b.seo_description },
         { property: "og:site_name", content: b.brand_name },

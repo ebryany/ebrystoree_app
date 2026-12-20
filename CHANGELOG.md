@@ -2,6 +2,19 @@
 
 ## Belum dirilis
 
+### NataGamestore Dark Precision SaaS, Login Mobile Full-Page (`/masuk`), Halaman Penuh Artikel & Turnamen, serta 25 Ikon Resmi Game & PPOB (`ebrystore-20261220-03`)
+
+- **Dark Precision SaaS & Pembersihan Total AI Slop ([natagamestore.css](src/styles/natagamestore.css), [nata-home-view.tsx](src/components/natagamestore/nata-home-view.tsx), [nata-shell.tsx](src/components/natagamestore/nata-shell.tsx), [nata-topup-view.tsx](src/components/natagamestore/nata-topup-view.tsx), [nata.tsx](src/routes/nata.tsx))**:
+  - Menyelaraskan kanvas ke Pure Obsidian `#08090A` + permukaan `#0E0F11`/`#141518` + garis hairline `1px rgba(255,255,255,0.08)` + tipografi rapat Manrope Variable (`-0.025em`) ala Home Ebrystore, menghapus seluruh gradien/pola garis miring buatan, dan memperhalus header `TOP UP KILAT` menjadi Obsidian presisi ber-garis aksen Crimson `2px`.
+- **Pemisahan Login Mobile Full-Page vs Pop-Up Desktop ([nata-member-modal.tsx](src/components/natagamestore/nata-member-modal.tsx), [nata-login-page-view.tsx](src/components/natagamestore/nata-login-page-view.tsx), [masuk.tsx](src/routes/nata/masuk.tsx))**:
+  - Desktop (`>= 1024px`) tetap membuka Pop-Up 2 panel dengan 5 garis putih auto-advance; Mobile (`< 1024px`) langsung menuju halaman penuh `/masuk` (`/nata/masuk`) tanpa pop-up.
+- **Halaman Penuh Editorial Artikel & Turnamen Tanpa Pop-Up ([nata-articles-index-view.tsx](src/components/natagamestore/nata-articles-index-view.tsx), [nata-article-detail-view.tsx](src/components/natagamestore/nata-article-detail-view.tsx), [nata-tournament-detail-view.tsx](src/components/natagamestore/nata-tournament-detail-view.tsx), [artikel.index.tsx](src/routes/nata/artikel.index.tsx), [artikel.$slug.tsx](src/routes/nata/artikel.$slug.tsx), [turnamen.$slug.tsx](src/routes/nata/turnamen.$slug.tsx), [storefront.functions.ts](src/lib/natagamestore/storefront.functions.ts), [portal-domains.ts](src/lib/portal-domains.ts), [router.tsx](src/router.tsx), [routeTree.gen.ts](src/routeTree.gen.ts))**:
+  - Menambahkan halaman daftar artikel `/artikel` (layout split + indeks bernomor `divide-y` ala `/artikel` Ebrystore), pembaca artikel `/artikel/$slug` (reading progress bar, prosa `65ch`, salin tautan, bacaan terkait, sidebar top-up instan), serta viewer & pendaftaran turnamen penuh `/turnamen/$slug`.
+- **25 Ikon Resmi Game & PPOB Self-Hosted WebP `256×256` ([public/images/nata-games/](public/images/nata-games), [nata-game-artwork.tsx](src/components/natagamestore/nata-game-artwork.tsx), [20261220160000_natagamestore_ppob_brand_tiles.sql](supabase/migrations/20261220160000_natagamestore_ppob_brand_tiles.sql))**:
+  - Mengunduh dan mengoptimalkan lokal 12 ikon resmi game/voucher (`Free Fire`, `MLBB`, `Roblox`, `PUBG Mobile`, `Honor of Kings`, `Magic Chess: Go Go`, `Genshin Impact`, `CODM`, `Steam`, `Garena`, `Valorant`, `Google Play`) + 13 ikon resmi PPOB (`PLN Mobile`, `Telkomsel`, `Indosat IM3`, `XL`, `AXIS`, `Tri`, `Smartfren`, `by.U`, `DANA`, `GoPay`, `OVO`, `ShopeePay`, `LinkAja`) tanpa hotlink eksternal (OWASP A03), lengkap dengan migrasi seed 12 tile brand PPOB dan tampilan logo otomatis di deteksi nomor HP & kartu SKU PPOB.
+- **Verifikasi & Status Rilis**:
+  - `tsc --noEmit` (0 error), Vitest 7/7 suite 64/64 tes ([natagamestore.test.ts](src/lib/__tests__/natagamestore.test.ts) 11/11 + 6 suite Baseline 1–4 Ebrystore 53/53), migrasi Supabase live `20261220160000`, Nitro production build (`NITRO_PRESET=node-server`), push ke GitHub `origin/main`, dan deploy rilis `ebrystore-20261220-03` ke VPS `43.156.83.235`.
+
 ### Redesain Storefront NataGamestore Bergaya DuniaGames, Explore (Artikel, Turnamen, Livescore, Komunitas), Pop-Up Benefit Member & Hardening OWASP Top 10 2026 (`ebrystore-20261220-02`)
 
 - **Database Explore & Member Terkunci RLS ([20261220150000_natagamestore_explore_and_members.sql](supabase/migrations/20261220150000_natagamestore_explore_and_members.sql))**:

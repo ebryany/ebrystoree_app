@@ -45,6 +45,7 @@ import { Route as LayananSlugRouteImport } from './routes/layanan.$slug'
 import { Route as NataIndexRouteImport } from './routes/nata/index'
 import { Route as NataDaftarHargaRouteImport } from './routes/nata/daftar-harga'
 import { Route as NataLacakRouteImport } from './routes/nata/lacak'
+import { Route as NataMasukRouteImport } from './routes/nata/masuk'
 import { Route as PIdRouteImport } from './routes/p.$id'
 import { Route as ProdukIndexRouteImport } from './routes/produk.index'
 import { Route as ProdukSlugRouteImport } from './routes/produk.$slug'
@@ -140,8 +141,11 @@ import { Route as NataAdminPengaturanRouteImport } from './routes/nata/admin/pen
 import { Route as NataAdminPesananRouteImport } from './routes/nata/admin/pesanan'
 import { Route as NataAdminPromoRouteImport } from './routes/nata/admin/promo'
 import { Route as NataAdminTimRouteImport } from './routes/nata/admin/tim'
+import { Route as NataArtikelIndexRouteImport } from './routes/nata/artikel.index'
+import { Route as NataArtikelSlugRouteImport } from './routes/nata/artikel.$slug'
 import { Route as NataInvoiceInvoiceNumberRouteImport } from './routes/nata/invoice.$invoiceNumber'
 import { Route as NataTopupSlugRouteImport } from './routes/nata/topup.$slug'
+import { Route as NataTurnamenSlugRouteImport } from './routes/nata/turnamen.$slug'
 import { Route as SeeDashboardIndexRouteImport } from './routes/see/_dashboard/index'
 import { Route as SeeDashboardKampanyeRouteImport } from './routes/see/_dashboard/kampanye'
 import { Route as SeeDashboardKontenRouteImport } from './routes/see/_dashboard/konten'
@@ -452,6 +456,11 @@ const NataDaftarHargaRoute = NataDaftarHargaRouteImport.update({
 const NataLacakRoute = NataLacakRouteImport.update({
   id: '/lacak',
   path: '/lacak',
+  getParentRoute: () => NataRoute,
+} as any)
+const NataMasukRoute = NataMasukRouteImport.update({
+  id: '/masuk',
+  path: '/masuk',
   getParentRoute: () => NataRoute,
 } as any)
 const PIdRoute = PIdRouteImport.update({
@@ -960,6 +969,16 @@ const NataAdminTimRoute = NataAdminTimRouteImport.update({
   path: '/admin/tim',
   getParentRoute: () => NataRoute,
 } as any)
+const NataArtikelIndexRoute = NataArtikelIndexRouteImport.update({
+  id: '/artikel/',
+  path: '/artikel/',
+  getParentRoute: () => NataRoute,
+} as any)
+const NataArtikelSlugRoute = NataArtikelSlugRouteImport.update({
+  id: '/artikel/$slug',
+  path: '/artikel/$slug',
+  getParentRoute: () => NataRoute,
+} as any)
 const NataInvoiceInvoiceNumberRoute =
   NataInvoiceInvoiceNumberRouteImport.update({
     id: '/invoice/$invoiceNumber',
@@ -969,6 +988,11 @@ const NataInvoiceInvoiceNumberRoute =
 const NataTopupSlugRoute = NataTopupSlugRouteImport.update({
   id: '/topup/$slug',
   path: '/topup/$slug',
+  getParentRoute: () => NataRoute,
+} as any)
+const NataTurnamenSlugRoute = NataTurnamenSlugRouteImport.update({
+  id: '/turnamen/$slug',
+  path: '/turnamen/$slug',
   getParentRoute: () => NataRoute,
 } as any)
 const SeeDashboardIndexRoute = SeeDashboardIndexRouteImport.update({
@@ -1739,6 +1763,7 @@ export interface FileRoutesByFullPath {
   '/layanan/$slug': typeof LayananSlugRoute
   '/nata/daftar-harga': typeof NataDaftarHargaRoute
   '/nata/lacak': typeof NataLacakRoute
+  '/nata/masuk': typeof NataMasukRoute
   '/p/$id': typeof PIdRoute
   '/produk/$slug': typeof ProdukSlugRoute
   '/see/masuk': typeof SeeMasukRoute
@@ -1828,8 +1853,10 @@ export interface FileRoutesByFullPath {
   '/nata/admin/pesanan': typeof NataAdminPesananRoute
   '/nata/admin/promo': typeof NataAdminPromoRoute
   '/nata/admin/tim': typeof NataAdminTimRoute
+  '/nata/artikel/$slug': typeof NataArtikelSlugRoute
   '/nata/invoice/$invoiceNumber': typeof NataInvoiceInvoiceNumberRoute
   '/nata/topup/$slug': typeof NataTopupSlugRoute
+  '/nata/turnamen/$slug': typeof NataTurnamenSlugRoute
   '/see/kampanye': typeof SeeDashboardKampanyeRoute
   '/see/konten': typeof SeeDashboardKontenRoute
   '/see/marketing': typeof SeeDashboardMarketingRoute
@@ -1843,6 +1870,7 @@ export interface FileRoutesByFullPath {
   '/as/scale/': typeof AsScaleIndexRoute
   '/as/trences/': typeof AsTrencesIndexRoute
   '/nata/admin/': typeof NataAdminIndexRoute
+  '/nata/artikel/': typeof NataArtikelIndexRoute
   '/see/': typeof SeeDashboardIndexRoute
   '/admin/chat/$id': typeof AuthenticatedAdminChatIdRoute
   '/admin/orders/$id': typeof AuthenticatedAdminOrdersIdRoute
@@ -1992,6 +2020,7 @@ export interface FileRoutesByTo {
   '/layanan/$slug': typeof LayananSlugRoute
   '/nata/daftar-harga': typeof NataDaftarHargaRoute
   '/nata/lacak': typeof NataLacakRoute
+  '/nata/masuk': typeof NataMasukRoute
   '/p/$id': typeof PIdRoute
   '/produk/$slug': typeof ProdukSlugRoute
   '/see/masuk': typeof SeeMasukRoute
@@ -2076,8 +2105,10 @@ export interface FileRoutesByTo {
   '/nata/admin/pesanan': typeof NataAdminPesananRoute
   '/nata/admin/promo': typeof NataAdminPromoRoute
   '/nata/admin/tim': typeof NataAdminTimRoute
+  '/nata/artikel/$slug': typeof NataArtikelSlugRoute
   '/nata/invoice/$invoiceNumber': typeof NataInvoiceInvoiceNumberRoute
   '/nata/topup/$slug': typeof NataTopupSlugRoute
+  '/nata/turnamen/$slug': typeof NataTurnamenSlugRoute
   '/see/kampanye': typeof SeeDashboardKampanyeRoute
   '/see/konten': typeof SeeDashboardKontenRoute
   '/see/marketing': typeof SeeDashboardMarketingRoute
@@ -2091,6 +2122,7 @@ export interface FileRoutesByTo {
   '/as/scale': typeof AsScaleIndexRoute
   '/as/trences': typeof AsTrencesIndexRoute
   '/nata/admin': typeof NataAdminIndexRoute
+  '/nata/artikel': typeof NataArtikelIndexRoute
   '/see': typeof SeeDashboardIndexRoute
   '/admin/chat/$id': typeof AuthenticatedAdminChatIdRoute
   '/admin/orders/$id': typeof AuthenticatedAdminOrdersIdRoute
@@ -2252,6 +2284,7 @@ export interface FileRoutesById {
   '/layanan/$slug': typeof LayananSlugRoute
   '/nata/daftar-harga': typeof NataDaftarHargaRoute
   '/nata/lacak': typeof NataLacakRoute
+  '/nata/masuk': typeof NataMasukRoute
   '/p/$id': typeof PIdRoute
   '/produk/$slug': typeof ProdukSlugRoute
   '/see/masuk': typeof SeeMasukRoute
@@ -2341,8 +2374,10 @@ export interface FileRoutesById {
   '/nata/admin/pesanan': typeof NataAdminPesananRoute
   '/nata/admin/promo': typeof NataAdminPromoRoute
   '/nata/admin/tim': typeof NataAdminTimRoute
+  '/nata/artikel/$slug': typeof NataArtikelSlugRoute
   '/nata/invoice/$invoiceNumber': typeof NataInvoiceInvoiceNumberRoute
   '/nata/topup/$slug': typeof NataTopupSlugRoute
+  '/nata/turnamen/$slug': typeof NataTurnamenSlugRoute
   '/see/_dashboard/kampanye': typeof SeeDashboardKampanyeRoute
   '/see/_dashboard/konten': typeof SeeDashboardKontenRoute
   '/see/_dashboard/marketing': typeof SeeDashboardMarketingRoute
@@ -2356,6 +2391,7 @@ export interface FileRoutesById {
   '/as/scale/': typeof AsScaleIndexRoute
   '/as/trences/': typeof AsTrencesIndexRoute
   '/nata/admin/': typeof NataAdminIndexRoute
+  '/nata/artikel/': typeof NataArtikelIndexRoute
   '/see/_dashboard/': typeof SeeDashboardIndexRoute
   '/_authenticated/admin/chat/$id': typeof AuthenticatedAdminChatIdRoute
   '/_authenticated/admin/orders/$id': typeof AuthenticatedAdminOrdersIdRoute
@@ -2517,6 +2553,7 @@ export interface FileRouteTypes {
     | '/layanan/$slug'
     | '/nata/daftar-harga'
     | '/nata/lacak'
+    | '/nata/masuk'
     | '/p/$id'
     | '/produk/$slug'
     | '/see/masuk'
@@ -2606,8 +2643,10 @@ export interface FileRouteTypes {
     | '/nata/admin/pesanan'
     | '/nata/admin/promo'
     | '/nata/admin/tim'
+    | '/nata/artikel/$slug'
     | '/nata/invoice/$invoiceNumber'
     | '/nata/topup/$slug'
+    | '/nata/turnamen/$slug'
     | '/see/kampanye'
     | '/see/konten'
     | '/see/marketing'
@@ -2621,6 +2660,7 @@ export interface FileRouteTypes {
     | '/as/scale/'
     | '/as/trences/'
     | '/nata/admin/'
+    | '/nata/artikel/'
     | '/see/'
     | '/admin/chat/$id'
     | '/admin/orders/$id'
@@ -2770,6 +2810,7 @@ export interface FileRouteTypes {
     | '/layanan/$slug'
     | '/nata/daftar-harga'
     | '/nata/lacak'
+    | '/nata/masuk'
     | '/p/$id'
     | '/produk/$slug'
     | '/see/masuk'
@@ -2854,8 +2895,10 @@ export interface FileRouteTypes {
     | '/nata/admin/pesanan'
     | '/nata/admin/promo'
     | '/nata/admin/tim'
+    | '/nata/artikel/$slug'
     | '/nata/invoice/$invoiceNumber'
     | '/nata/topup/$slug'
+    | '/nata/turnamen/$slug'
     | '/see/kampanye'
     | '/see/konten'
     | '/see/marketing'
@@ -2869,6 +2912,7 @@ export interface FileRouteTypes {
     | '/as/scale'
     | '/as/trences'
     | '/nata/admin'
+    | '/nata/artikel'
     | '/see'
     | '/admin/chat/$id'
     | '/admin/orders/$id'
@@ -3029,6 +3073,7 @@ export interface FileRouteTypes {
     | '/layanan/$slug'
     | '/nata/daftar-harga'
     | '/nata/lacak'
+    | '/nata/masuk'
     | '/p/$id'
     | '/produk/$slug'
     | '/see/masuk'
@@ -3118,8 +3163,10 @@ export interface FileRouteTypes {
     | '/nata/admin/pesanan'
     | '/nata/admin/promo'
     | '/nata/admin/tim'
+    | '/nata/artikel/$slug'
     | '/nata/invoice/$invoiceNumber'
     | '/nata/topup/$slug'
+    | '/nata/turnamen/$slug'
     | '/see/_dashboard/kampanye'
     | '/see/_dashboard/konten'
     | '/see/_dashboard/marketing'
@@ -3133,6 +3180,7 @@ export interface FileRouteTypes {
     | '/as/scale/'
     | '/as/trences/'
     | '/nata/admin/'
+    | '/nata/artikel/'
     | '/see/_dashboard/'
     | '/_authenticated/admin/chat/$id'
     | '/_authenticated/admin/orders/$id'
@@ -3588,6 +3636,13 @@ declare module '@tanstack/react-router' {
       path: '/lacak'
       fullPath: '/nata/lacak'
       preLoaderRoute: typeof NataLacakRouteImport
+      parentRoute: typeof NataRoute
+    }
+    '/nata/masuk': {
+      id: '/nata/masuk'
+      path: '/masuk'
+      fullPath: '/nata/masuk'
+      preLoaderRoute: typeof NataMasukRouteImport
       parentRoute: typeof NataRoute
     }
     '/p/$id': {
@@ -4255,6 +4310,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NataAdminTimRouteImport
       parentRoute: typeof NataRoute
     }
+    '/nata/artikel/': {
+      id: '/nata/artikel/'
+      path: '/artikel'
+      fullPath: '/nata/artikel/'
+      preLoaderRoute: typeof NataArtikelIndexRouteImport
+      parentRoute: typeof NataRoute
+    }
+    '/nata/artikel/$slug': {
+      id: '/nata/artikel/$slug'
+      path: '/artikel/$slug'
+      fullPath: '/nata/artikel/$slug'
+      preLoaderRoute: typeof NataArtikelSlugRouteImport
+      parentRoute: typeof NataRoute
+    }
     '/nata/invoice/$invoiceNumber': {
       id: '/nata/invoice/$invoiceNumber'
       path: '/invoice/$invoiceNumber'
@@ -4267,6 +4336,13 @@ declare module '@tanstack/react-router' {
       path: '/topup/$slug'
       fullPath: '/nata/topup/$slug'
       preLoaderRoute: typeof NataTopupSlugRouteImport
+      parentRoute: typeof NataRoute
+    }
+    '/nata/turnamen/$slug': {
+      id: '/nata/turnamen/$slug'
+      path: '/turnamen/$slug'
+      fullPath: '/nata/turnamen/$slug'
+      preLoaderRoute: typeof NataTurnamenSlugRouteImport
       parentRoute: typeof NataRoute
     }
     '/see/_dashboard/': {
@@ -5463,6 +5539,7 @@ const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
 interface NataRouteChildren {
   NataDaftarHargaRoute: typeof NataDaftarHargaRoute
   NataLacakRoute: typeof NataLacakRoute
+  NataMasukRoute: typeof NataMasukRoute
   NataIndexRoute: typeof NataIndexRoute
   NataAdminDigiflazzRoute: typeof NataAdminDigiflazzRoute
   NataAdminKatalogRoute: typeof NataAdminKatalogRoute
@@ -5472,14 +5549,18 @@ interface NataRouteChildren {
   NataAdminPesananRoute: typeof NataAdminPesananRoute
   NataAdminPromoRoute: typeof NataAdminPromoRoute
   NataAdminTimRoute: typeof NataAdminTimRoute
+  NataArtikelSlugRoute: typeof NataArtikelSlugRoute
   NataInvoiceInvoiceNumberRoute: typeof NataInvoiceInvoiceNumberRoute
   NataTopupSlugRoute: typeof NataTopupSlugRoute
+  NataTurnamenSlugRoute: typeof NataTurnamenSlugRoute
   NataAdminIndexRoute: typeof NataAdminIndexRoute
+  NataArtikelIndexRoute: typeof NataArtikelIndexRoute
 }
 
 const NataRouteChildren: NataRouteChildren = {
   NataDaftarHargaRoute: NataDaftarHargaRoute,
   NataLacakRoute: NataLacakRoute,
+  NataMasukRoute: NataMasukRoute,
   NataIndexRoute: NataIndexRoute,
   NataAdminDigiflazzRoute: NataAdminDigiflazzRoute,
   NataAdminKatalogRoute: NataAdminKatalogRoute,
@@ -5489,9 +5570,12 @@ const NataRouteChildren: NataRouteChildren = {
   NataAdminPesananRoute: NataAdminPesananRoute,
   NataAdminPromoRoute: NataAdminPromoRoute,
   NataAdminTimRoute: NataAdminTimRoute,
+  NataArtikelSlugRoute: NataArtikelSlugRoute,
   NataInvoiceInvoiceNumberRoute: NataInvoiceInvoiceNumberRoute,
   NataTopupSlugRoute: NataTopupSlugRoute,
+  NataTurnamenSlugRoute: NataTurnamenSlugRoute,
   NataAdminIndexRoute: NataAdminIndexRoute,
+  NataArtikelIndexRoute: NataArtikelIndexRoute,
 }
 
 const NataRouteWithChildren = NataRoute._addFileChildren(NataRouteChildren)

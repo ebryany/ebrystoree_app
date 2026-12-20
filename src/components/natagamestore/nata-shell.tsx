@@ -41,6 +41,7 @@ interface NataShellContextValue {
   lang: NataLang;
   setLang: (lang: NataLang) => void;
   member: NataMemberSessionUser | null;
+  /** Desktop (>=1024px): buka pop-up; Mobile (<1024px): buka halaman penuh /masuk. */
   openMemberModal: () => void;
 }
 
@@ -144,7 +145,7 @@ export function NataNativeDialog({
             value="close"
             autoFocus
             aria-label="Tutup dialog"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--nata-border)] bg-[var(--nata-surface-2)] text-[var(--nata-muted)] hover:text-[var(--nata-text)]"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--nata-border)] bg-[var(--nata-surface-2)] text-[var(--nata-muted)] hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>
@@ -213,7 +214,6 @@ export function NataShell({
   const ttHref = safeExternalHref(brand.tiktok_url);
   const dcHref = safeExternalHref(brand.discord_url);
 
-  // Jangan pernah izinkan warna biru/ungu AI slop dari cache lama menimpa Crimson default
   const safeAccent =
     brand.accent_color && !brand.accent_color.toLowerCase().startsWith("#38b")
       ? brand.accent_color
@@ -227,6 +227,17 @@ export function NataShell({
   const homeHref = resolveNataHref("/");
   const trackHref = resolveNataHref("/lacak");
   const priceHref = resolveNataHref("/daftar-harga");
+  const loginHref = resolveNataHref("/masuk");
+  const articlesHref = resolveNataHref("/artikel");
+
+  /** Pisahkan UX Desktop (Pop-Up 2 panel) vs Mobile (Halaman Penuh `/masuk`). */
+  const openMemberAuth = () => {
+    if (typeof window !== "undefined" && !window.matchMedia("(min-width: 1024px)").matches) {
+      window.location.assign(loginHref);
+      return;
+    }
+    setMemberModalOpen(true);
+  };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -244,7 +255,7 @@ export function NataShell({
         lang,
         setLang,
         member,
-        openMemberModal: () => setMemberModalOpen(true),
+        openMemberModal: openMemberAuth,
       }}
     >
       <div className="nata-root nata-mobile-safe-pad flex min-h-dvh flex-col" style={rootStyle}>
@@ -255,7 +266,7 @@ export function NataShell({
             data-active={activeNav === "topup" ? "true" : undefined}
             className="nata-rail-item"
           >
-            <ShoppingBag className="h-5 w-5" />
+            <ShoppingBag className="h-[18px] w-[18px]" />
             <span>Top Up</span>
           </a>
           <a
@@ -263,48 +274,48 @@ export function NataShell({
             data-active={activeNav === "promo" ? "true" : undefined}
             className="nata-rail-item"
           >
-            <Ticket className="h-5 w-5" />
+            <Ticket className="h-[18px] w-[18px]" />
             <span>Promo</span>
           </a>
           <a
-            href={`${homeHref}#explore`}
+            href={articlesHref}
             data-active={activeNav === "explore" ? "true" : undefined}
             className="nata-rail-item"
           >
-            <Globe className="h-5 w-5" />
+            <Globe className="h-[18px] w-[18px]" />
             <span>Explore</span>
           </a>
           <button
             type="button"
-            onClick={() => setMemberModalOpen(true)}
+            onClick={openMemberAuth}
             data-active={activeNav === "reward" ? "true" : undefined}
             className="nata-rail-item"
           >
-            <Gift className="h-5 w-5" />
+            <Gift className="h-[18px] w-[18px]" />
             <span>Reward</span>
           </button>
           <button
             type="button"
-            onClick={() => setMemberModalOpen(true)}
+            onClick={openMemberAuth}
             data-active={activeNav === "profile" ? "true" : undefined}
             className="nata-rail-item"
           >
-            <User className="h-5 w-5" />
+            <User className="h-[18px] w-[18px]" />
             <span>{member ? member.displayName.slice(0, 8) : "Profile"}</span>
           </button>
         </aside>
 
         {/* Wrapper Sejajar dengan Left Rail */}
         <div className="nata-with-rail flex min-h-dvh flex-1 flex-col">
-          {/* Header Navbar Atas (Sejajar dengan Konten & Footer) */}
-          <header className="nata-no-print sticky top-0 z-40 border-b border-[var(--nata-border)] bg-[#14151D]/95 backdrop-blur-md">
+          {/* Header Navbar Atas Precision SaaS Obsidian (Sejajar dengan Konten & Footer) */}
+          <header className="nata-no-print sticky top-0 z-40 border-b border-[var(--nata-border)] bg-[#08090a]/92 backdrop-blur-md">
             <div className="mx-auto flex h-16 max-w-[1260px] items-center justify-between gap-3 px-4 sm:px-6">
               {/* Logo Brand Store */}
               <div className="flex items-center gap-2.5 shrink-0">
                 {embeddedInEbrystore ? (
                   <Link
                     to="/"
-                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--nata-border)] bg-[var(--nata-surface)] px-2 text-xs font-semibold text-[var(--nata-muted)] hover:text-white"
+                    className="inline-flex h-8 items-center gap-1 rounded-full border border-[var(--nata-border)] bg-[var(--nata-surface)] px-2.5 text-xs font-semibold text-[var(--nata-muted)] hover:text-white"
                     title="Kembali ke Ebrystore"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
@@ -319,23 +330,23 @@ export function NataShell({
                       className="h-9 w-9 rounded-xl border border-[var(--nata-border-strong)] object-cover"
                     />
                   ) : (
-                    <NataBrandEmblem size={36} />
+                    <NataBrandEmblem size={34} />
                   )}
                   <div className="hidden sm:block leading-tight">
-                    <span className="nata-display block text-sm font-extrabold tracking-tight text-white">
+                    <span className="nata-display block text-[15px] font-bold tracking-tight text-white">
                       {brand.brand_name}
                     </span>
-                    <span className="block text-[10px] font-semibold uppercase tracking-wider text-[var(--nata-gold-text)]">
-                      Gaming & PPOB
+                    <span className="block text-[10px] font-medium text-[var(--nata-muted)]">
+                      Top-Up Instan 24 Jam
                     </span>
                   </div>
                 </a>
               </div>
 
-              {/* Search Bar Lebar (seperti DuniaGames) */}
-              <form onSubmit={handleSearchSubmit} className="flex-1 max-w-2xl">
+              {/* Search Bar Lebar Precision */}
+              <form onSubmit={handleSearchSubmit} className="flex-1 max-w-xl">
                 <div className="relative w-full">
-                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--nata-muted)]" />
+                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--nata-subtle)]" />
                   <input
                     type="search"
                     value={localSearch}
@@ -345,22 +356,22 @@ export function NataShell({
                     }}
                     placeholder={
                       lang === "en"
-                        ? `Search all on ${brand.brand_name}...`
-                        : `Cari semua di ${brand.brand_name}...`
+                        ? `Search games, vouchers, PPOB on ${brand.brand_name}...`
+                        : `Cari game, voucher, PPOB di ${brand.brand_name}...`
                     }
                     aria-label={lang === "en" ? "Search games and products" : "Cari game dan produk"}
-                    className="nata-input !rounded-lg !bg-[#1A1C27] !py-2 !pl-10 !pr-3 !text-sm"
+                    className="nata-input !rounded-full !bg-[#0e0f11] !py-2 !pl-10 !pr-4 !text-xs sm:!text-sm"
                   />
                 </div>
               </form>
 
               {/* Aksi Kanan: Lacak, Bahasa (ID/EN), Benefit Member */}
-              <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <a
                   href={trackHref}
-                  className="hidden md:inline-flex items-center gap-1.5 rounded-lg border border-[var(--nata-border)] bg-[var(--nata-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--nata-muted)] hover:border-[var(--nata-border-strong)] hover:text-white"
+                  className="hidden md:inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--nata-border)] bg-[var(--nata-surface)] px-3.5 text-xs font-semibold text-[var(--nata-muted)] hover:border-[var(--nata-border-strong)] hover:text-white"
                 >
-                  <Receipt className="h-3.5 w-3.5 text-[var(--nata-gold-text)]" />
+                  <Receipt className="h-3.5 w-3.5" />
                   <span>{lang === "en" ? "Track" : "Lacak"}</span>
                 </a>
 
@@ -371,7 +382,7 @@ export function NataShell({
                     onClick={() => setLangMenuOpen((v) => !v)}
                     aria-expanded={langMenuOpen}
                     aria-label="Pilih bahasa"
-                    className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-xs font-bold text-white hover:bg-[var(--nata-surface)]"
+                    className="inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-[var(--nata-text)] hover:bg-[var(--nata-surface-2)]"
                   >
                     <span>({lang.toUpperCase()})</span>
                     <ChevronDown className="h-3.5 w-3.5 text-[var(--nata-muted)]" />
@@ -383,7 +394,7 @@ export function NataShell({
                         onClick={() => setLang("id")}
                         className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-semibold ${
                           lang === "id"
-                            ? "bg-[var(--nata-accent)] text-white"
+                            ? "bg-[#ededef] text-[#08090a]"
                             : "text-[var(--nata-muted)] hover:bg-[var(--nata-surface-2)] hover:text-white"
                         }`}
                       >
@@ -395,7 +406,7 @@ export function NataShell({
                         onClick={() => setLang("en")}
                         className={`mt-0.5 flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-semibold ${
                           lang === "en"
-                            ? "bg-[var(--nata-accent)] text-white"
+                            ? "bg-[#ededef] text-[#08090a]"
                             : "text-[var(--nata-muted)] hover:bg-[var(--nata-surface-2)] hover:text-white"
                         }`}
                       >
@@ -406,22 +417,26 @@ export function NataShell({
                   ) : null}
                 </div>
 
-                {/* Tombol Benefit Member / Akun */}
+                {/* Desktop (>=1024px): buka pop-up Benefit Member */}
                 <button
                   type="button"
                   onClick={() => setMemberModalOpen(true)}
-                  className="inline-flex flex-col items-center justify-center rounded-lg px-2 py-1 text-[11px] font-semibold leading-tight text-white hover:bg-[var(--nata-surface)]"
+                  className="hidden lg:inline-flex h-9 items-center gap-2 rounded-full border border-[var(--nata-border-strong)] bg-[var(--nata-surface)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--nata-surface-2)]"
                 >
-                  <span className="relative inline-flex items-center justify-center">
-                    <User className="h-4 w-4 text-white" />
-                    {member ? (
-                      <span className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-[var(--nata-gold-text)]" />
-                    ) : null}
-                  </span>
-                  <span className="mt-0.5 hidden sm:inline">
-                    {member ? `${member.points} Poin` : lang === "en" ? "Member" : "Benefit member"}
+                  <User className="h-3.5 w-3.5" />
+                  <span>
+                    {member ? `${member.displayName.slice(0, 10)} · ${member.points}p` : lang === "en" ? "Member" : "Benefit member"}
                   </span>
                 </button>
+
+                {/* Mobile (<1024px): navigasi langsung ke halaman penuh /masuk (TANPA pop-up) */}
+                <a
+                  href={loginHref}
+                  aria-label={member ? "Profil Member" : "Masuk Member"}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--nata-border-strong)] bg-[var(--nata-surface)] text-white lg:hidden"
+                >
+                  <User className="h-4 w-4" />
+                </a>
               </div>
             </div>
           </header>
@@ -454,9 +469,9 @@ export function NataShell({
             )}
           </main>
 
-          {/* Footer Sejajar dengan Navbar & Konten + Ikon Branding Store */}
-          <footer className="nata-no-print mt-14 border-t border-[var(--nata-border)] bg-[#111219]">
-            <div className="mx-auto grid max-w-[1260px] gap-8 px-4 py-10 sm:px-6 md:grid-cols-4">
+          {/* Footer Precision SaaS Sejajar dengan Navbar & Konten */}
+          <footer className="nata-no-print mt-16 border-t border-[var(--nata-border)] bg-[#0b0c0e]">
+            <div className="mx-auto grid max-w-[1260px] gap-8 px-4 py-12 sm:px-6 md:grid-cols-4">
               <div className="md:col-span-1">
                 <div className="flex items-center gap-2.5">
                   {brand.logo_dark_url || brand.logo_url ? (
@@ -466,13 +481,13 @@ export function NataShell({
                       className="h-9 w-9 rounded-xl border border-[var(--nata-border)] object-cover"
                     />
                   ) : (
-                    <NataBrandEmblem size={36} />
+                    <NataBrandEmblem size={34} />
                   )}
                   <div>
-                    <span className="nata-display block text-base font-extrabold text-white">
+                    <span className="nata-display block text-[15px] font-bold text-white">
                       {brand.brand_name}
                     </span>
-                    <span className="block text-[10px] font-semibold uppercase tracking-wider text-[var(--nata-gold-text)]">
+                    <span className="nata-mono block text-[10px] text-[var(--nata-muted)]">
                       {brand.domain}
                     </span>
                   </div>
@@ -487,7 +502,7 @@ export function NataShell({
                 <h2 className="text-xs font-bold uppercase tracking-wider text-white">
                   {lang === "en" ? "Quick Links" : "Navigasi Cepat"}
                 </h2>
-                <ul className="mt-3 space-y-2 text-xs text-[var(--nata-muted)]">
+                <ul className="mt-3.5 space-y-2.5 text-xs text-[var(--nata-muted)]">
                   <li>
                     <a href={homeHref} className="hover:text-white">
                       {lang === "en" ? "Game Top-Up Catalog" : "Katalog Top-Up Game"}
@@ -513,12 +528,17 @@ export function NataShell({
 
               <div>
                 <h2 className="text-xs font-bold uppercase tracking-wider text-white">
-                  {lang === "en" ? "Explore & PPOB" : "Explore & PPOB"}
+                  Explore & PPOB
                 </h2>
-                <ul className="mt-3 space-y-2 text-xs text-[var(--nata-muted)]">
+                <ul className="mt-3.5 space-y-2.5 text-xs text-[var(--nata-muted)]">
+                  <li>
+                    <a href={articlesHref} className="hover:text-white">
+                      {lang === "en" ? "Articles & Guides" : "Artikel & Panduan"}
+                    </a>
+                  </li>
                   <li>
                     <a href={`${homeHref}#explore`} className="hover:text-white">
-                      {lang === "en" ? "Articles & Tournaments" : "Artikel, Turnamen & Livescore"}
+                      Turnamen & Livescore
                     </a>
                   </li>
                   <li>
@@ -528,12 +548,7 @@ export function NataShell({
                   </li>
                   <li>
                     <a href={resolveNataHref("/topup/token-pln")} className="hover:text-white">
-                      Token Listrik PLN
-                    </a>
-                  </li>
-                  <li>
-                    <a href={resolveNataHref("/topup/ewallet")} className="hover:text-white">
-                      Saldo E-Wallet 24 Jam
+                      Token Listrik PLN & E-Wallet
                     </a>
                   </li>
                 </ul>
@@ -543,7 +558,7 @@ export function NataShell({
                 <h2 className="text-xs font-bold uppercase tracking-wider text-white">
                   {lang === "en" ? "Support & Legal" : "Bantuan & Legal"}
                 </h2>
-                <ul className="mt-3 space-y-2 text-xs text-[var(--nata-muted)]">
+                <ul className="mt-3.5 space-y-2.5 text-xs text-[var(--nata-muted)]">
                   <li>
                     <button
                       type="button"
@@ -588,7 +603,7 @@ export function NataShell({
                           href={igHref}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="font-semibold text-[var(--nata-gold-text)] hover:underline"
+                          className="font-semibold text-white hover:underline"
                         >
                           Instagram
                         </a>
@@ -598,7 +613,7 @@ export function NataShell({
                           href={ttHref}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="font-semibold text-[var(--nata-gold-text)] hover:underline"
+                          className="font-semibold text-white hover:underline"
                         >
                           TikTok
                         </a>
@@ -608,7 +623,7 @@ export function NataShell({
                           href={dcHref}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="font-semibold text-[var(--nata-gold-text)] hover:underline"
+                          className="font-semibold text-white hover:underline"
                         >
                           Discord
                         </a>
@@ -630,7 +645,7 @@ export function NataShell({
           </footer>
         </div>
 
-        {/* Mobile Bottom Navigation (5 slot konsisten dengan Left Rail Desktop) */}
+        {/* Mobile Bottom Navigation (Reward & Profile langsung buka halaman penuh /masuk tanpa pop-up) */}
         <nav
           aria-label="Navigasi bawah mobile"
           className="nata-mobile-bottom-nav nata-no-print grid grid-cols-5 lg:hidden"
@@ -638,71 +653,79 @@ export function NataShell({
           <a
             href={homeHref}
             className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
-              activeNav === "topup" ? "text-[var(--nata-accent)]" : "text-[var(--nata-muted)]"
+              activeNav === "topup" ? "text-white" : "text-[var(--nata-muted)]"
             }`}
           >
-            <ShoppingBag className="h-4 w-4" />
+            <ShoppingBag className={`h-4 w-4 ${activeNav === "topup" ? "text-[var(--nata-accent)]" : ""}`} />
             <span>Top Up</span>
           </a>
           <a
             href={`${homeHref}#promo`}
             className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
-              activeNav === "promo" ? "text-[var(--nata-accent)]" : "text-[var(--nata-muted)]"
+              activeNav === "promo" ? "text-white" : "text-[var(--nata-muted)]"
             }`}
           >
-            <Ticket className="h-4 w-4" />
+            <Ticket className={`h-4 w-4 ${activeNav === "promo" ? "text-[var(--nata-accent)]" : ""}`} />
             <span>Promo</span>
           </a>
           <a
-            href={`${homeHref}#explore`}
+            href={articlesHref}
             className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
-              activeNav === "explore" ? "text-[var(--nata-accent)]" : "text-[var(--nata-muted)]"
+              activeNav === "explore" ? "text-white" : "text-[var(--nata-muted)]"
             }`}
           >
-            <Globe className="h-4 w-4" />
+            <Globe className={`h-4 w-4 ${activeNav === "explore" ? "text-[var(--nata-accent)]" : ""}`} />
             <span>Explore</span>
           </a>
-          <button
-            type="button"
-            onClick={() => setMemberModalOpen(true)}
-            className="flex min-h-[54px] flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-[var(--nata-muted)]"
+          <a
+            href={loginHref}
+            className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
+              activeNav === "reward" ? "text-white" : "text-[var(--nata-muted)]"
+            }`}
           >
             <Gift className="h-4 w-4" />
             <span>Reward</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMemberModalOpen(true)}
-            className="flex min-h-[54px] flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-[var(--nata-muted)]"
+          </a>
+          <a
+            href={loginHref}
+            className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
+              activeNav === "profile" ? "text-white" : "text-[var(--nata-muted)]"
+            }`}
           >
-            <User className="h-4 w-4" />
+            <User className={`h-4 w-4 ${activeNav === "profile" ? "text-[var(--nata-accent)]" : ""}`} />
             <span>Profile</span>
-          </button>
+          </a>
         </nav>
 
-        {/* Tombol Admin Chat Melayang Kanan Bawah (Crimson, Bebas Gradien Biru) */}
+        {/* Tombol Admin Chat Melayang Kanan Bawah (Precision SaaS Obsidian + Crimson dot) */}
         {waHref ? (
           <a
             href={waHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="nata-no-print fixed bottom-[70px] right-4 z-40 inline-flex items-center gap-2 rounded-xl bg-[var(--nata-accent)] px-4 py-2.5 text-xs font-bold text-white shadow-lg transition-colors hover:bg-[var(--nata-accent-hover)] lg:bottom-5 lg:right-5"
+            className={`nata-no-print fixed bottom-[68px] right-4 z-40 items-center gap-2 rounded-full border border-[var(--nata-border-strong)] bg-[#141518] px-4 py-2.5 text-xs font-bold text-white shadow-lg transition-colors hover:border-white/30 hover:bg-[#1b1d21] lg:bottom-5 lg:right-5 ${
+              activeNav === "profile" ? "hidden lg:inline-flex" : "inline-flex"
+            }`}
           >
+            <span className="h-2 w-2 rounded-full bg-[var(--nata-accent)]" />
             <span>Admin Chat</span>
-            <MessageCircle className="h-4 w-4" />
+            <MessageCircle className="h-3.5 w-3.5 text-[var(--nata-muted)]" />
           </a>
         ) : (
           <button
             type="button"
             onClick={() => setCsDialogOpen(true)}
-            className="nata-no-print fixed bottom-[70px] right-4 z-40 inline-flex items-center gap-2 rounded-xl bg-[var(--nata-accent)] px-4 py-2.5 text-xs font-bold text-white shadow-lg transition-colors hover:bg-[var(--nata-accent-hover)] lg:bottom-5 lg:right-5"
+            className={`nata-no-print fixed bottom-[68px] right-4 z-40 items-center gap-2 rounded-full border border-[var(--nata-border-strong)] bg-[#141518] px-4 py-2.5 text-xs font-bold text-white shadow-lg transition-colors hover:border-white/30 hover:bg-[#1b1d21] lg:bottom-5 lg:right-5 ${
+              activeNav === "profile" ? "hidden lg:inline-flex" : "inline-flex"
+            }`}
           >
+            <span className="h-2 w-2 rounded-full bg-[var(--nata-accent)]" />
             <span>Admin Chat</span>
-            <MessageCircle className="h-4 w-4" />
+            <MessageCircle className="h-3.5 w-3.5 text-[var(--nata-muted)]" />
           </button>
         )}
 
-        {/* Modal Pop-Up Login & Benefit Member (5 Garis Putih Auto-Advance) */}
+        {/* Pop-Up Benefit Member & Login khusus Desktop (>=1024px) */}
         <NataMemberModal
           open={memberModalOpen}
           onClose={() => setMemberModalOpen(false)}
@@ -726,21 +749,21 @@ export function NataShell({
               Transaksi QRIS diproses otomatis 24 jam. Bila pesanan Anda masih menunggu atau memerlukan
               bantuan, gunakan halaman Lacak Pesanan atau hubungi kontak resmi berikut:
             </p>
-            <div className="rounded-xl border border-[var(--nata-border)] bg-[var(--nata-bg)] p-3 text-xs space-y-1.5">
+            <div className="rounded-xl border border-[var(--nata-border)] bg-[var(--nata-bg)] p-3.5 text-xs space-y-1.5">
               <p>
                 <strong className="text-white">Jam Operasional:</strong> {brand.operational_hours}
               </p>
               {brand.support_email ? (
                 <p>
                   <strong className="text-white">Email Support:</strong>{" "}
-                  <a href={`mailto:${brand.support_email}`} className="text-[var(--nata-gold-text)] underline">
+                  <a href={`mailto:${brand.support_email}`} className="text-white underline">
                     {brand.support_email}
                   </a>
                 </p>
               ) : null}
             </div>
             <div className="flex flex-wrap gap-2 pt-1">
-              <a href={trackHref} className="nata-btn-primary">
+              <a href={trackHref} className="nata-btn-white">
                 <Receipt className="h-4 w-4" />
                 Lacak Pesanan Sekarang
               </a>

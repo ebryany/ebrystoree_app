@@ -4,7 +4,16 @@ import { routeTree } from "./routeTree.gen";
 import { RouteError } from "./components/route-fallback";
 import { isNataGamestoreHost } from "./lib/portal-domains";
 
-const NATA_REWRITE_PREFIXES = ["/topup", "/invoice", "/lacak", "/daftar-harga", "/admin"];
+const NATA_REWRITE_PREFIXES = [
+  "/topup",
+  "/invoice",
+  "/lacak",
+  "/daftar-harga",
+  "/masuk",
+  "/artikel",
+  "/turnamen",
+  "/admin",
+];
 
 function rewriteNataInput(url: URL): URL {
   if (!isNataGamestoreHost(url.hostname)) return url;
