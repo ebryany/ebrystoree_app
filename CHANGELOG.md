@@ -2,6 +2,16 @@
 
 ## Belum dirilis
 
+### 12 Ikon Mata Uang & Diamond Khusus Per Game NataGamestore (`ebrystore-20261220-04`)
+
+- **12 Ikon Mata Uang Game Self-Hosted WebP `128×128` Transparan ([public/images/nata-currencies/](public/images/nata-currencies))**:
+  - Menambahkan 12 aset lokal teroptimasi (`1,8–7,1 KB`/ikon, tanpa hotlink eksternal / OWASP A03) sesuai identitas asli tiap game: `mlbb-diamond.webp`, `mlbb-pass.webp`, `free-fire-diamond.webp`, `garena-shell.webp`, `pubg-uc.webp`, `genshin-crystal.webp`, `genshin-welkin.webp`, `valorant-vp.webp`, `hok-token.webp`, `mcgg-diamond.webp`, `codm-cp.webp`, dan `roblox-robux.webp`.
+- **Resolver Ikon SKU Cerdas & Integrasi Storefront ([nata-game-artwork.tsx](src/components/natagamestore/nata-game-artwork.tsx), [nata-home-view.tsx](src/components/natagamestore/nata-home-view.tsx), [nata-topup-view.tsx](src/components/natagamestore/nata-topup-view.tsx), [portal-domains.ts](src/lib/portal-domains.ts), [natagamestore.test.ts](src/lib/__tests__/natagamestore.test.ts))**:
+  - Menambahkan `NATA_GAME_CURRENCY_ICONS`, `resolveGameItemIcon()` (otomatis membedakan `Weekly Diamond Pass`/`Starlight`/`Twilight` -> `mlbb-pass.webp`, `Welkin Moon` -> `genshin-welkin.webp`, `Shell` -> `garena-shell.webp`, dll.), serta komponen `<NataItemCurrencyIcon />` pada baris **TOP UP KILAT**, kartu promo **Nata Gaming Fest**, dan seluruh kartu pilihan nominal `/topup/$slug`.
+  - Menambahkan allowlist `/images/nata-currencies/` pada `isNataGamestoreAllowedPath()` agar host terisolasi `natagamestore.com` tetap fail-closed.
+- **Verifikasi & Status Rilis**:
+  - `tsc --noEmit` (0 error pada NataGamestore), Vitest 7/7 suite 64/64 tes ([natagamestore.test.ts](src/lib/__tests__/natagamestore.test.ts) 11/11 termasuk validasi 12 file WebP + 6 suite Baseline 1–4 Ebrystore 53/53), Nitro production build (`NITRO_PRESET=node-server`), Chrome headless Playwright (`34/34` ikon mata uang termuat bersih), push ke GitHub `origin/main`, dan deploy rilis `ebrystore-20261220-04` ke VPS `43.156.83.235` (tanpa migrasi DB).
+
 ### NataGamestore Dark Precision SaaS, Login Mobile Full-Page (`/masuk`), Halaman Penuh Artikel & Turnamen, serta 25 Ikon Resmi Game & PPOB (`ebrystore-20261220-03`)
 
 - **Dark Precision SaaS & Pembersihan Total AI Slop ([natagamestore.css](src/styles/natagamestore.css), [nata-home-view.tsx](src/components/natagamestore/nata-home-view.tsx), [nata-shell.tsx](src/components/natagamestore/nata-shell.tsx), [nata-topup-view.tsx](src/components/natagamestore/nata-topup-view.tsx), [nata.tsx](src/routes/nata.tsx))**:

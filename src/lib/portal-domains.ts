@@ -85,7 +85,8 @@ export function isNataGamestoreAllowedPath(pathname: string): boolean {
     lower === "/sitemap.xml" ||
     lower === "/manifest.webmanifest" ||
     lower.startsWith("/icons/") ||
-    lower.startsWith("/images/nata-games/")
+    lower.startsWith("/images/nata-games/") ||
+    lower.startsWith("/images/nata-currencies/")
   );
 }
 

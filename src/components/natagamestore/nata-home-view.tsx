@@ -35,6 +35,7 @@ import {
   NATA_DIGITAL_STRIP_ITEMS,
   NataBrandEmblem,
   NataGameAppIcon,
+  NataItemCurrencyIcon,
 } from "./nata-game-artwork";
 import { NataShell, useNataShell } from "./nata-shell";
 
@@ -530,12 +531,22 @@ function NataHomeInner({
                           className="nata-carousel-slide nata-card-interactive flex w-[212px] flex-col justify-between overflow-hidden"
                         >
                           <div className="p-4">
-                            <p className="truncate text-[11px] font-medium text-[var(--nata-muted)]">
-                              {deal.game_name}
-                            </p>
-                            <p className="mt-1 line-clamp-2 min-h-[36px] text-xs font-bold leading-snug text-white">
-                              {deal.title}
-                            </p>
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="truncate text-[11px] font-medium text-[var(--nata-muted)]">
+                                  {deal.game_name}
+                                </p>
+                                <p className="mt-1 line-clamp-2 min-h-[36px] text-xs font-bold leading-snug text-white">
+                                  {deal.title}
+                                </p>
+                              </div>
+                              <NataItemCurrencyIcon
+                                gameSlug={deal.game_slug}
+                                skuName={deal.title}
+                                alt={deal.title}
+                                size={32}
+                              />
+                            </div>
 
                             <div className="mt-3 flex items-center gap-1.5">
                               <span className="nata-num text-base font-extrabold text-[var(--nata-gold-text)]">
@@ -1356,15 +1367,14 @@ function NataHomeInner({
                           className="group flex items-center justify-between gap-2.5 px-3.5 py-3 transition-colors hover:bg-[var(--nata-surface-2)]"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="h-7 w-7 shrink-0 overflow-hidden rounded-lg border border-[var(--nata-border)]">
-                              <NataGameAppIcon
-                                slug={activeKilatGame.slug}
-                                name={activeKilatGame.name}
-                                category={activeKilatGame.category}
-                                coverUrl={activeKilatGame.cover_url}
-                                accentHex={activeKilatGame.accent_hex}
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--nata-border)] bg-[var(--nata-surface)] p-1">
+                              <NataItemCurrencyIcon
+                                gameSlug={activeKilatGame.slug}
+                                skuName={sku.display_name}
+                                alt={sku.display_name}
+                                size={22}
                               />
-                            </div>
+                            </span>
                             <span className="truncate text-xs font-semibold text-[var(--nata-text)] group-hover:text-white">
                               {sku.display_name}
                             </span>

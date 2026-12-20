@@ -59,6 +59,93 @@ export function resolvePpobBrandIcon(rawBrand: string | null | undefined): strin
   return null;
 }
 
+export const NATA_GAME_CURRENCY_ICONS: Record<string, string> = {
+  "mlbb-diamond": "/images/nata-currencies/mlbb-diamond.webp",
+  "mlbb-pass": "/images/nata-currencies/mlbb-pass.webp",
+  "free-fire-diamond": "/images/nata-currencies/free-fire-diamond.webp",
+  "garena-shell": "/images/nata-currencies/garena-shell.webp",
+  "pubg-uc": "/images/nata-currencies/pubg-uc.webp",
+  "genshin-crystal": "/images/nata-currencies/genshin-crystal.webp",
+  "genshin-welkin": "/images/nata-currencies/genshin-welkin.webp",
+  "valorant-vp": "/images/nata-currencies/valorant-vp.webp",
+  "hok-token": "/images/nata-currencies/hok-token.webp",
+  "mcgg-diamond": "/images/nata-currencies/mcgg-diamond.webp",
+  "codm-cp": "/images/nata-currencies/codm-cp.webp",
+  "roblox-robux": "/images/nata-currencies/roblox-robux.webp",
+};
+
+/** Petakan game + nama SKU ke ikon mata uang in-game (Diamond/UC/Shell/VP/Robux/Crystal) atau logo PPOB resmi. */
+export function resolveGameItemIcon(
+  gameSlug: string,
+  skuName?: string | null,
+  brand?: string | null,
+): string | null {
+  const slug = gameSlug.toLowerCase().trim();
+  const hay = (skuName ?? "").toLowerCase();
+
+  if (slug === "mlbb") {
+    return /weekly|pass|starlight|twilight|member/.test(hay)
+      ? NATA_GAME_CURRENCY_ICONS["mlbb-pass"]
+      : NATA_GAME_CURRENCY_ICONS["mlbb-diamond"];
+  }
+  if (slug === "free-fire") return NATA_GAME_CURRENCY_ICONS["free-fire-diamond"];
+  if (slug === "garena-shell") return NATA_GAME_CURRENCY_ICONS["garena-shell"];
+  if (slug === "pubg-mobile") return NATA_GAME_CURRENCY_ICONS["pubg-uc"];
+  if (slug === "genshin-impact") {
+    return /welkin|blessing|moon/.test(hay)
+      ? NATA_GAME_CURRENCY_ICONS["genshin-welkin"]
+      : NATA_GAME_CURRENCY_ICONS["genshin-crystal"];
+  }
+  if (slug === "valorant") return NATA_GAME_CURRENCY_ICONS["valorant-vp"];
+  if (slug === "honor-of-kings") return NATA_GAME_CURRENCY_ICONS["hok-token"];
+  if (slug === "magic-chess-gogo") return NATA_GAME_CURRENCY_ICONS["mcgg-diamond"];
+  if (slug === "call-of-duty-mobile") return NATA_GAME_CURRENCY_ICONS["codm-cp"];
+  if (slug === "roblox") {
+    return /gift\s*card|voucher/.test(hay)
+      ? NATA_OFFICIAL_GAME_ICONS.roblox
+      : NATA_GAME_CURRENCY_ICONS["roblox-robux"];
+  }
+  if (slug === "google-play") return NATA_OFFICIAL_GAME_ICONS["google-play"];
+  if (slug === "steam-wallet") return NATA_OFFICIAL_GAME_ICONS["steam-wallet"];
+
+  const ppob = resolvePpobBrandIcon(brand);
+  if (ppob) return ppob;
+  return NATA_OFFICIAL_GAME_ICONS[slug] ?? null;
+}
+
+/** Komponen ikon mata uang / item per nominal game & PPOB (transparan, bebas kotak kasar). */
+export function NataItemCurrencyIcon({
+  gameSlug,
+  skuName,
+  brand,
+  alt,
+  size = 28,
+  className = "",
+}: {
+  gameSlug: string;
+  skuName?: string | null;
+  brand?: string | null;
+  alt: string;
+  size?: number;
+  className?: string;
+}) {
+  const src = resolveGameItemIcon(gameSlug, skuName, brand);
+  if (!src) return null;
+  const isCurrency = src.startsWith("/images/nata-currencies/");
+  return (
+    <img
+      src={src}
+      alt={alt}
+      width={size}
+      height={size}
+      loading="lazy"
+      decoding="async"
+      className={`${isCurrency ? "object-contain" : "rounded-md object-cover"} shrink-0 ${className}`}
+      style={{ width: size, height: size }}
+    />
+  );
+}
+
 /** Emblem Logo Brand NataGamestore (Perisai Crimson + Kilat N Emas). */
 export function NataBrandEmblem({ size = 34 }: { size?: number }) {
   return (

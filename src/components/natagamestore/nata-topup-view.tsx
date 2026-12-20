@@ -28,7 +28,11 @@ import {
   type NataPublicSku,
 } from "@/lib/natagamestore/types";
 import { detectIndonesianCarrier, matchesDetectedCarrier } from "@/lib/terasppob";
-import { NataGameAppIcon, resolvePpobBrandIcon } from "./nata-game-artwork";
+import {
+  NataGameAppIcon,
+  NataItemCurrencyIcon,
+  resolvePpobBrandIcon,
+} from "./nata-game-artwork";
 import { NataNativeDialog, NataShell } from "./nata-shell";
 
 function createIdempotencyKey(): string {
@@ -563,17 +567,14 @@ export function NataTopupView({ slug, initialSku }: { slug: string; initialSku?:
                               >
                                 <div>
                                   <div className="flex items-start justify-between gap-2">
-                                    <div className="flex items-center gap-2 min-w-0">
-                                      {resolvePpobBrandIcon(sku.brand) ? (
-                                        <img
-                                          src={resolvePpobBrandIcon(sku.brand) ?? ""}
-                                          alt={sku.brand}
-                                          width={20}
-                                          height={20}
-                                          loading="lazy"
-                                          className="h-5 w-5 shrink-0 rounded object-cover"
-                                        />
-                                      ) : null}
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                      <NataItemCurrencyIcon
+                                        gameSlug={game.slug}
+                                        skuName={sku.display_name}
+                                        brand={sku.brand}
+                                        alt={sku.display_name}
+                                        size={26}
+                                      />
                                       <span className="text-xs font-bold leading-snug text-[var(--nata-text)] sm:text-[13px]">
                                         {sku.display_name}
                                       </span>

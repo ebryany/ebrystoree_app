@@ -46,6 +46,7 @@ describe("NataGamestore white-label host & path isolation", () => {
     expect(isNataGamestoreAllowedPath("/artikel/tips-topup-aman")).toBe(true);
     expect(isNataGamestoreAllowedPath("/turnamen/nata-cup-s1")).toBe(true);
     expect(isNataGamestoreAllowedPath("/images/nata-games/mlbb.webp")).toBe(true);
+    expect(isNataGamestoreAllowedPath("/images/nata-currencies/mlbb-diamond.webp")).toBe(true);
     expect(isNataGamestoreAllowedPath("/admin")).toBe(true);
     expect(isNataGamestoreAllowedPath("/admin/pembayaran")).toBe(true);
 
@@ -247,6 +248,23 @@ describe("NataGamestore SQL migration & UI Anti-Slop invariants", () => {
       "linkaja",
     ]) {
       expect(statSync(`public/images/nata-games/${slug}.webp`).size).toBeGreaterThan(500);
+    }
+
+    for (const cur of [
+      "mlbb-diamond",
+      "mlbb-pass",
+      "free-fire-diamond",
+      "garena-shell",
+      "pubg-uc",
+      "genshin-crystal",
+      "genshin-welkin",
+      "valorant-vp",
+      "hok-token",
+      "mcgg-diamond",
+      "codm-cp",
+      "roblox-robux",
+    ]) {
+      expect(statSync(`public/images/nata-currencies/${cur}.webp`).size).toBeGreaterThan(500);
     }
 
     const sql3 = readFileSync(
