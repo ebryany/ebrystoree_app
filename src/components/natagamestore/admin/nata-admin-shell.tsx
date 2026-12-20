@@ -108,7 +108,10 @@ export function NataAdminShell({
   }
 
   const rootStyle = {
-    "--nata-accent": auth.accentColor || "#38BDF8",
+    "--nata-accent":
+      auth.accentColor && !auth.accentColor.toLowerCase().startsWith("#38b")
+        ? auth.accentColor
+        : "#E11D48",
   } as React.CSSProperties;
 
   const renderNavLinks = (onNavigate?: () => void) => (

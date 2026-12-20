@@ -885,7 +885,7 @@ export const upsertNataBanner = createServerFn({ method: "POST" })
         ctaLabel: z.string().trim().min(2).max(40).default("Top-Up Sekarang"),
         targetUrl: z.string().trim().min(1).max(200).default("/topup/mlbb"),
         imageUrl: z.string().trim().max(500).default(""),
-        accentHex: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#38BDF8"),
+        accentHex: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#E11D48"),
         isActive: z.boolean().default(true),
         sortOrder: z.number().int().min(0).max(999).default(10),
       })
@@ -1073,6 +1073,232 @@ export const deleteNataFlashSale = createServerFn({ method: "POST" })
     }
     await (supabaseAdmin as any).from("nata_flash_sales").delete().eq("id", data.id);
     dfz.clearNataCatalogCache();
+    return { ok: true as const };
+  });
+
+/* -------------------------------------------------------------------------- */
+/* 5B. EXPLORE: ARTIKEL, TURNAMEN & LIVESCORE                                 */
+/* -------------------------------------------------------------------------- */
+
+export const listNataAdminExplore = createServerFn({ method: "GET" }).handler(async () => {
+  const [{ supabaseAdmin }, auth] = await Promise.all([
+    import("@/integrations/supabase/client.server"),
+    import("./auth.server"),
+  ]);
+  try {
+    await auth.requireNataAdmin();
+  } catch {
+    return {
+      unauthenticated: true as const,
+      articles: [] as any[],
+      tournaments: [] as any[],
+      livescores: [] as any[],
+    };
+  }
+  const sb = supabaseAdmin as any;
+  const [aRes, tRes, lRes] = await Promise.all([
+    sb.from("nata_articles").select("*").order("sort_order", { ascending: true }),
+    sb.from("nata_tournaments").select("*").order("sort_order", { ascending: true }),
+    sb.from("nata_livescores").select("*").order("sort_order", { ascending: true }),
+  ]);
+  return {
+    unauthenticated: false as const,
+    articles: aRes.data ?? [],
+    tournaments: tRes.data ?? [],
+    livescores: lRes.data ?? [],
+  };
+});
+
+export const upsertNataArticle = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        id: z.string().uuid().optional(),
+        slug: z.string().trim().min(3).max(90).regex(/^[a-z0-9-]+$/),
+        title: z.string().trim().min(4).max(160),
+        excerpt: z.string().trim().max(300).default(""),
+        content: z.string().trim().min(10).max(8000),
+        category: z.string().trim().min(2).max(40).default("Panduan"),
+        gameName: z.string().trim().min(2).max(60).default("Gaming"),
+        coverUrl: z.string().trim().max(500).default(""),
+      })
+      .strict()
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const [{ supabaseAdmin }, auth] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("./auth.server"),
+    ]);
+    let admin;
+    try {
+      admin = await auth.requireNataAdmin();
+    } catch {
+      return { ok: false as const, error: "Sesi admin berakhir." };
+    }
+    const sb = supabaseAdmin as any;
+    const payload = {
+      slug: data.slug,
+      title: data.title,
+      excerpt: data.excerpt,
+      content: data.content,
+      category: data.category,
+      game_name: data.gameName,
+      cover_url: data.coverUrl,
+      is_active: true,
+      updated_at: new Date().toISOString(),
+    };
+    const res = data.id
+      ? await sb.from("nata_articles").update(payload).eq("id", data.id)
+      : await sb.from("nata_articles").upsert(payload, { onConflict: "slug" });
+    if (res.error) return { ok: false as const, error: "Gagal menyimpan artikel (cek keunikan slug)." };
+    await auth.writeNataAuditLog({ admin, action: "nata.article.upsert", entityType: "nata_articles", afterData: { slug: data.slug } });
+    return { ok: true as const };
+  });
+
+export const deleteNataArticle = createServerFn({ method: "POST" })
+  .validator((input: unknown) => z.object({ id: z.string().uuid() }).strict().parse(input))
+  .handler(async ({ data }) => {
+    const [{ supabaseAdmin }, auth] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("./auth.server"),
+    ]);
+    try {
+      await auth.requireNataAdmin();
+    } catch {
+      return { ok: false as const, error: "Sesi admin berakhir." };
+    }
+    await (supabaseAdmin as any).from("nata_articles").delete().eq("id", data.id);
+    return { ok: true as const };
+  });
+
+export const upsertNataTournament = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        id: z.string().uuid().optional(),
+        slug: z.string().trim().min(3).max(90).regex(/^[a-z0-9-]+$/),
+        title: z.string().trim().min(3).max(120),
+        gameName: z.string().trim().min(2).max(80),
+        gameSlug: z.string().trim().min(2).max(80).default("mlbb"),
+        prizePool: z.string().trim().max(100).default("Diamond & Voucher"),
+        maxTeams: z.number().int().min(2).max(512).default(16),
+        scheduleLabel: z.string().trim().max(100).default("Segera diumumkan"),
+        status: z.enum(["open", "ongoing", "closed"]).default("open"),
+      })
+      .strict()
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const [{ supabaseAdmin }, auth] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("./auth.server"),
+    ]);
+    let admin;
+    try {
+      admin = await auth.requireNataAdmin();
+    } catch {
+      return { ok: false as const, error: "Sesi admin berakhir." };
+    }
+    const sb = supabaseAdmin as any;
+    const payload = {
+      slug: data.slug,
+      title: data.title,
+      game_name: data.gameName,
+      game_slug: data.gameSlug,
+      prize_pool: data.prizePool,
+      max_teams: data.maxTeams,
+      schedule_label: data.scheduleLabel,
+      status: data.status,
+      is_active: true,
+      updated_at: new Date().toISOString(),
+    };
+    const res = data.id
+      ? await sb.from("nata_tournaments").update(payload).eq("id", data.id)
+      : await sb.from("nata_tournaments").upsert(payload, { onConflict: "slug" });
+    if (res.error) return { ok: false as const, error: "Gagal menyimpan turnamen." };
+    await auth.writeNataAuditLog({ admin, action: "nata.tournament.upsert", entityType: "nata_tournaments", afterData: { slug: data.slug } });
+    return { ok: true as const };
+  });
+
+export const deleteNataTournament = createServerFn({ method: "POST" })
+  .validator((input: unknown) => z.object({ id: z.string().uuid() }).strict().parse(input))
+  .handler(async ({ data }) => {
+    const [{ supabaseAdmin }, auth] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("./auth.server"),
+    ]);
+    try {
+      await auth.requireNataAdmin();
+    } catch {
+      return { ok: false as const, error: "Sesi admin berakhir." };
+    }
+    await (supabaseAdmin as any).from("nata_tournaments").delete().eq("id", data.id);
+    return { ok: true as const };
+  });
+
+export const upsertNataLivescore = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        id: z.string().uuid().optional(),
+        leagueName: z.string().trim().min(2).max(80),
+        gameName: z.string().trim().min(2).max(40),
+        teamA: z.string().trim().min(2).max(60),
+        teamB: z.string().trim().min(2).max(60),
+        scoreA: z.number().int().min(0).max(99),
+        scoreB: z.number().int().min(0).max(99),
+        status: z.enum(["live", "upcoming", "finished"]),
+        matchTimeLabel: z.string().trim().max(80),
+      })
+      .strict()
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const [{ supabaseAdmin }, auth] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("./auth.server"),
+    ]);
+    let admin;
+    try {
+      admin = await auth.requireNataAdmin();
+    } catch {
+      return { ok: false as const, error: "Sesi admin berakhir." };
+    }
+    const sb = supabaseAdmin as any;
+    const payload = {
+      league_name: data.leagueName,
+      game_name: data.gameName,
+      team_a: data.teamA,
+      team_b: data.teamB,
+      score_a: data.scoreA,
+      score_b: data.scoreB,
+      status: data.status,
+      match_time_label: data.matchTimeLabel,
+      is_active: true,
+      updated_at: new Date().toISOString(),
+    };
+    const res = data.id
+      ? await sb.from("nata_livescores").update(payload).eq("id", data.id)
+      : await sb.from("nata_livescores").insert(payload);
+    if (res.error) return { ok: false as const, error: "Gagal menyimpan skor pertandingan." };
+    await auth.writeNataAuditLog({ admin, action: "nata.livescore.upsert", entityType: "nata_livescores", afterData: payload });
+    return { ok: true as const };
+  });
+
+export const deleteNataLivescore = createServerFn({ method: "POST" })
+  .validator((input: unknown) => z.object({ id: z.string().uuid() }).strict().parse(input))
+  .handler(async ({ data }) => {
+    const [{ supabaseAdmin }, auth] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("./auth.server"),
+    ]);
+    try {
+      await auth.requireNataAdmin();
+    } catch {
+      return { ok: false as const, error: "Sesi admin berakhir." };
+    }
+    await (supabaseAdmin as any).from("nata_livescores").delete().eq("id", data.id);
     return { ok: true as const };
   });
 

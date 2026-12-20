@@ -10,11 +10,16 @@ import {
   isValidIndonesianWhatsapp,
   maskWhatsappNumber,
   normalizeWhatsappNumber,
+  type NataArticleItem,
   type NataBannerItem,
   type NataFlashSaleItem,
   type NataGameItem,
   type NataGuestOrderView,
+  type NataLivescoreItem,
+  type NataPromoDealItem,
   type NataPublicSku,
+  type NataQuickTopupGame,
+  type NataTournamentItem,
 } from "./types";
 
 function mapGameRow(row: any): NataGameItem {
@@ -30,7 +35,7 @@ function mapGameRow(row: any): NataGameItem {
       : [],
     cover_url: String(row.cover_url ?? ""),
     banner_url: String(row.banner_url ?? ""),
-    accent_hex: String(row.accent_hex || "#38BDF8"),
+    accent_hex: String(row.accent_hex || "#E11D48"),
     input_mode: row.input_mode ?? "user_id_only",
     user_id_label: String(row.user_id_label || "User ID"),
     user_id_placeholder: String(row.user_id_placeholder || "Masukkan User ID"),
@@ -125,7 +130,17 @@ export const getNataStorefrontHome = createServerFn({ method: "GET" }).handler(a
   const sb = supabaseAdmin as any;
   const nowIso = new Date().toISOString();
 
-  const [brand, bannersRes, gamesRes, flashRes, catalog, qrisCfg] = await Promise.all([
+  const [
+    brand,
+    bannersRes,
+    gamesRes,
+    flashRes,
+    articlesRes,
+    tournamentsRes,
+    livescoresRes,
+    catalog,
+    qrisCfg,
+  ] = await Promise.all([
     loadNataBrandSettingsServer(),
     sb.from("nata_banners").select("*").eq("is_active", true).order("sort_order", { ascending: true }),
     sb
@@ -138,10 +153,28 @@ export const getNataStorefrontHome = createServerFn({ method: "GET" }).handler(a
       .from("nata_flash_sales")
       .select("*")
       .eq("is_active", true)
-      .lte("starts_at", nowIso)
       .gte("ends_at", nowIso)
       .order("ends_at", { ascending: true })
-      .limit(12),
+      .limit(16),
+    sb
+      .from("nata_articles")
+      .select("*")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true })
+      .order("published_at", { ascending: false })
+      .limit(8),
+    sb
+      .from("nata_tournaments")
+      .select("*")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true })
+      .limit(6),
+    sb
+      .from("nata_livescores")
+      .select("*")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true })
+      .limit(8),
     loadNataResolvedCatalog(),
     loadNataQrisConfig(),
   ]);
@@ -163,7 +196,7 @@ export const getNataStorefrontHome = createServerFn({ method: "GET" }).handler(a
       cta_label: String(b.cta_label || "Top-Up Sekarang"),
       target_url: String(b.target_url || "/topup/mlbb"),
       image_url: String(b.image_url ?? ""),
-      accent_hex: String(b.accent_hex || "#38BDF8"),
+      accent_hex: String(b.accent_hex || "#E11D48"),
       is_active: true,
       sort_order: Number(b.sort_order ?? 10),
       starts_at: b.starts_at ?? null,
@@ -176,8 +209,10 @@ export const getNataStorefrontHome = createServerFn({ method: "GET" }).handler(a
     : rawGames.filter((g: NataGameItem) => g.category === "game" || g.category === "voucher");
 
   const gameBySlug = new Map<string, NataGameItem>();
+  const matchedBySlug = new Map<string, ReturnType<typeof matchSkusForGame>>();
   const games: NataGameItem[] = filteredGames.map((game: NataGameItem) => {
     const matched = matchSkusForGame(game, catalog.items);
+    matchedBySlug.set(game.slug, matched);
     const minPrice =
       matched.length > 0
         ? Math.min(
@@ -189,8 +224,44 @@ export const getNataStorefrontHome = createServerFn({ method: "GET" }).handler(a
     return hydrated;
   });
 
+  // Widget TOP UP KILAT: prioritaskan 6 game/layanan unggulan beserta daftar nominal nyata
+  const quickTopupPriority = [
+    "roblox",
+    "free-fire",
+    "mlbb",
+    "magic-chess-gogo",
+    "garena-shell",
+    "pubg-mobile",
+    "pulsa",
+    "token-pln",
+  ];
+  const orderedForQuick = [
+    ...quickTopupPriority
+      .map((slug) => gameBySlug.get(slug))
+      .filter((g): g is NataGameItem => Boolean(g)),
+    ...games.filter((g) => !quickTopupPriority.includes(g.slug)),
+  ];
+  const quickTopupGames: NataQuickTopupGame[] = orderedForQuick.slice(0, 6).map((game) => {
+    const skus = (matchedBySlug.get(game.slug) ?? []).slice(0, 10).map((s) => ({
+      buyer_sku_code: s.buyer_sku_code,
+      display_name: s.display_name,
+      sub_group: s.sub_group,
+      selling_price_idr: s.flash_sale ? s.flash_sale.promo_price_idr : s.selling_price_idr,
+      strike_price_idr: s.flash_sale ? s.flash_sale.original_price_idr : s.strike_price_idr,
+      availability: s.availability,
+    }));
+    return {
+      slug: game.slug,
+      name: game.name,
+      category: game.category,
+      cover_url: game.cover_url,
+      accent_hex: game.accent_hex,
+      skus,
+    };
+  });
+
   const flashSales: NataFlashSaleItem[] = (flashRes.data ?? [])
-    .filter((f: any) => Number(f.quota_used) < Number(f.quota_total))
+    .filter((f: any) => Date.parse(f.starts_at) <= nowMs && Number(f.quota_used) < Number(f.quota_total))
     .map((f: any) => ({
       id: String(f.id),
       buyer_sku_code: String(f.buyer_sku_code),
@@ -206,11 +277,110 @@ export const getNataStorefrontHome = createServerFn({ method: "GET" }).handler(a
       is_active: true,
     }));
 
+  // Kumpulan Promo Fest (berlangsung & akan datang) + fallback paket hemat nyata dari katalog
+  const promoDeals: NataPromoDealItem[] = (flashRes.data ?? []).map((f: any) => {
+    const promo = Number(f.promo_price_idr);
+    const orig = Math.max(promo, Number(f.original_price_idr));
+    const discPct = orig > promo ? Math.round(((orig - promo) / orig) * 100) : 0;
+    return {
+      id: String(f.id),
+      buyer_sku_code: String(f.buyer_sku_code),
+      game_slug: String(f.game_slug),
+      game_name: gameBySlug.get(String(f.game_slug))?.name ?? String(f.game_slug),
+      title: String(f.title),
+      promo_price_idr: promo,
+      original_price_idr: orig,
+      discount_pct: discPct,
+      points_bonus: Math.max(10, Math.floor(promo / 100)),
+      quota_total: Number(f.quota_total),
+      quota_used: Number(f.quota_used),
+      ends_at: String(f.ends_at),
+      is_upcoming: Date.parse(String(f.starts_at)) > nowMs,
+    };
+  });
+
+  if (promoDeals.length === 0) {
+    // Tampilkan paket pilihan nyata dari katalog aktif bila admin belum menjadwalkan flash sale
+    for (const g of games.filter((x) => x.is_popular)) {
+      const skus = (matchedBySlug.get(g.slug) ?? []).filter((s) => s.availability === "ready").slice(0, 2);
+      for (const s of skus) {
+        const orig = s.strike_price_idr && s.strike_price_idr > s.selling_price_idr ? s.strike_price_idr : s.selling_price_idr;
+        promoDeals.push({
+          id: `featured-${s.buyer_sku_code}`,
+          buyer_sku_code: s.buyer_sku_code,
+          game_slug: g.slug,
+          game_name: g.name,
+          title: s.display_name,
+          promo_price_idr: s.selling_price_idr,
+          original_price_idr: orig,
+          discount_pct: orig > s.selling_price_idr ? Math.round(((orig - s.selling_price_idr) / orig) * 100) : 0,
+          points_bonus: Math.max(10, Math.floor(s.selling_price_idr / 100)),
+          quota_total: 0,
+          quota_used: 0,
+          ends_at: null,
+          is_upcoming: false,
+        });
+      }
+      if (promoDeals.length >= 8) break;
+    }
+  }
+
+  const articles: NataArticleItem[] = (articlesRes.data ?? []).map((a: any) => ({
+    id: String(a.id),
+    slug: String(a.slug),
+    title: String(a.title),
+    excerpt: String(a.excerpt ?? ""),
+    content: String(a.content ?? ""),
+    category: String(a.category || "Panduan"),
+    game_name: String(a.game_name || "Gaming"),
+    cover_url: String(a.cover_url ?? ""),
+    accent_hex: String(a.accent_hex || "#E11D48"),
+    published_at: String(a.published_at ?? a.created_at ?? nowIso),
+  }));
+
+  const tournaments: NataTournamentItem[] = (tournamentsRes.data ?? []).map((t: any) => ({
+    id: String(t.id),
+    slug: String(t.slug),
+    title: String(t.title),
+    game_name: String(t.game_name),
+    game_slug: String(t.game_slug || "mlbb"),
+    prize_pool: String(t.prize_pool ?? ""),
+    max_teams: Number(t.max_teams ?? 16),
+    registered_teams: Number(t.registered_teams ?? 0),
+    schedule_label: String(t.schedule_label ?? ""),
+    cover_url: String(t.cover_url ?? ""),
+    accent_hex: String(t.accent_hex || "#E11D48"),
+    status: (t.status === "ongoing" || t.status === "closed" ? t.status : "open") as
+      | "open"
+      | "ongoing"
+      | "closed",
+  }));
+
+  const livescores: NataLivescoreItem[] = (livescoresRes.data ?? []).map((l: any) => ({
+    id: String(l.id),
+    league_name: String(l.league_name),
+    game_name: String(l.game_name),
+    team_a: String(l.team_a),
+    team_b: String(l.team_b),
+    score_a: Number(l.score_a ?? 0),
+    score_b: Number(l.score_b ?? 0),
+    status: (l.status === "live" || l.status === "finished" ? l.status : "upcoming") as
+      | "live"
+      | "upcoming"
+      | "finished",
+    match_time_label: String(l.match_time_label ?? ""),
+  }));
+
   return {
     brand,
     banners,
     games,
+    quickTopupGames,
     flashSales,
+    promoDeals,
+    articles,
+    tournaments,
+    livescores,
     serviceActive: catalog.serviceActive,
     depositBlocked: catalog.depositBlocked,
     qrisReady: isNataQrisReady(qrisCfg),
@@ -827,4 +997,199 @@ export const listNataPublicPriceList = createServerFn({ method: "GET" }).handler
     depositBlocked: catalog.depositBlocked,
     rows,
   };
+});
+
+/** Pendaftaran tim turnamen komunitas (atomik anti race-condition & rate-limited). */
+export const registerNataTournamentTeam = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        tournamentId: z.string().uuid(),
+        teamName: z.string().trim().min(2, "Nama tim minimal 2 karakter.").max(60),
+        captainName: z.string().trim().min(2, "Nama kapten minimal 2 karakter.").max(80),
+        whatsapp: z.string().trim().min(9).max(24),
+        captainGameId: z.string().trim().min(3, "User ID kapten wajib diisi.").max(64),
+      })
+      .strict()
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const [{ supabaseAdmin }, { checkNataRateLimit, getNataClientIp }] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("./auth.server"),
+    ]);
+    const ip = getNataClientIp() ?? "anon";
+    if (!(await checkNataRateLimit("tournament.register", ip, 6, 300))) {
+      return { ok: false as const, error: "Terlalu banyak pendaftaran. Coba beberapa menit lagi." };
+    }
+    if (!isValidIndonesianWhatsapp(data.whatsapp)) {
+      return { ok: false as const, error: "Nomor WhatsApp harus format Indonesia diawali 08." };
+    }
+    const cleanWa = normalizeWhatsappNumber(data.whatsapp);
+    const { data: rpcRes, error } = await (supabaseAdmin as any).rpc("nata_register_tournament_team", {
+      _tournament_id: data.tournamentId,
+      _team_name: data.teamName,
+      _captain_name: data.captainName,
+      _whatsapp: cleanWa,
+      _captain_game_id: data.captainGameId,
+      _client_ip: ip,
+    });
+    if (error || !rpcRes) {
+      return { ok: false as const, error: "Gagal memproses pendaftaran turnamen saat ini." };
+    }
+    if (!rpcRes.ok) {
+      return { ok: false as const, error: String(rpcRes.error || "Pendaftaran ditolak.") };
+    }
+    return {
+      ok: true as const,
+      registeredTeams: Number(rpcRes.registered_teams ?? 0),
+      maxTeams: Number(rpcRes.max_teams ?? 16),
+    };
+  });
+
+/** Status login Member NataGamestore + riwayat transaksi berdasarkan nomor WA terverifikasi. */
+export const getNataMemberState = createServerFn({ method: "GET" }).handler(async () => {
+  const [{ supabaseAdmin }, { readCurrentNataMember }] = await Promise.all([
+    import("@/integrations/supabase/client.server"),
+    import("./member.server"),
+  ]);
+  const member = await readCurrentNataMember();
+  if (!member) {
+    return { authenticated: false as const, member: null, recentOrders: [] as NataGuestOrderView[] };
+  }
+  const { data: rows } = await (supabaseAdmin as any)
+    .from("nata_orders")
+    .select("*")
+    .eq("guest_whatsapp", member.whatsapp)
+    .order("created_at", { ascending: false })
+    .limit(10);
+
+  return {
+    authenticated: true as const,
+    member,
+    recentOrders: (rows ?? []).map(toGuestOrderView),
+  };
+});
+
+/** Daftar akun Member NataGamestore (WhatsApp + kata sandi scrypt, opsional). */
+export const registerNataMemberFn = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        displayName: z.string().trim().min(2, "Nama minimal 2 karakter.").max(60),
+        whatsapp: z.string().trim().min(9).max(24),
+        email: z.string().trim().email().max(120).optional().or(z.literal("")),
+        password: z.string().min(8, "Kata sandi minimal 8 karakter.").max(128),
+      })
+      .strict()
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const [{ supabaseAdmin }, auth, memberMod] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("./auth.server"),
+      import("./member.server"),
+    ]);
+    const ip = auth.getNataClientIp() ?? "anon";
+    if (!(await auth.checkNataRateLimit("member.register", ip, 6, 300))) {
+      return { ok: false as const, error: "Terlalu banyak percobaan pendaftaran. Tunggu 5 menit." };
+    }
+    if (!isValidIndonesianWhatsapp(data.whatsapp)) {
+      return { ok: false as const, error: "Masukkan nomor WhatsApp Indonesia valid diawali 08." };
+    }
+    const cleanWa = normalizeWhatsappNumber(data.whatsapp);
+    const sb = supabaseAdmin as any;
+    const { data: created, error } = await sb
+      .from("nata_members")
+      .insert({
+        whatsapp: cleanWa,
+        email: data.email?.trim().toLowerCase() || null,
+        display_name: data.displayName.trim(),
+        password_hash: memberMod.hashNataPassword(data.password),
+        points: 100, // Bonus selamat datang member baru
+        is_active: true,
+        last_login_at: new Date().toISOString(),
+      })
+      .select("id, whatsapp, email, display_name, points")
+      .single();
+
+    if (error || !created) {
+      return { ok: false as const, error: "Nomor WhatsApp atau email sudah terdaftar. Silakan masuk." };
+    }
+
+    await memberMod.createNataMemberSession(String(created.id));
+    return {
+      ok: true as const,
+      member: {
+        id: String(created.id),
+        whatsapp: String(created.whatsapp),
+        whatsappMasked: maskWhatsappNumber(String(created.whatsapp)),
+        email: typeof created.email === "string" ? created.email : null,
+        displayName: String(created.display_name),
+        points: Number(created.points ?? 0),
+      },
+    };
+  });
+
+/** Masuk akun Member NataGamestore (WhatsApp atau Email + kata sandi scrypt). */
+export const loginNataMemberFn = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        identifier: z.string().trim().min(5).max(120),
+        password: z.string().min(6).max(128),
+      })
+      .strict()
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const [{ supabaseAdmin }, auth, memberMod] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("./auth.server"),
+      import("./member.server"),
+    ]);
+    const ip = auth.getNataClientIp() ?? "anon";
+    const idClean = data.identifier.trim();
+    if (!(await auth.checkNataRateLimit("member.login", `${ip}:${idClean.toLowerCase()}`, 8, 300))) {
+      return { ok: false as const, error: "Terlalu banyak percobaan masuk. Tunggu 5 menit." };
+    }
+
+    const sb = supabaseAdmin as any;
+    const isEmail = idClean.includes("@");
+    const lookupCol = isEmail ? "email" : "whatsapp";
+    const lookupVal = isEmail ? idClean.toLowerCase() : normalizeWhatsappNumber(idClean);
+
+    const { data: row } = await sb
+      .from("nata_members")
+      .select("id, whatsapp, email, display_name, points, password_hash, is_active")
+      .eq(lookupCol, lookupVal)
+      .maybeSingle();
+
+    if (!row || !row.is_active || !memberMod.verifyNataPassword(data.password, String(row.password_hash))) {
+      return { ok: false as const, error: "Nomor WhatsApp / email atau kata sandi salah." };
+    }
+
+    await memberMod.createNataMemberSession(String(row.id));
+    await sb
+      .from("nata_members")
+      .update({ last_login_at: new Date().toISOString() })
+      .eq("id", row.id);
+
+    return {
+      ok: true as const,
+      member: {
+        id: String(row.id),
+        whatsapp: String(row.whatsapp),
+        whatsappMasked: maskWhatsappNumber(String(row.whatsapp)),
+        email: typeof row.email === "string" ? row.email : null,
+        displayName: String(row.display_name),
+        points: Number(row.points ?? 0),
+      },
+    };
+  });
+
+export const logoutNataMemberFn = createServerFn({ method: "POST" }).handler(async () => {
+  const { clearNataMemberSession } = await import("./member.server");
+  await clearNataMemberSession();
+  return { ok: true as const };
 });

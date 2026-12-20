@@ -297,7 +297,7 @@ export function NataInvoiceView({
                       Sukses
                     </span>
                   ) : isProcessing ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500/15 px-3 py-1.5 text-xs font-bold text-sky-300">
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-200">
                       <Loader2 className="h-4 w-4 animate-spin" />
                       Diproses
                     </span>
@@ -423,7 +423,7 @@ export function NataInvoiceView({
                   </div>
                 </div>
               ) : isProcessing ? (
-                <div className="mt-6 rounded-xl border border-sky-500/35 bg-sky-500/10 p-4 text-sm text-sky-200">
+                <div className="mt-6 rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 text-sm text-amber-200">
                   Pembayaran Anda telah terkonfirmasi. Server sedang mengirimkan item ke akun tujuan secara otomatis (halaman ini diperbarui otomatis).
                 </div>
               ) : isFailed && order.provider_message ? (

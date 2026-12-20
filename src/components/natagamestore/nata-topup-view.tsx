@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertCircle,
@@ -28,6 +28,7 @@ import {
   type NataPublicSku,
 } from "@/lib/natagamestore/types";
 import { detectIndonesianCarrier, matchesDetectedCarrier } from "@/lib/terasppob";
+import { NataGameAppIcon } from "./nata-game-artwork";
 import { NataNativeDialog, NataShell } from "./nata-shell";
 
 function createIdempotencyKey(): string {
@@ -48,12 +49,12 @@ function availabilityLabel(sku: NataPublicSku): string | null {
   return "Sementara kosong";
 }
 
-export function NataTopupView({ slug }: { slug: string }) {
+export function NataTopupView({ slug, initialSku }: { slug: string; initialSku?: string }) {
   const [userId, setUserId] = useState("");
   const [zoneId, setZoneId] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
   const [email, setEmail] = useState("");
-  const [selectedSkuCode, setSelectedSkuCode] = useState<string | null>(null);
+  const [selectedSkuCode, setSelectedSkuCode] = useState<string | null>(initialSku ?? null);
   const [voucherInput, setVoucherInput] = useState("");
   const [appliedVoucher, setAppliedVoucher] = useState<{
     code: string;
@@ -81,6 +82,15 @@ export function NataTopupView({ slug }: { slug: string }) {
 
   const game = data?.found ? data.game : null;
   const allSkus = data?.found ? data.skus : [];
+
+  // Sinkronkan pre-seleksi SKU dari query `?sku=...` (misalnya klik dari TOP UP KILAT / Promo Fest)
+  useEffect(() => {
+    if (!initialSku || allSkus.length === 0) return;
+    const target = allSkus.find((s) => s.buyer_sku_code === initialSku && s.availability === "ready");
+    if (target) {
+      setSelectedSkuCode(target.buyer_sku_code);
+    }
+  }, [initialSku, allSkus]);
 
   // Deteksi operator otomatis untuk kategori Pulsa & Paket Data
   const detectedCarrier = useMemo(() => {
@@ -274,27 +284,18 @@ export function NataTopupView({ slug }: { slug: string }) {
                 <div
                   className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center"
                   style={{
-                    background: `linear-gradient(120deg, ${game.accent_hex}20 0%, #121722 65%)`,
+                    background: "linear-gradient(120deg, #27171E 0%, #1E202C 65%)",
                   }}
                 >
-                  {game.cover_url ? (
-                    <img
-                      src={game.cover_url}
-                      alt={game.name}
-                      className="h-20 w-20 shrink-0 rounded-xl border border-[var(--nata-border-strong)] object-cover"
+                  <div className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-[var(--nata-border-strong)]">
+                    <NataGameAppIcon
+                      slug={game.slug}
+                      name={game.name}
+                      category={game.category}
+                      coverUrl={game.cover_url}
+                      accentHex={game.accent_hex}
                     />
-                  ) : (
-                    <div
-                      className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl text-xl font-extrabold"
-                      style={{
-                        backgroundColor: `${game.accent_hex}22`,
-                        color: game.accent_hex,
-                        border: `1px solid ${game.accent_hex}55`,
-                      }}
-                    >
-                      {game.name.slice(0, 2).toUpperCase()}
-                    </div>
-                  )}
+                  </div>
 
                   <div className="min-w-0 flex-1">
                     <h1 className="text-xl font-extrabold text-[var(--nata-text)] sm:text-2xl">
@@ -513,7 +514,7 @@ export function NataTopupView({ slug }: { slug: string }) {
                 </div>
 
                 {carrierFilteredSkus.length === 0 ? (
-                  <div className="mt-4 rounded-xl border border-[var(--nata-border)] bg-[#0d121c] p-6 text-center text-sm text-[var(--nata-muted)]">
+                  <div className="mt-4 rounded-xl border border-[var(--nata-border)] bg-[var(--nata-bg)] p-6 text-center text-sm text-[var(--nata-muted)]">
                     Belum ada SKU Digiflazz yang terhubung ke {game.name}. Admin dapat menyinkronkan katalog di Dashboard NataGamestore.
                   </div>
                 ) : (
@@ -551,7 +552,7 @@ export function NataTopupView({ slug }: { slug: string }) {
                                   selected
                                     ? "nata-card-selected"
                                     : disabled
-                                      ? "border border-[var(--nata-border)] bg-[#0d121c]/60 opacity-55 cursor-not-allowed"
+                                      ? "border border-[var(--nata-border)] bg-[var(--nata-bg)]/60 opacity-55 cursor-not-allowed"
                                       : "nata-card-interactive"
                                 }`}
                               >
@@ -572,7 +573,7 @@ export function NataTopupView({ slug }: { slug: string }) {
                                       Flash Sale · Sisa {sku.flash_sale.remaining}
                                     </span>
                                   ) : sku.badge_text ? (
-                                    <span className="mt-1.5 inline-block rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold text-sky-300">
+                                    <span className="mt-1.5 inline-block rounded bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-bold text-rose-200">
                                       {sku.badge_text}
                                     </span>
                                   ) : null}
@@ -628,7 +629,7 @@ export function NataTopupView({ slug }: { slug: string }) {
                 </div>
 
                 {/* Metode Pembayaran QRIS NataGamestore */}
-                <div className="rounded-xl border border-[var(--nata-accent)]/60 bg-[#0e1826] p-4">
+                <div className="rounded-xl border border-[var(--nata-accent)]/60 bg-[#25171F] p-4">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--nata-accent)]/15 text-[var(--nata-accent)]">

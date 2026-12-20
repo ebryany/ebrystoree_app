@@ -90,7 +90,7 @@ export function NataAdminOverviewView() {
                   className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
                     d.health.depositBlocked
                       ? "bg-rose-500/15 text-rose-300"
-                      : "bg-sky-500/15 text-sky-300"
+                      : "bg-amber-500/15 text-amber-300"
                   }`}
                 >
                   <Server className="h-5 w-5" />

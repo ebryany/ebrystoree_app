@@ -90,13 +90,22 @@ const failedKeysByLang = new Map<string, Set<string>>();
 
 function isInternalPortalPath(pathname: string): boolean {
   const lower = pathname.toLowerCase();
+  if (
+    typeof window !== "undefined" &&
+    (window.location.hostname === "natagamestore.com" ||
+      window.location.hostname.endsWith(".natagamestore.com"))
+  ) {
+    return true;
+  }
   return (
     lower === "/admin" ||
     lower.startsWith("/admin/") ||
     lower === "/as" ||
     lower.startsWith("/as/") ||
     lower === "/see" ||
-    lower.startsWith("/see/")
+    lower.startsWith("/see/") ||
+    lower === "/nata" ||
+    lower.startsWith("/nata/")
   );
 }
 

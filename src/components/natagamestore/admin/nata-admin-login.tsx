@@ -72,7 +72,7 @@ export function NataAdminLoginView() {
         <div className="flex items-center gap-3">
           <span
             className="flex h-10 w-10 items-center justify-center rounded-xl font-extrabold text-sm"
-            style={{ backgroundColor: state?.accentColor || "#38BDF8", color: "#04131c" }}
+            style={{ backgroundColor: state?.accentColor && !state.accentColor.toLowerCase().startsWith("#38b") ? state.accentColor : "#E11D48", color: "#ffffff" }}
           >
             {brandName.slice(0, 2).toUpperCase()}
           </span>
@@ -95,8 +95,8 @@ export function NataAdminLoginView() {
         ) : (
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             {state?.needsBootstrap ? (
-              <div className="rounded-lg border border-sky-500/35 bg-sky-500/10 p-3 text-xs text-sky-200">
-                <ShieldCheck className="mb-1 h-4 w-4 text-sky-300" />
+              <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-200">
+                <ShieldCheck className="mb-1 h-4 w-4 text-amber-300" />
                 {state.canBootstrapDirectly
                   ? "Terdeteksi sesi Super Admin aktif. Anda dapat langsung membuat akun Owner pertama NataGamestore untuk pemilik toko."
                   : "Setup owner pertama mewajibkan sesi Super Admin atau kunci NATA_BOOTSTRAP_KEY dari server."}

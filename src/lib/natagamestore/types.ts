@@ -61,7 +61,7 @@ export const DEFAULT_NATA_BRAND_SETTINGS: NataBrandSettings = {
   logo_url: "",
   logo_dark_url: "",
   favicon_url: "",
-  accent_color: "#38BDF8",
+  accent_color: "#E11D48",
   secondary_accent: "#F59E0B",
   announcement_text: "Proses otomatis 24 jam · QRIS 0% biaya admin · Tanpa perlu buat akun",
   announcement_active: true,
@@ -203,6 +203,91 @@ export interface NataGuestOrderView {
   expired_at: string;
   created_at: string;
 }
+
+export interface NataArticleItem {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  content: string;
+  category: string;
+  game_name: string;
+  cover_url: string;
+  accent_hex: string;
+  published_at: string;
+}
+
+export interface NataTournamentItem {
+  id: string;
+  slug: string;
+  title: string;
+  game_name: string;
+  game_slug: string;
+  prize_pool: string;
+  max_teams: number;
+  registered_teams: number;
+  schedule_label: string;
+  cover_url: string;
+  accent_hex: string;
+  status: "open" | "ongoing" | "closed";
+}
+
+export interface NataLivescoreItem {
+  id: string;
+  league_name: string;
+  game_name: string;
+  team_a: string;
+  team_b: string;
+  score_a: number;
+  score_b: number;
+  status: "live" | "upcoming" | "finished";
+  match_time_label: string;
+}
+
+export interface NataQuickTopupSku {
+  buyer_sku_code: string;
+  display_name: string;
+  sub_group: string;
+  selling_price_idr: number;
+  strike_price_idr: number | null;
+  availability: NataSkuAvailabilityReason;
+}
+
+export interface NataQuickTopupGame {
+  slug: string;
+  name: string;
+  category: NataGameCategory;
+  cover_url: string;
+  accent_hex: string;
+  skus: NataQuickTopupSku[];
+}
+
+export interface NataPromoDealItem {
+  id: string;
+  buyer_sku_code: string;
+  game_slug: string;
+  game_name: string;
+  title: string;
+  promo_price_idr: number;
+  original_price_idr: number;
+  discount_pct: number;
+  points_bonus: number;
+  quota_total: number;
+  quota_used: number;
+  ends_at: string | null;
+  is_upcoming: boolean;
+}
+
+export interface NataMemberSessionUser {
+  id: string;
+  whatsapp: string;
+  whatsappMasked: string;
+  email: string | null;
+  displayName: string;
+  points: number;
+}
+
+export type NataLang = "id" | "en";
 
 export const NATA_CATEGORY_TABS: Array<{ key: "all" | NataGameCategory; label: string }> = [
   { key: "all", label: "Semua" },

@@ -136,14 +136,69 @@ describe("NataGamestore SQL migration & UI Anti-Slop invariants", () => {
     expect(sql).toMatch(/idx_nata_qris_mutation_id/);
   });
 
-  it("UI NataGamestore bebas em-dash dan bebas ikon Sparkles", () => {
+  it("UI NataGamestore bebas em-dash, bebas ikon Sparkles, dan bebas gradien biru-ungu AI slop", () => {
     const uiFiles = walkTsx("src/components/natagamestore");
-    expect(uiFiles.length).toBeGreaterThanOrEqual(10);
+    const css = readFileSync("src/styles/natagamestore.css", "utf8");
+    expect(uiFiles.length).toBeGreaterThanOrEqual(12);
+    expect(css).not.toContain("\u2014");
+    expect(css).not.toMatch(/#38bdf8|from-blue|from-purple|from-indigo|from-cyan/i);
+    expect(css).toContain("color-scheme: only dark");
+    expect(css).toContain("color-scheme: only light");
+    expect(css).toContain("overscroll-behavior-x: contain");
+    expect(css).toContain("prefers-reduced-motion: no-preference");
     for (const file of uiFiles) {
       const content = readFileSync(file, "utf8");
       expect(content, `${file} mengandung Sparkles`).not.toMatch(/\bSparkles\b/);
-      // Em-dash tidak dipakai pada teks tampilan UI
       expect(content, `${file} mengandung em-dash`).not.toContain("\u2014");
+      expect(content, `${file} mengandung gradien/warna biru-ungu AI slop`).not.toMatch(
+        /\b(sky|blue|indigo|purple|cyan)-\d{2,3}\b|#38bdf8/i,
+      );
     }
+  });
+
+  it("OWASP Top 10 (2025/2026): migrasi Phase 2 menegakkan RLS, REVOKE, RPC atomik & sesi member aman", () => {
+    const sql2 = readFileSync(
+      "supabase/migrations/20261220150000_natagamestore_explore_and_members.sql",
+      "utf8",
+    );
+    // A01 Broken Access Control: 6 tabel baru terkunci RLS + REVOKE penuh dari PUBLIC/anon/authenticated
+    for (const tbl of [
+      "nata_articles",
+      "nata_tournaments",
+      "nata_tournament_registrations",
+      "nata_livescores",
+      "nata_members",
+      "nata_member_sessions",
+    ]) {
+      expect(sql2).toContain(tbl);
+    }
+    expect(sql2).toMatch(/ENABLE ROW LEVEL SECURITY/);
+    expect(sql2).toMatch(/REVOKE ALL ON TABLE public\.%I FROM PUBLIC, anon, authenticated/);
+    // A06 Insecure Design: pendaftaran turnamen atomik dengan FOR UPDATE + SET search_path = ''
+    expect(sql2).toMatch(/nata_register_tournament_team/);
+    expect(sql2).toMatch(/FOR UPDATE/);
+    expect(sql2).toMatch(/SET search_path = ''/);
+
+    // A04 Cryptographic Failures & A07 Auth Failures: cookie HttpOnly/Secure/SameSite=Lax + SHA-256 + UA binding
+    const memberServer = readFileSync("src/lib/natagamestore/member.server.ts", "utf8");
+    expect(memberServer).toMatch(/HttpOnly/);
+    expect(memberServer).toMatch(/SameSite=Lax/);
+    expect(memberServer).toMatch(/sha256Hex/);
+    expect(memberServer).toMatch(/ua_hash/);
+    expect(memberServer).toMatch(/hashNataPassword/);
+    expect(memberServer).toMatch(/verifyNataPassword/);
+
+    // A05 Injection & XSS: dynamic external links lewat safeExternalHref + Zod .strict() di semua endpoint publik
+    const storefrontFn = readFileSync("src/lib/natagamestore/storefront.functions.ts", "utf8");
+    expect(storefrontFn).not.toMatch(/^import\s+.*from\s+["']node:/m);
+    expect(storefrontFn).not.toMatch(/^import\s+.*from\s+["'].*\.server["']/m);
+    expect(storefrontFn).toMatch(/registerNataTournamentTeam/);
+    expect(storefrontFn).toMatch(/loginNataMemberFn/);
+    expect(storefrontFn).toMatch(/registerNataMemberFn/);
+    expect(storefrontFn).toMatch(/checkNataRateLimit/);
+
+    const shellCode = readFileSync("src/components/natagamestore/nata-shell.tsx", "utf8");
+    expect(shellCode).toMatch(/safeExternalHref/);
+    expect(shellCode).toMatch(/rel="noopener noreferrer"/);
   });
 });
