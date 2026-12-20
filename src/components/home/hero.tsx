@@ -30,7 +30,35 @@ export type HomeHeroProps = {
   platformRating?: { average: number; total: number } | null;
 };
 
-const PAYMENT_WORDMARKS = ["DANA", "OVO", "GoPay", "ShopeePay", "m-Banking"] as const;
+type PaymentAppBadge =
+  | {
+      kind: "single";
+      name: string;
+      iconSrc: string;
+    }
+  | {
+      kind: "stack";
+      name: string;
+      ariaLabel: string;
+      icons: ReadonlyArray<{ src: string; label: string }>;
+    };
+
+const PAYMENT_APP_BADGES: ReadonlyArray<PaymentAppBadge> = [
+  { kind: "single", name: "DANA", iconSrc: "/images/payments/dana.webp" },
+  { kind: "single", name: "OVO", iconSrc: "/images/payments/ovo.webp" },
+  { kind: "single", name: "GoPay", iconSrc: "/images/payments/gopay.webp" },
+  { kind: "single", name: "ShopeePay", iconSrc: "/images/payments/shopeepay.webp" },
+  {
+    kind: "stack",
+    name: "m-Banking",
+    ariaLabel: "m-Banking (BCA mobile, Livin' by Mandiri, BRImo)",
+    icons: [
+      { src: "/images/payments/bca-mobile.webp", label: "BCA mobile" },
+      { src: "/images/payments/livin-mandiri.webp", label: "Livin' by Mandiri" },
+      { src: "/images/payments/brimo.webp", label: "BRImo" },
+    ],
+  },
+];
 
 /**
  * Carousel banner promo berbasis native CSS scroll-snap.
@@ -400,16 +428,44 @@ export function HomeHero({
           </p>
           <ul
             role="list"
-            className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2 sm:gap-x-10"
+            className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 sm:gap-x-7"
           >
-            {PAYMENT_WORDMARKS.map((name) => (
+            {PAYMENT_APP_BADGES.map((item) => (
               <li
-                key={name}
-                className={cn(
-                  "font-display text-base font-bold tracking-[-0.02em] text-[var(--home-ink-muted)] sm:text-lg",
-                )}
+                key={item.name}
+                className="inline-flex items-center gap-2 text-sm font-semibold tracking-[-0.015em] text-[var(--home-ink)]"
               >
-                {name}
+                {item.kind === "single" ? (
+                  <img
+                    src={item.iconSrc}
+                    alt=""
+                    width={28}
+                    height={28}
+                    loading="lazy"
+                    decoding="async"
+                    className="size-7 shrink-0 rounded-[7px] border border-[var(--home-border)] bg-white object-contain"
+                  />
+                ) : (
+                  <span
+                    role="img"
+                    aria-label={item.ariaLabel}
+                    className="inline-flex items-center gap-1"
+                  >
+                    {item.icons.map((bank) => (
+                      <img
+                        key={bank.label}
+                        src={bank.src}
+                        alt=""
+                        width={24}
+                        height={24}
+                        loading="lazy"
+                        decoding="async"
+                        className="size-6 shrink-0 rounded-[6px] border border-[var(--home-border)] bg-white object-contain"
+                      />
+                    ))}
+                  </span>
+                )}
+                <span>{item.name}</span>
               </li>
             ))}
           </ul>
