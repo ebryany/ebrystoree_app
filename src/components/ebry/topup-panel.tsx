@@ -5,13 +5,15 @@ import {
   Check,
   Copy,
   ExternalLink,
-  Landmark,
   Loader2,
-  QrCode,
   RefreshCw,
-  ShieldCheck,
-  Wallet,
 } from "@/components/icons/lucide-compat";
+import {
+  LandmarkIcon,
+  QrCodeIcon,
+  ShieldCheckIcon,
+  WalletIcon,
+} from "@/components/icons/ebry/src";
 import QRCode from "qrcode";
 
 import { Button } from "@/components/ui/button";
@@ -79,11 +81,14 @@ function formatNumericInput(rawDigits: string): string {
 export function TopupPanel({
   onPaid,
   onCancel,
+  onAmountChange,
   cancelLabel = "Nanti saja",
 }: {
   onPaid: (receipt?: TopUpReceiptData) => void | Promise<void>;
   /** Tombol sekunder pill penuh (dipakai saat tampil di Bottom Sheet agar senada dengan ritme dual-pill). */
   onCancel?: () => void;
+  /** Sinkronisasi live nominal terpilih ke header saldo (opsional). */
+  onAmountChange?: (amount: number) => void;
   cancelLabel?: string;
 }) {
   const create = useServerFn(createCreditTopup);
@@ -148,6 +153,10 @@ export function TopupPanel({
   const amountValid = activeAmount >= MIN_AMOUNT && activeAmount <= MAX_AMOUNT;
   const amountTooLow = activeAmount > 0 && activeAmount < MIN_AMOUNT;
   const amountTooHigh = activeAmount > MAX_AMOUNT;
+
+  useEffect(() => {
+    onAmountChange?.(activeAmount);
+  }, [activeAmount, onAmountChange]);
 
   useEffect(() => {
     let active = true;
@@ -397,17 +406,22 @@ export function TopupPanel({
   if (!qris) {
     return (
       <div className="@container/topup min-w-0 space-y-5">
-        {/* Blok Nominal Hero + Preset Chips */}
+        {/* Blok Nominal Hero + Choice-Card Preset (constant border-2 -> zero CLS) */}
         <fieldset disabled={creating} className="space-y-3">
-          <legend className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-            Nominal isi saldo
-          </legend>
+          <div className="flex items-center justify-between gap-2">
+            <legend className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              Nominal isi saldo
+            </legend>
+            <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
+              Rp10rb - Rp1jt
+            </span>
+          </div>
 
           <label
             htmlFor={amountInputId}
             className={cn(
-              "flex items-center gap-2 rounded-2xl border bg-surface/55 px-4 py-3 transition-colors focus-within:border-primary focus-within:bg-background focus-within:ring-2 focus-within:ring-primary/15",
-              amountTooLow || amountTooHigh ? "border-destructive/60" : "border-border/80",
+              "flex items-center gap-2 rounded-2xl border-2 bg-surface/60 px-4 py-3 transition-colors focus-within:border-[#0A0A0B] focus-within:bg-background dark:focus-within:border-[#C6F432]",
+              amountTooLow || amountTooHigh ? "border-destructive/75" : "border-border/80",
             )}
           >
             <span className="font-display text-lg font-bold text-muted-foreground select-none">
@@ -422,7 +436,7 @@ export function TopupPanel({
               value={amountInput}
               disabled={creating}
               onChange={(event) => setAmountInput(formatNumericInput(event.target.value))}
-              className="min-w-0 flex-1 bg-transparent font-display text-[24px] font-bold tracking-[-0.025em] tabular-nums text-foreground outline-none placeholder:text-muted-foreground/45"
+              className="min-w-0 flex-1 bg-transparent font-display text-[25px] font-bold tracking-[-0.025em] tabular-nums text-foreground outline-none placeholder:text-muted-foreground/45"
             />
           </label>
 
@@ -436,13 +450,13 @@ export function TopupPanel({
                   aria-pressed={selected}
                   onClick={() => setAmountInput(preset.amount.toLocaleString("id-ID"))}
                   className={cn(
-                    "ios-press min-h-10 rounded-full border px-2 text-[13px] font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "ios-press relative flex min-h-11 items-center justify-center gap-1.5 rounded-xl border-2 px-2 text-[13px] font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     selected
-                      ? "border-primary bg-primary text-primary-foreground shadow-xs"
-                      : "border-border/80 bg-card text-foreground hover:border-primary/40 hover:bg-surface",
+                      ? "border-[#0A0A0B] bg-[#0A0A0B] text-[#FBFBFA] dark:border-[#C6F432] dark:bg-[#C6F432]/15 dark:text-[#C6F432]"
+                      : "border-border/80 bg-card text-foreground hover:border-foreground/30 hover:bg-surface",
                   )}
                 >
-                  Rp {preset.short}
+                  <span>Rp {preset.short}</span>
                 </button>
               );
             })}
@@ -465,7 +479,7 @@ export function TopupPanel({
 
         {/* Daftar Metode Pembayaran 1-Kolom Standar Marketplace */}
         <fieldset disabled={creating} className="space-y-2.5">
-          <legend className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          <legend className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
             Metode pembayaran
           </legend>
 
@@ -510,11 +524,17 @@ export function TopupPanel({
             <div
               role="radiogroup"
               aria-label="Pilih metode isi saldo"
-              className="divide-y divide-border/70 overflow-hidden rounded-2xl border border-border/80 bg-card"
+              className="space-y-2"
             >
               {methodOptions.map((opt) => {
                 const selected = methodId === opt.id;
-                const Icon = opt.kind === "qris" ? QrCode : opt.kind === "bank" ? Landmark : Wallet;
+                const Icon =
+                  opt.kind === "qris"
+                    ? QrCodeIcon
+                    : opt.kind === "bank"
+                      ? LandmarkIcon
+                      : WalletIcon;
+                const isZeroFee = opt.id === "shopeepay_qris";
                 return (
                   <button
                     key={opt.id}
@@ -523,38 +543,40 @@ export function TopupPanel({
                     aria-checked={selected}
                     onClick={() => setMethodId(opt.id)}
                     className={cn(
-                      "flex min-h-[60px] w-full items-center gap-3 px-3.5 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                      "flex min-h-[60px] w-full items-center gap-3 rounded-2xl border-2 px-3.5 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       selected
-                        ? "bg-primary/[0.05] dark:bg-primary/[0.1]"
-                        : "hover:bg-surface/65",
+                        ? "border-[#0A0A0B] bg-surface/75 dark:border-[#C6F432] dark:bg-[#C6F432]/[0.07]"
+                        : "border-border/80 bg-card hover:border-foreground/25 hover:bg-surface/50",
                     )}
                   >
                     <span
                       className={cn(
-                        "grid size-10 shrink-0 place-items-center rounded-xl",
-                        opt.kind === "qris"
-                          ? "bg-primary/12 text-primary"
-                          : "bg-muted text-foreground/80",
+                        "grid size-10 shrink-0 place-items-center rounded-xl transition-colors",
+                        selected
+                          ? "bg-[#0A0A0B] text-[#C6F432] dark:bg-[#C6F432] dark:text-[#08090A]"
+                          : "bg-surface text-foreground/80",
                       )}
                       aria-hidden="true"
                     >
-                      <Icon className="size-[18px]" strokeWidth={1.9} />
+                      <Icon className="size-[19px]" />
                     </span>
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="truncate text-[13.5px] font-semibold text-foreground">
                           {opt.name}
                         </span>
                         <span
                           className={cn(
                             "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold",
-                            opt.badge === "Instan"
-                              ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
-                              : "bg-muted text-muted-foreground",
+                            isZeroFee
+                              ? "bg-[#C6F432]/25 text-[#2E4D00] dark:bg-[#C6F432]/20 dark:text-[#C6F432]"
+                              : opt.badge === "Instan"
+                                ? "bg-foreground/[0.07] text-foreground dark:bg-white/10"
+                                : "bg-muted text-muted-foreground",
                           )}
                         >
-                          {opt.badge}
+                          {isZeroFee ? "Biaya Rp0" : opt.badge}
                         </span>
                       </div>
                       <span className="mt-0.5 block truncate text-xs text-muted-foreground">
@@ -565,9 +587,9 @@ export function TopupPanel({
                     <span
                       aria-hidden="true"
                       className={cn(
-                        "grid size-5 shrink-0 place-items-center rounded-full border transition-colors",
+                        "grid size-5 shrink-0 place-items-center rounded-full border-2 transition-colors",
                         selected
-                          ? "border-primary bg-primary text-primary-foreground"
+                          ? "border-[#0A0A0B] bg-[#0A0A0B] text-[#C6F432] dark:border-[#C6F432] dark:bg-[#C6F432] dark:text-[#08090A]"
                           : "border-border bg-background",
                       )}
                     >
@@ -589,13 +611,13 @@ export function TopupPanel({
           </p>
         ) : null}
 
-        {/* Aksi Dual-Pill Penuh Senada Referensi Bottom Sheet */}
+        {/* Aksi Utama Electric Lime (#C6F432) + Aksi Sekunder Bersih */}
         <div className="space-y-2.5 pt-1">
           <button
             type="button"
             disabled={methodStatus !== "ready" || noMethod || creating || !amountValid}
             onClick={() => void start(activeAmount)}
-            className="ios-press inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 text-[14px] font-semibold text-primary-foreground transition-opacity hover:opacity-92 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="ios-press inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#C6F432] px-5 text-[14px] font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             {creating ? (
               <>
@@ -604,7 +626,7 @@ export function TopupPanel({
               </>
             ) : (
               <>
-                <Wallet className="size-4" aria-hidden="true" />
+                <WalletIcon className="size-4" aria-hidden="true" />
                 <span>
                   Isi saldo {activeAmount > 0 ? formatRupiah(activeAmount) : ""}
                 </span>
@@ -617,7 +639,7 @@ export function TopupPanel({
               type="button"
               disabled={creating}
               onClick={onCancel}
-              className="ios-press inline-flex min-h-11 w-full items-center justify-center rounded-full border border-foreground/20 bg-transparent px-5 text-[13.5px] font-semibold text-foreground transition-colors hover:bg-muted/60 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="ios-press inline-flex min-h-11 w-full items-center justify-center rounded-full border border-border bg-transparent px-5 text-[13.5px] font-semibold text-muted-foreground transition-colors hover:bg-surface hover:text-foreground disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {cancelLabel}
             </button>
@@ -746,9 +768,9 @@ export function TopupPanel({
               type="button"
               onClick={() => void verify(true)}
               disabled={checking || expired}
-              className="ios-press inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-92 disabled:opacity-50"
+              className="ios-press inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full bg-[#C6F432] px-4 text-xs font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622] disabled:opacity-50"
             >
-              <ShieldCheck className="size-4" aria-hidden="true" />
+              <ShieldCheckIcon className="size-4" aria-hidden="true" />
               <span>{checking ? "Mengecek..." : "Saya sudah bayar"}</span>
             </button>
 

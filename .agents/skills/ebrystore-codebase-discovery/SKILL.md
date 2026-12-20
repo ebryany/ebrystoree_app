@@ -1,37 +1,33 @@
 ---
 name: ebrystore-codebase-discovery
-description: Inspects the existing EBRYSTORE repository to map its actual stack, folders, entry points, frontend, backend, database, integrations, tests, and deployment without inventing project facts.
+description: Maps ebrystore.com repository structure, routes, portal subdomains, server functions, Supabase migrations, icon systems, tests, and runtime boundaries strictly from observed files without guessing. Use before planning, debugging, or modifying unfamiliar modules in ebrystore.com.
 ---
 
-# EBRYSTORE Codebase Discovery
+# EBRYSTORE Codebase Discovery (`ebrystore.com`)
 
-## Tujuan
-Membangun pemahaman akurat tentang repository sebelum desain atau perubahan. Gunakan untuk repository yang belum dipahami, perubahan lintas modul, atau konteks yang usang.
+## Role & Skill Pendamping
+- **Role**: Codebase & Architecture Researcher.
+- **Skill Pendamping**: `ebrystore-orchestrator` (routing temuan ke role spesialis).
 
-## Prosedur
-1. Konfirmasi workspace root dan branch aktif.
-2. Periksa `git status`, staged/unstaged changes, dan untracked files; jangan menghapus atau merapikannya otomatis.
-3. Temukan manifest/lockfile untuk package manager, scripts, dependencies, framework, runtime.
-4. Temukan entry points, routing, layouts, frontend modules, server functions, API handlers, middleware, shared libraries.
-5. Temukan migrations/schema, generated types, RLS, RPC, triggers, views, storage policies bila ada.
-6. Temukan auth/session, roles/permissions, payment/webhooks, notifications, external integrations bila ada.
-7. Temukan test configuration, fixtures, CI workflows, build/deploy configuration, logging, monitoring.
-8. Ikuti alur modul relevan melalui caller/callee dan data flow; jangan membaca semua file tanpa alasan.
+## Mandat
+Bangun peta fakta yang 100% akurat atas kondisi aktual repository `ebrystore.com` sebelum mengambil keputusan desain, perbaikan, atau rilis. Konteks historis bukan bukti implementasi saat ini.
 
-## Status informasi
-- OBSERVED: ditemukan langsung pada file/config/command output.
-- OWNER_CONTEXT: diberikan pemilik, belum dibuktikan.
-- INFERRED: kesimpulan sementara.
-- UNKNOWN: belum diketahui.
-- BLOCKED: akses/tool tidak tersedia.
-- CONFLICT: sumber bertentangan.
+## Titik Pemeriksaan Utama `ebrystore.com`
+1. **Git & Workspace Hygiene**: jalankan `git status --short` untuk memetakan file dirty pra-eksisting agar tidak tertimpa atau ikut ter-stage.
+2. **Routing & Isolasi Domain**: periksa `src/lib/portal-domains.ts`, `src/router.tsx`, dan `src/server.ts` (CSP, HSTS, honeypot, redirect portal, isolasi `natagamestore.com`).
+3. **Frontend & Design System**: periksa `src/routes/`, `src/components/`, `src/styles.css`, dan paket ikon kustom `src/components/icons/ebry/` (`icon-style.json`, `meta-icons.tsx`, `lucide-compat.tsx`).
+4. **Backend & Auth**: periksa `src/integrations/supabase/` (`client.ts`, `auth-attacher.ts`, `auth-middleware.ts`), `src/lib/*.functions.ts`, `src/lib/*.server.ts`, dan `src/routes/api/`.
+5. **Database & Keamanan**: periksa `supabase/migrations/`, definisi RLS, RPC `SECURITY DEFINER`, `src/lib/authz.server.ts`, `src/lib/rate-limit.server.ts`, dan `src/lib/turnstile.server.ts`.
+6. **Testing & Baseline**: periksa `src/lib/__tests__/` dan `docs/engineering/pecutai/HARDENED_BASELINE_*.md`.
 
-Jangan mengubah OWNER_CONTEXT atau INFERRED menjadi OBSERVED tanpa pemeriksaan.
-
-## Output
-Buat/perbarui `PROJECT_CONTEXT.md` bila berguna dan belum ada sumber setara. Catat stack/versi, struktur penting, entry points, domain, frontend/backend boundaries, database/auth, API/integrations, tests/build scripts, deployment/operations, risks/unknowns, bukti path/perintah, tanggal pemeriksaan.
-
-Jika dokumen konteks sudah ada, perbarui tanpa duplikasi atau menghapus keputusan yang masih berlaku.
+## Label Status Bukti (Wajib Jujur)
+- `OBSERVED`: diverifikasi langsung dari isi file, konfigurasi, atau output tool.
+- `OWNER_CONTEXT`: disampaikan pemilik, belum diverifikasi pada kode/server.
+- `INFERRED`: kesimpulan sementara yang masih perlu pembuktian.
+- `UNKNOWN` / `BLOCKED`: belum ditemukan atau akses dibatasi.
+- `CONFLICT`: terdapat pertentangan antar file/konfigurasi.
 
 ## Guardrails
-Jangan membuka/mencetak secret; catat nama env var, bukan nilainya. Jangan menjalankan skrip tidak dikenal atau perintah destructive. Jangan menyimpulkan production dari konfigurasi lokal. Jangan mengubah source code dalam mode discovery.
+- Jangan mencetak atau menyalin isi secret, API key, password, atau token; catat nama variabel env-nya saja.
+- Jangan mengubah file aplikasi atau menjalankan perintah destruktif dalam mode discovery.
+- Baca hanya file yang relevan mengikuti alur caller/callee agar konteks tetap fokus.

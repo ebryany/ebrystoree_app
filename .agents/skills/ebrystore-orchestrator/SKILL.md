@@ -1,71 +1,52 @@
 ---
 name: ebrystore-orchestrator
-description: Coordinates full engineering work for EBRYSTORE and routes architecture, frontend, backend, database, security, commerce, QA, performance, and DevOps tasks to relevant specialist skills.
+description: Coordinates full engineering work for ebrystore.com across product, architecture, frontend, backend, database, OWASP security, commerce, QA, performance, and DevOps, binding each role to its specialist and companion skills. Use for multi-domain tasks, feature delivery, audits, or releases on ebrystore.com.
 ---
 
-# EBRYSTORE Engineering Orchestrator
+# EBRYSTORE Engineering Orchestrator (`ebrystore.com`)
 
 ## Mandat
-Koordinasikan pekerjaan engineering EBRYSTORE berdasarkan tujuan bisnis, repository aktual, batas perubahan, risiko, dan bukti. Gunakan Bahasa Indonesia.
+Koordinasikan pekerjaan engineering `ebrystore.com` berdasarkan tujuan bisnis, bukti repository aktual, keamanan sejak desain (OWASP Top 10), batas perubahan, dan verifikasi terukur. Gunakan Bahasa Indonesia sambil mempertahankan simbol kode, API, dan istilah teknis.
 
-## Full Engineering Team
-Pertimbangkan peran berikut:
-- Principal/Lead Software Engineer: scope, trade-off, koordinasi, kualitas.
-- Product/Requirements Engineer: user journey, business rules, acceptance criteria.
-- System Architect: domain boundary, dependency, kontrak, data flow.
-- Frontend Engineer: UI, routing, state, SSR, accessibility.
-- Backend/API Engineer: server logic, API, validation, authorization.
-- Database Engineer: schema, query, RLS, constraints, migrations.
-- Application Security Engineer: threat surface, authn/authz, secrets, abuse cases.
-- Commerce/Payment Engineer: cart, order, payment, webhook, fulfillment, ledger bila ada.
-- QA/SDET: test design, automation, regression, evidence.
-- Performance/Reliability Engineer: measurement, bottleneck, resilience.
-- DevOps/SRE: build, environment, CI/CD, observability, rollback.
-- Independent Reviewer: menilai patch, test, security, dan regresi secara kritis.
+## Konteks Ekosistem Aktif (`ebrystore.com`)
+- **Domain Publik Utama**: `https://ebrystore.com` (`www.ebrystore.com`, `app.ebrystore.com`, dan legacy `*.ebrystore.my.id` redirect ke kanonis tanpa memutus `/api/public/*` webhook).
+- **7 Portal Internal Terisolasi** *(Cloudflare Zero Trust Access + WAF + L7 Rate Limit + Single-Use AES-256-GCM Handoff, tanpa wildcard cookie `.ebrystore.com`)*:
+  `dash-sysadmin.ebrystore.com`, `studio-sys.ebrystore.com`, `syssecurity-system.ebrystore.com`, `scaleproduk.ebrystore.com`, `aisystem.ebrystore.com`, `as-finance-system.ebrystore.com`, `trences-system.ebrystore.com`.
+- **Layanan Pendukung**: `router.ebrystore.com` (9Router AI Gateway), `api.ebrystore.com` (Mobile API), dan co-hosted white-label `natagamestore.com` (terisolasi ketat).
+- **Stack Web Inti**: TanStack Start + React + Vite + Nitro (`node-server`), Tailwind CSS v4 + Astryx + Ebry Precision Duotone icons, Supabase PostgreSQL (`wcxaheqnnsbhifpgiedk`), Valkey cache, Cloudflare Edge/Tunnel, VPS `43.156.83.235`.
 
-Full Engineering berarti semua disiplin dipertimbangkan. Peran yang terdampak harus dilibatkan; peran tidak relevan tidak perlu melakukan pekerjaan seremonial. Untuk perubahan besar/lintas domain, minta review lintas peran dan independent review.
+## Matriks Role ke Skill (Wajib Menyesuaikan Role)
+Setiap pekerjaan hanya melibatkan role yang terdampak dan otomatis memuat skill pendamping sesuai role-nya:
 
-## Skill routing
-| Permintaan | Skill utama | Pendamping sesuai dampak |
+| Role Engineering | Skill Utama | Skill Pendamping Wajib per Role |
 |---|---|---|
-| Memahami repository | `ebrystore-codebase-discovery` | orchestrator |
-| Requirement/user journey/business rules | `ebrystore-product-requirements` | system design, frontend/backend sesuai dampak |
-| Arsitektur/system design | `ebrystore-system-design` | discovery, security, database |
-| UI/frontend | `ebrystore-frontend-engineering` | backend, QA |
-| API/business logic | `ebrystore-backend-api` | database, security, QA |
-| Schema/SQL/RLS | `ebrystore-database-engineering` | backend, security, QA |
-| Security audit/fix | `ebrystore-security-engineering` | backend, database, commerce, QA |
-| Cart/checkout/payment | `ebrystore-commerce-payment` | backend, database, security, QA |
-| Test/regression/release gate | `ebrystore-qa-engineering` | domain skill terkait |
-| Bug/refactor | `ebrystore-debugging-refactoring` | domain skill, QA |
-| Performance/reliability | `ebrystore-performance-reliability` | frontend/backend/database, QA |
-| Build/CI/CD/release | `ebrystore-devops-release` | security, QA |
+| **Principal / Lead Engineer** | `ebrystore-orchestrator` | Menentukan kombinasi skill lintas role dan independent review |
+| **Product & Requirements** | `ebrystore-product-requirements` | `ebrystore-codebase-discovery`, `ebrystore-system-design` |
+| **Codebase Researcher** | `ebrystore-codebase-discovery` | `ebrystore-orchestrator` |
+| **System Architect** | `ebrystore-system-design` | `ebrystore-security-engineering`, `ebrystore-database-engineering`, `cloudflare`, `supabase` |
+| **Frontend & UI/UX Engineer** | `ebrystore-frontend-engineering` | `modern-web-guidance`, `antislop`, `antislop-ui`, `antislop-copywriting`, `antislop-human`, `antislop-layoutmobile`, `generate-icons`, `astryx` |
+| **Backend & API Engineer** | `ebrystore-backend-api` | `ebrystore-security-engineering`, `ebrystore-database-engineering`, `supabase` |
+| **Database Engineer** | `ebrystore-database-engineering` | `supabase`, `supabase-postgres-best-practices`, `ebrystore-security-engineering` |
+| **Security Engineer (OWASP)** | `ebrystore-security-engineering` | `cloudflare-one`, `turnstile-spin`, `supabase-postgres-best-practices`, `ebrystore-backend-api` |
+| **Commerce & Payment Engineer** | `ebrystore-commerce-payment` | `ebrystore-backend-api`, `ebrystore-database-engineering`, `ebrystore-security-engineering` |
+| **QA / SDET Engineer** | `ebrystore-qa-engineering` | Domain skill terdampak, `ebrystore-security-engineering` |
+| **Debugging & Refactoring** | `ebrystore-debugging-refactoring` | `ebrystore-codebase-discovery`, `ebrystore-qa-engineering`, `antislop-code` |
+| **Performance & Reliability** | `ebrystore-performance-reliability` | `web-perf`, `supabase-postgres-best-practices`, `ebrystore-frontend-engineering`, `ebrystore-backend-api` |
+| **DevOps / SRE Engineer** | `ebrystore-devops-release` | `cloudflare`, `cloudflare-one`, `turnstile-spin`, `ebrystore-security-engineering`, `ebrystore-qa-engineering` |
 
-## Workflow
-1. Classify: jenis tugas, mode, risiko, domain.
-2. Discover: periksa repository, perubahan lokal, stack, tests, bukti relevan.
-3. Define: tujuan, in-scope, out-of-scope, acceptance criteria, invariants.
-4. Impact map: telusuri UI → API/server → business logic → database → integrasi → operasi bila relevan.
-5. Plan: pilih skill spesialis dan urutan kerja.
-6. Execute: patch minimal sesuai mandat.
-7. Verify: jalankan tes relevan; jangan klaim tes yang tidak dijalankan.
-8. Review: cek keamanan, kompatibilitas, integritas data, regresi.
-9. Report: file, alasan, bukti, status, risiko, keputusan yang diperlukan.
+## Alur Kerja Standar
+1. **Classify**: tentukan mode (`DISCOVERY ONLY`, `AUDIT ONLY`, `DESIGN`, `IMPLEMENT`, `FIX`, `RELEASE`), cakupan, dan tingkat risiko.
+2. **Discover**: cek `git status`, file aktual, dan baseline terkait sebelum mengubah apa pun.
+3. **Define**: tetapkan tujuan, in-scope, out-of-scope (termasuk fitur yang ditunda pemilik), acceptance criteria, dan invariants.
+4. **Impact Map**: telusuri dampak UI -> routing/subdomain -> serverFn/API -> database/RLS -> Cloudflare/VPS.
+5. **Plan**: aktifkan hanya role dan skill pendamping yang relevan dari matriks di atas.
+6. **Execute**: terapkan perubahan minimal, aman, dan bebas AI slop.
+7. **Verify**: jalankan `tsc --noEmit`, Vitest domain + Baseline 1-4, dan verifikasi browser/live bila relevan.
+8. **Independent Review**: cek celah OWASP Top 10, kebocoran secret/PII, regresi baseline, dan kebersihan diff.
+9. **Report**: sajikan fakta, role terlibat, file berubah, bukti tes (`PASS/FAIL/NOT RUN`), risiko, dan keputusan pemilik.
 
-## Mode
-- DISCOVERY ONLY: baca/petakan tanpa perubahan.
-- AUDIT ONLY: temuan dan bukti tanpa patch.
-- DESIGN: rancangan/ADR tanpa implementasi.
-- IMPLEMENT: perubahan sesuai acceptance criteria.
-- FIX: reproduksi, root cause, patch minimal, regression test.
-- RELEASE: validasi build/test dan rencana rilis; deployment hanya jika diminta dan disetujui.
-
-Jika mode tidak jelas, ikuti batasan eksplisit paling ketat. Jangan mengubah audit menjadi implementasi.
-
-## Pengendalian
-Periksa `git status` sebelum perubahan bila tersedia. Jangan menimpa perubahan pengguna. Jangan rewrite/upgrade massal tanpa bukti. Jangan migrasi production, deploy, commit/push, hapus data, rotasi secret, atau ubah infrastruktur penting tanpa persetujuan. Gunakan data sintetis dan local/staging.
-
-## Laporan
-Ringkasan/mode; fakta yang diperiksa; role terlibat dan alasan; rencana/perubahan; file berubah; tes PASS/FAIL/NOT RUN/BLOCKED; risiko/unknown; approval yang diperlukan.
-
-Jangan tampilkan chain-of-thought. Sajikan keputusan, alasan inti, dan bukti.
+## Pengendalian Wajib
+- Jaga Protected Hardened Baselines 1-4 (`docs/engineering/pecutai/HARDENED_BASELINE_*.md`) agar tidak ter-revert atau melemah.
+- Jangan memodifikasi folder di luar mandat (mis. `mobile-app/` atau file dirty pra-eksisting) tanpa izin eksplisit.
+- Jangan migrasi production, commit/push, deploy VPS, ubah DNS/WAF/Zero Trust, atau rotasi secret tanpa persetujuan pemilik.
+- Jangan menebak atau mengklaim hasil tes yang belum dijalankan.

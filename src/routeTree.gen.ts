@@ -76,6 +76,7 @@ import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authe
 import { Route as AuthenticatedDashboardChatRouteImport } from './routes/_authenticated/dashboard.chat'
 import { Route as AuthenticatedDashboardDisukaiRouteImport } from './routes/_authenticated/dashboard.disukai'
 import { Route as AuthenticatedDashboardJasaPenawaranRouteImport } from './routes/_authenticated/dashboard.jasa-penawaran'
+import { Route as AuthenticatedDashboardKeranjangRouteImport } from './routes/_authenticated/dashboard.keranjang'
 import { Route as AuthenticatedDashboardNotifikasiRouteImport } from './routes/_authenticated/dashboard.notifikasi'
 import { Route as AuthenticatedDashboardPengaturanRouteImport } from './routes/_authenticated/dashboard.pengaturan'
 import { Route as AuthenticatedDashboardProdukRouteImport } from './routes/_authenticated/dashboard.produk'
@@ -629,6 +630,12 @@ const AuthenticatedDashboardJasaPenawaranRoute =
   AuthenticatedDashboardJasaPenawaranRouteImport.update({
     id: '/jasa-penawaran',
     path: '/jasa-penawaran',
+    getParentRoute: () => AuthenticatedDashboardRoute,
+  } as any)
+const AuthenticatedDashboardKeranjangRoute =
+  AuthenticatedDashboardKeranjangRouteImport.update({
+    id: '/keranjang',
+    path: '/keranjang',
     getParentRoute: () => AuthenticatedDashboardRoute,
   } as any)
 const AuthenticatedDashboardNotifikasiRoute =
@@ -1802,6 +1809,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/chat': typeof AuthenticatedDashboardChatRouteWithChildren
   '/dashboard/disukai': typeof AuthenticatedDashboardDisukaiRoute
   '/dashboard/jasa-penawaran': typeof AuthenticatedDashboardJasaPenawaranRoute
+  '/dashboard/keranjang': typeof AuthenticatedDashboardKeranjangRoute
   '/dashboard/notifikasi': typeof AuthenticatedDashboardNotifikasiRoute
   '/dashboard/pengaturan': typeof AuthenticatedDashboardPengaturanRoute
   '/dashboard/produk': typeof AuthenticatedDashboardProdukRoute
@@ -2057,6 +2065,7 @@ export interface FileRoutesByTo {
   '/admin/topups': typeof AuthenticatedAdminTopupsRoute
   '/dashboard/disukai': typeof AuthenticatedDashboardDisukaiRoute
   '/dashboard/jasa-penawaran': typeof AuthenticatedDashboardJasaPenawaranRoute
+  '/dashboard/keranjang': typeof AuthenticatedDashboardKeranjangRoute
   '/dashboard/notifikasi': typeof AuthenticatedDashboardNotifikasiRoute
   '/dashboard/pengaturan': typeof AuthenticatedDashboardPengaturanRoute
   '/dashboard/produk': typeof AuthenticatedDashboardProdukRoute
@@ -2325,6 +2334,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard/chat': typeof AuthenticatedDashboardChatRouteWithChildren
   '/_authenticated/dashboard/disukai': typeof AuthenticatedDashboardDisukaiRoute
   '/_authenticated/dashboard/jasa-penawaran': typeof AuthenticatedDashboardJasaPenawaranRoute
+  '/_authenticated/dashboard/keranjang': typeof AuthenticatedDashboardKeranjangRoute
   '/_authenticated/dashboard/notifikasi': typeof AuthenticatedDashboardNotifikasiRoute
   '/_authenticated/dashboard/pengaturan': typeof AuthenticatedDashboardPengaturanRoute
   '/_authenticated/dashboard/produk': typeof AuthenticatedDashboardProdukRoute
@@ -2595,6 +2605,7 @@ export interface FileRouteTypes {
     | '/dashboard/chat'
     | '/dashboard/disukai'
     | '/dashboard/jasa-penawaran'
+    | '/dashboard/keranjang'
     | '/dashboard/notifikasi'
     | '/dashboard/pengaturan'
     | '/dashboard/produk'
@@ -2850,6 +2861,7 @@ export interface FileRouteTypes {
     | '/admin/topups'
     | '/dashboard/disukai'
     | '/dashboard/jasa-penawaran'
+    | '/dashboard/keranjang'
     | '/dashboard/notifikasi'
     | '/dashboard/pengaturan'
     | '/dashboard/produk'
@@ -3117,6 +3129,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard/chat'
     | '/_authenticated/dashboard/disukai'
     | '/_authenticated/dashboard/jasa-penawaran'
+    | '/_authenticated/dashboard/keranjang'
     | '/_authenticated/dashboard/notifikasi'
     | '/_authenticated/dashboard/pengaturan'
     | '/_authenticated/dashboard/produk'
@@ -3865,6 +3878,13 @@ declare module '@tanstack/react-router' {
       path: '/jasa-penawaran'
       fullPath: '/dashboard/jasa-penawaran'
       preLoaderRoute: typeof AuthenticatedDashboardJasaPenawaranRouteImport
+      parentRoute: typeof AuthenticatedDashboardRoute
+    }
+    '/_authenticated/dashboard/keranjang': {
+      id: '/_authenticated/dashboard/keranjang'
+      path: '/keranjang'
+      fullPath: '/dashboard/keranjang'
+      preLoaderRoute: typeof AuthenticatedDashboardKeranjangRouteImport
       parentRoute: typeof AuthenticatedDashboardRoute
     }
     '/_authenticated/dashboard/notifikasi': {
@@ -5395,6 +5415,7 @@ interface AuthenticatedDashboardRouteChildren {
   AuthenticatedDashboardChatRoute: typeof AuthenticatedDashboardChatRouteWithChildren
   AuthenticatedDashboardDisukaiRoute: typeof AuthenticatedDashboardDisukaiRoute
   AuthenticatedDashboardJasaPenawaranRoute: typeof AuthenticatedDashboardJasaPenawaranRoute
+  AuthenticatedDashboardKeranjangRoute: typeof AuthenticatedDashboardKeranjangRoute
   AuthenticatedDashboardNotifikasiRoute: typeof AuthenticatedDashboardNotifikasiRoute
   AuthenticatedDashboardPengaturanRoute: typeof AuthenticatedDashboardPengaturanRoute
   AuthenticatedDashboardProdukRoute: typeof AuthenticatedDashboardProdukRoute
@@ -5417,6 +5438,7 @@ const AuthenticatedDashboardRouteChildren: AuthenticatedDashboardRouteChildren =
     AuthenticatedDashboardDisukaiRoute: AuthenticatedDashboardDisukaiRoute,
     AuthenticatedDashboardJasaPenawaranRoute:
       AuthenticatedDashboardJasaPenawaranRoute,
+    AuthenticatedDashboardKeranjangRoute: AuthenticatedDashboardKeranjangRoute,
     AuthenticatedDashboardNotifikasiRoute:
       AuthenticatedDashboardNotifikasiRoute,
     AuthenticatedDashboardPengaturanRoute:

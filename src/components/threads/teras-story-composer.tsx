@@ -90,19 +90,21 @@ function probeVideoDurationSec(file: File): Promise<number | null> {
   });
 }
 
-type StickerPanelKind = "none" | "commerce" | "poll" | "voucher";
+export type StoryComposerStickerPanel = "none" | "commerce" | "poll" | "voucher";
 
 export function TerasStoryComposer({
   open,
   onOpenChange,
   me,
   initialMode = "image",
+  initialStickerPanel = "none",
   onPublished,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   me: SocialAuthor | null;
   initialMode?: StoryMediaType;
+  initialStickerPanel?: StoryComposerStickerPanel;
   onPublished?: (storyId: string) => void;
 }) {
   const queryClient = useQueryClient();
@@ -129,7 +131,7 @@ export function TerasStoryComposer({
   const [uploading, setUploading] = useState(false);
 
   // Stiker interaktif
-  const [stickerPanel, setStickerPanel] = useState<StickerPanelKind>("none");
+  const [stickerPanel, setStickerPanel] = useState<StoryComposerStickerPanel>(initialStickerPanel);
   const [attachedCommerce, setAttachedCommerce] = useState<AttachedCommerceItem | null>(null);
   const [catalogTab, setCatalogTab] = useState<"product" | "service">("product");
   const [catalogQuery, setCatalogQuery] = useState("");
@@ -167,13 +169,14 @@ export function TerasStoryComposer({
     }
   }, [open]);
 
-  // Sinkronkan initialMode ketika composer baru dibuka
+  // Sinkronkan initialMode dan initialStickerPanel ketika composer baru dibuka
   useEffect(() => {
     if (open) {
       setMode(initialMode);
+      setStickerPanel(initialStickerPanel);
       setFormError(null);
     }
-  }, [open, initialMode]);
+  }, [open, initialMode, initialStickerPanel]);
 
   // Pastikan Blob URL selalu dibersihkan saat berubah atau unmount
   useEffect(() => {

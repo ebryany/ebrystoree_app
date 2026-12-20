@@ -175,42 +175,42 @@ export function InlineThreadPrompt({
             <span className="truncate">Apa yang baru? Bagikan karya atau produk...</span>
           </button>
 
-          <div className="mt-1.5 flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] sm:gap-1 [&::-webkit-scrollbar]:hidden">
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] sm:gap-1.5 [&::-webkit-scrollbar]:hidden">
               <button
                 type="button"
                 onClick={onOpenCompose}
                 aria-label="Unggah foto atau tulis utas"
-                className="ios-press inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border border-transparent px-2.5 text-[12.5px] font-medium text-muted-foreground transition-colors hover:border-border/80 hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
-                <ImagePlus className="size-3.5 text-[#3B6300] dark:text-[#C6F432]" aria-hidden="true" />
+                <ImagePlus active className="size-4 text-[#3B6300] dark:text-[#C6F432]" aria-hidden="true" />
                 <span>Foto</span>
               </button>
               <button
                 type="button"
                 onClick={onOpenReel}
                 aria-label="Buat Video Reels"
-                className="ios-press inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border border-transparent px-2.5 text-[12.5px] font-medium text-muted-foreground transition-colors hover:border-border/80 hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
-                <TerasReelsIcon className="size-3.5 text-[#3B6300] dark:text-[#C6F432]" />
+                <TerasReelsIcon active className="size-4 text-[#3B6300] dark:text-[#C6F432]" />
                 <span>Reels</span>
               </button>
               <button
                 type="button"
                 onClick={onOpenWithCommerce}
-                aria-label="Posting dengan produk atau jasa"
-                className="ios-press inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                aria-label="Posting dengan produk atau penawaran jasa"
+                className="ios-press inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border border-transparent px-2.5 text-[12.5px] font-medium text-muted-foreground transition-colors hover:border-border/80 hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
-                <TerasProductIcon className="size-3.5 text-[#3B6300] dark:text-[#C6F432]" />
+                <TerasProductIcon active className="size-4 text-[#3B6300] dark:text-[#C6F432]" />
                 <span>Produk &amp; Jasa</span>
               </button>
               <button
                 type="button"
                 onClick={onOpenCompose}
                 aria-label="Buat polling komunitas"
-                className="ios-press hidden min-h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:inline-flex"
+                className="ios-press hidden min-h-9 shrink-0 items-center gap-1.5 rounded-xl border border-transparent px-2.5 text-[12.5px] font-medium text-muted-foreground transition-colors hover:border-border/80 hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:inline-flex"
               >
-                <BarChart3 className="size-3.5 text-[#3B6300] dark:text-[#C6F432]" aria-hidden="true" />
+                <BarChart3 active className="size-4 text-[#3B6300] dark:text-[#C6F432]" aria-hidden="true" />
                 <span>Polling</span>
               </button>
             </div>
@@ -218,7 +218,7 @@ export function InlineThreadPrompt({
             <button
               type="button"
               onClick={onOpenCompose}
-              className="ios-press inline-flex h-8 shrink-0 items-center rounded-full bg-[#C6F432] px-4 text-[12.5px] font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="ios-press inline-flex h-9 shrink-0 items-center rounded-full bg-[#C6F432] px-4 text-[12.5px] font-semibold text-[#08090A] transition-colors hover:bg-[#B8E622] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               Posting
             </button>

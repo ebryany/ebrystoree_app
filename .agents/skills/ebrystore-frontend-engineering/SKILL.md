@@ -1,28 +1,30 @@
 ---
 name: ebrystore-frontend-engineering
-description: Implements and reviews EBRYSTORE frontend work including page flows, React components, routing, forms, state, SSR, hydration, responsive behavior, accessibility, and frontend performance.
+description: Builds and refines ebrystore.com React and TanStack Start interfaces using Modern Web Guidance, Anti-Slop craftsmanship, Ebry Precision Duotone icons, Astryx tokens, SSR/hydration safety, and WCAG AA accessibility. Use for any UI, component, page, modal, form, or CSS task on ebrystore.com.
 ---
 
-# EBRYSTORE Frontend Engineering
+# EBRYSTORE Frontend & UI/UX Engineering (`ebrystore.com`)
 
-## Mandat
-Kembangkan frontend sesuai framework, design system, dan kontrak backend yang ditemukan. Jangan mengasumsikan framework historis masih digunakan.
+## Role & Skill Pendamping Wajib
+- **Role**: Frontend & UI/UX Engineer.
+- **Skill Pendamping Wajib Dibaca Sebelum Implementasi UI**:
+  1. `modern-web-guidance` (WAJIB pertama: jalankan `pnpx modern-web-guidance@latest search "<query>" --skill-version "<VERSION>"` dan `retrieve` untuk dialog, popover, card, carousel, form, layout responsif, performa web).
+  2. `antislop` + `antislop-ui` + `antislop-copywriting` + `antislop-human` + `antislop-layoutmobile` (filter kualitas visual, copywriting, aksesibilitas, dan responsivitas mobile; terapkan Mode 1 DURING sejak awal penulisan kode).
+  3. `generate-icons` (saat menambah/menyelaraskan ikon kustom sesuai `src/components/icons/ebry/icon-style.json`).
+  4. `astryx` (saat memakai/mengubah komponen berbasis `@astryxdesign`).
 
-## Sebelum mengubah
-Temukan routes, layouts, pages, components, styling/tokens, state/data fetching, forms, validators, route guards, tests. Telusuri sumber data sampai API/server function. Identifikasi user roles dan perilaku aktual.
+## Identitas Visual Resmi `ebrystore.com` (Precision SaaS)
+- **Palet Inti**: Porcelain Light `#FBFBFA` / surface `#FFFFFF` / border `#E6E6E3` dan Pure Obsidian Dark `#08090A` / surface `#0E0F11` / border `#1F2125`, dengan satu aksen sengaja **Electric Lime `#C6F432`** (kontras teks `#08090A` di atas lime; `#3B6300` untuk teks/ikon lime di latar terang agar lolos WCAG AA).
+- **Tipografi**: Manrope Variable self-hosted (0 Google Fonts eksternal), `tabular-nums` pada seluruh nominal Rupiah, saldo, timer, dan counter.
+- **Sistem Ikon (`Ebry Precision Duotone`)**: gunakan `src/components/icons/ebry/` (grid 24px, filled two-tone, outer radius `2.6`, `#4A4D55`/`#D6D8D2` default, `#0A0A0B`/`#C6F432` aktif). Hindari campuran ikon thin-stroke generik atau `Sparkles`/emoji dekoratif.
+- **Dilarang Keras (Hard Gate)**: karakter em-dash (`—`) di UI, gradien biru-ungu/cyan AI slop, glow/glassmorphism berlebihan, statistik/testimoni fiktif, tautan mati, hotlink ikon pihak ketiga (host aset WebP lokal di `public/images/`), serta patch CSS lewat skrip string-replace.
 
-## Implementasi
-- Ikuti conventions dan reusable components yang ada.
-- Pertahankan tokens, typography, spacing, dan visual identity yang ditemukan.
-- Tangani loading, empty, success, error, disabled, pending states.
-- Form memiliki label, validasi, error feedback, dan pencegahan double submit bila relevan.
-- Setiap kontrol interaktif harus memiliki perilaku nyata.
-- Jangan menampilkan data sensitif yang tidak dibutuhkan.
-- Client-side guard hanya untuk UX; authorization tetap di server.
-- Hindari unsafe HTML kecuali ada kebutuhan dan sanitasi tepat.
-- Jaga SSR/hydration dan server-only/client-safe boundaries.
-- Terapkan semantic HTML, keyboard, focus, labels, contrast, dan dialog behavior.
-- Jangan redesign seluruh halaman bila scope hanya satu komponen.
+## Standar Web Platform & React SSR
+- **Dialog/Modal**: pakai native `<dialog>` Top Layer (`showModal()`, `closedby="any"` + fallback pointer, `overscroll-behavior: contain` pada `dialog:modal` & `dialog::backdrop`, tanpa `overflow: hidden` di `body`).
+- **Card & Choice Control**: gunakan `<article>`/`<label>` + `:has(:checked)` tanpa mengubah `border-width`/`padding`/`font-weight` agar nol CLS; pakai CSS Container Queries (`container-type: inline-size`) bila layout kartu beradaptasi terhadap lebar kontainer.
+- **Horizontal Scroll / Carousel**: gunakan native scroll-snap + `overscroll-behavior-x: contain` (khusus sumbu-x agar tidak mengunci scroll vertikal halaman).
+- **Keamanan Browser & SSR**: jaga boundary client vs `.server.ts`, pakai `safeExternalHref()` + `rel="noopener noreferrer"` untuk tautan dinamis, pakai `toSafeUiErrorMessage()` untuk pesan error, jangan bocorkan PII/secret ke bundle klien, dan sediakan state `loading`, `empty`, serta `error` yang jelas di setiap tampilan data.
 
-## Verifikasi
-Pilih typecheck/lint/build, component/route tests, responsive checks, accessibility checks, dan browser E2E sesuai perubahan. Laporkan browser/viewport yang benar-benar diuji.
+## Verifikasi & Pelaporan Wajib
+- Uji Light & Dark mode, breakpoint mobile (`390px`) & desktop (`1440px`), navigasi keyboard (`Tab`, `Enter`, `Escape`), dan klik elemen interaktif nyata (Chrome Playwright headless: `0` `pageErrors`, `0` gambar rusak).
+- Sertakan ringkasan `### Modern Web Guidance` untuk tiap guide ID yang diterapkan dan status Delivery Gate Anti-Slop sebelum menyatakan selesai.

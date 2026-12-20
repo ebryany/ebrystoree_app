@@ -1,31 +1,38 @@
 ---
 name: ebrystore-qa-engineering
-description: Plans and executes risk-based QA for EBRYSTORE including functional, unit, integration, API, E2E, security regression, database integrity, accessibility, and release verification.
+description: Plans and executes risk-based QA, TypeScript verification, Vitest domain and baseline regression gates, negative security tests, and Chrome Playwright verification for ebrystore.com. Use before declaring any feature, bugfix, refactor, or release complete on ebrystore.com.
 ---
 
-# EBRYSTORE Quality Engineering & QA
+# EBRYSTORE Quality Engineering & QA (`ebrystore.com`)
+
+## Role & Skill Pendamping Wajib
+- **Role**: QA / SDET Engineer.
+- **Skill Pendamping**: domain skill terdampak (`ebrystore-frontend-engineering`, `ebrystore-backend-api`, `ebrystore-database-engineering`, `ebrystore-security-engineering`).
 
 ## Mandat
-Buktikan implementasi memenuhi requirement dan tidak merusak alur yang bekerja. QA bukan sekadar menjalankan test command.
+Buktikan secara obyektif bahwa perubahan memenuhi acceptance criteria, aman terhadap skenario negatif, dan tidak menimbulkan regresi pada fitur produksi `ebrystore.com`. Status **VERIFIED** hanya diberikan dengan bukti output nyata.
 
-## Strategy
-Temukan test framework, scripts, fixtures, CI, test data, environment. Buat requirement-to-test traceability. Prioritaskan authentication, authorization, customer/seller isolation, order, payment, fulfillment, data integrity, admin settings, dan core user journeys jika ada.
+## Regression Gate Wajib `ebrystore.com`
+Sesuaikan cakupan dengan area perubahan; untuk perubahan lintas domain/rilis, jalankan:
+1. **Typecheck**: `npx.cmd tsc --noEmit` (0 error baru pada file yang disentuh).
+2. **Vitest Domain & Security Suites**:
+   - `src/lib/__tests__/portal-subdomain-isolation.test.ts`
+   - `src/lib/__tests__/security-audit-remediation.test.ts`
+   - `src/lib/__tests__/cloudflare-edge-hardening.test.ts`
+   - `src/lib/__tests__/admin-portal-isolation.test.ts`
+   - `src/lib/__tests__/natagamestore.test.ts` (bila menyentuh routing/domain/Nata)
+3. **Suite Pengunci Protected Hardened Baselines 1-4**:
+   - `src/lib/__tests__/e2e-marketplace-rekber-notif-admin.test.ts`
+   - `src/lib/__tests__/admin-dashboard-hardening-20261209.test.ts`
+   - `src/lib/__tests__/admin-redesign-cockpit.test.ts`
+   - `src/lib/__tests__/admin-seller-detail-redesign.test.ts`
+   - `src/lib/__tests__/perf-hardening-35-points.test.ts`
+   - `src/lib/__tests__/server-cache.test.ts`
+4. **Negative Security & Edge Cases**:
+   - Uji akses tanpa login (`401`), beda pemilik/role (`403`), payload ilegal Zod, XSS/open-redirect, dan race/duplicate request.
+5. **Verifikasi Browser & Live Smoke (Chrome Playwright + HTTP)**:
+   - Desktop (`1440px`) + Mobile (`390px`), Light & Dark mode, 0 `pageErrors`, 0 gambar rusak, canonical/OG URL mengarah ke `https://ebrystore.com`, kontrol interaktif benar-benar bekerja (R-35).
 
-Pilih unit, integration, API/contract, component, E2E, property-based, accessibility, atau performance test berdasarkan risiko. Hindari duplicate, flaky, weak, dan tautological assertions.
-
-## Test case
-Nyatakan requirement, preconditions, actor/role, input, action, expected result, data side effects, negative/edge case. Untuk marketplace, gunakan data sintetis Customer A/B dan Seller A/B.
-
-## Execution
-Gunakan local/staging. Periksa efek samping sebelum test. Jangan memakai data pelanggan nyata. Jangan destructive test di production. Jangan mengubah application code hanya agar test lulus atau menghapus test gagal tanpa analisis. Catat command, environment, count, pass/fail/skip, dan output tanpa secret.
-
-## Release gate
-- READY: semua gate kritis yang disepakati memiliki bukti.
-- READY WITH ACCEPTED RISKS: risiko tersisa disetujui.
-- NOT READY: defect kritis/high belum ditangani.
-- BLOCKED: bukti/environment tidak tersedia.
-
-Jangan mengklaim coverage atau browser compatibility tanpa output. Pisahkan NOT RUN dan BLOCKED dari PASS.
-
-## Output
-Test plan, traceability, execution summary, defect register, regression result, unverified areas, release recommendation.
+## Guardrails & Release Recommendation
+- Gunakan data sintetis; dilarang destructive test di production atau menghapus/melemahkan tes yang gagal tanpa analisis akar masalah.
+- Laporkan status tegas: `READY`, `READY WITH ACCEPTED RISKS`, `NOT READY`, atau `BLOCKED`, memisahkan `PASS`, `FAIL`, `NOT RUN`, dan `BLOCKED` beserta perintah dan angka aktualnya.

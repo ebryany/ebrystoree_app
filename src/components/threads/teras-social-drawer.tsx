@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 
 import {
   MetaBriefcaseIcon,
+  MetaCartIcon,
   MetaClipboardIcon,
   MetaCloseIcon,
   MetaDownloadIcon,
@@ -15,7 +16,6 @@ import {
   MetaPackageIcon,
   MetaReceiptIcon,
   MetaSettingsIcon,
-  MetaShopIcon,
   MetaSignOutIcon,
   MetaStoreIcon,
   MetaSunIcon,
@@ -255,12 +255,16 @@ export function TerasSocialDrawerContent({
           </Link>
 
           <Link
-            to="/keranjang"
+            to="/dashboard/keranjang"
             onClick={close}
-            className={rowCls(pathname.startsWith("/keranjang"))}
+            className={rowCls(
+              pathname.startsWith("/dashboard/keranjang") || pathname.startsWith("/keranjang"),
+            )}
           >
-            <MetaShopIcon
-              active={pathname.startsWith("/keranjang")}
+            <MetaCartIcon
+              active={
+                pathname.startsWith("/dashboard/keranjang") || pathname.startsWith("/keranjang")
+              }
               className="size-5 shrink-0"
               aria-hidden="true"
             />

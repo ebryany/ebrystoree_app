@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -53,6 +53,21 @@ describe("HomeHero (Dark Precision)", () => {
     expect(html).toContain("Unduh APK");
     expect(html).toContain("QRIS, Saldo &amp; escrow aktif");
     expect(html).toContain("Bayar lewat QRIS dari aplikasi apa pun");
+    for (const label of ["DANA", "OVO", "GoPay", "ShopeePay", "m-Banking"]) {
+      expect(html).toContain(label);
+    }
+    for (const icon of [
+      "dana.webp",
+      "ovo.webp",
+      "gopay.webp",
+      "shopeepay.webp",
+      "bca-mobile.webp",
+      "livin-mandiri.webp",
+      "brimo.webp",
+    ]) {
+      expect(html).toContain(`/images/payments/${icon}`);
+      expect(statSync(`public/images/payments/${icon}`).size).toBeGreaterThan(500);
+    }
     expect(html).toContain('role="img"');
     expect(html).toContain("hp-window");
     expect(html).toContain("astryx-button");

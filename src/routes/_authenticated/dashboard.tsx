@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Outlet, createFileRoute, Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -11,6 +12,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { ThreadsDesktopRail, ThreadsMobileDock } from "@/components/threads/threads-nav-rail";
 import { ThreadsOnlineProvider } from "@/components/threads/threads-online";
 import { useSession } from "@/hooks/use-session";
+import { hydrateCart, setCartOwner, useCart } from "@/lib/cart-store";
 import { notificationDomain } from "@/components/ebry/notification-meta";
 import { listInquiryUnreadCounts } from "@/lib/inquiries.functions";
 import { getCustomerSummary, listMyNotifications } from "@/lib/orders.functions";
@@ -24,6 +26,7 @@ const tabs = [
   { to: "/dashboard/profil", label: "Profil" },
   { to: "/dashboard/chat", label: "Chat Toko" },
   { to: "/dashboard/pesanan", label: "Pesanan" },
+  { to: "/dashboard/keranjang", label: "Keranjang" },
   { to: "/dashboard/jasa-penawaran", label: "Penawaran Jasa" },
   { to: "/dashboard/produk-saya", label: "Produk Saya" },
   { to: "/dashboard/disukai", label: "Disukai" },
@@ -34,7 +37,13 @@ const tabs = [
 
 function DashboardLayout() {
   const { user } = useSession();
+  const cart = useCart();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  useEffect(() => {
+    setCartOwner(user?.id ?? null);
+    hydrateCart();
+  }, [user?.id]);
   const fetchNotifications = useServerFn(listMyNotifications);
   const fetchChatUnread = useServerFn(listInquiryUnreadCounts);
   const fetchCustomerSummary = useServerFn(getCustomerSummary);
@@ -133,6 +142,7 @@ function DashboardLayout() {
           unreadSocial={unreadSocial}
           unreadChats={unreadChats}
           pendingOrdersCount={pendingOrdersCount}
+          cartCount={cart.count}
           userDisplayName={railDisplayName}
           userAvatarUrl={railAvatarUrl}
         />

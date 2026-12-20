@@ -1,9 +1,17 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { X } from "@/components/icons/lucide-compat";
+import { ShieldCheckIcon, WalletIcon } from "@/components/icons/ebry/src";
 
 import { TopupPanel } from "@/components/ebry/topup-panel";
 import { TopUpReceiptTicket, type TopUpReceiptData } from "@/components/ebry/order-receipt-ticket";
 import { formatRupiah } from "@/lib/format";
+
+const TOPUP_APP_STRIP = [
+  { name: "DANA", src: "/images/payments/dana.webp" },
+  { name: "OVO", src: "/images/payments/ovo.webp" },
+  { name: "GoPay", src: "/images/payments/gopay.webp" },
+  { name: "ShopeePay", src: "/images/payments/shopeepay.webp" },
+] as const;
 
 let cachedDisplayTransitionSupport: boolean | undefined;
 
@@ -36,12 +44,12 @@ function supportsTopLayerExit(): boolean {
 }
 
 /**
- * Bottom-to-Top Sheet Isi Saldo Ebrystore menggunakan native `<dialog>` Top Layer:
- * - Meluncur halus dari bawah ke atas (`translateY(100%)` -> `0`) dengan `@starting-style`
- *   dan fallback animasi keluar `data-closing` untuk Firefox/Safari (`modern-web-guidance: dialog`,
- *   `animate-to-from-top-layer`).
- * - Indikator 4-segmen aksen primer di puncak sheet, tipografi lega, dan aksi dual-pill penuh.
- * - Langsung menampilkan `TopUpReceiptTicket` di dalam sheet yang sama saat top-up berhasil.
+ * Pop-Up Isi Saldo Ebrystore (Precision SaaS Vault + Native `<dialog>` Top Layer):
+ * - Mobile: bottom sheet halus (`rounded-t-[26px]`) dengan single tactile handle.
+ * - Desktop (`sm+`): modal terpusat berbingkai tajam (`sm:inset-0 sm:my-auto sm:rounded-2xl`).
+ * - Header Obsidian Balance Vault menampilkan Saldo Aktif, Proyeksi Saldo live, dan strip aplikasi QRIS resmi.
+ * - Menerapkan `closedby="any"` + fallback pointer light-dismiss + `overscroll-contain` (`modern-web-guidance: dialog`).
+ * - Menampilkan `TopUpReceiptTicket` langsung di dalam dialog saat top-up berhasil.
  */
 export function TopupBottomSheet({
   open,
@@ -57,6 +65,7 @@ export function TopupBottomSheet({
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const titleId = useId();
   const [receipt, setReceipt] = useState<TopUpReceiptData | null>(null);
+  const [selectedAmount, setSelectedAmount] = useState<number>(25_000);
 
   const requestClose = useCallback(async () => {
     const dialog = dialogRef.current;
@@ -125,6 +134,11 @@ export function TopupBottomSheet({
     };
   }, [requestClose]);
 
+  const projectedBalance =
+    typeof balance === "number" && selectedAmount >= 10_000
+      ? balance + selectedAmount
+      : null;
+
   return (
     <dialog
       ref={dialogRef}
@@ -136,77 +150,127 @@ export function TopupBottomSheet({
           dialogRef.current.returnValue = "";
         }
         setReceipt(null);
+        setSelectedAmount(25_000);
         onOpenChange(false);
       }}
-      className="ebry-bottom-sheet-dialog fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 mt-auto w-full max-w-[460px] max-h-[90dvh] overflow-y-auto rounded-t-[30px] border-x border-t border-border/80 bg-card p-0 text-foreground shadow-[0_-14px_48px_rgba(15,23,42,0.16)]"
+      className="ebry-bottom-sheet-dialog fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 mt-auto w-full max-w-[480px] max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-[26px] border-x border-t border-border/80 bg-card p-0 text-foreground shadow-[0_24px_64px_rgba(8,9,10,0.28)] backdrop:overscroll-contain sm:inset-0 sm:my-auto sm:rounded-2xl sm:border"
     >
       {open ? (
-        <div className="relative px-5 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pt-3.5 sm:px-6">
-          {/* Indikator 4-segmen aksen primer di puncak bottom sheet */}
-          <div className="flex items-center justify-center gap-1 pb-2" aria-hidden="true">
-            <span className="h-1 w-2.5 rounded-full bg-primary/45" />
-            <span className="h-1 w-2.5 rounded-full bg-primary/45" />
-            <span className="h-1 w-2.5 rounded-full bg-primary/45" />
-            <span className="h-1 w-2.5 rounded-full bg-primary/45" />
-          </div>
-
-          <button
-            type="button"
-            onClick={() => void requestClose()}
-            aria-label="Tutup panel isi saldo"
-            className="ios-press absolute right-4 top-3.5 grid size-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <X className="size-4" aria-hidden="true" />
-          </button>
-
+        <div className="relative flex flex-col">
           {receipt ? (
-            <div className="pt-2">
+            <div className="relative px-5 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pt-4 sm:px-6 sm:pb-6">
+              <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-border sm:hidden" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={() => void requestClose()}
+                aria-label="Tutup panel isi saldo"
+                className="ios-press absolute right-4 top-3.5 grid size-9 place-items-center rounded-full border border-border/80 bg-surface text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
               <h1 id={titleId} className="sr-only">
                 Top-up Saldo Berhasil
               </h1>
-              <TopUpReceiptTicket
-                receipt={receipt}
-                onClose={() => void requestClose()}
-              />
+              <div className="pt-2">
+                <TopUpReceiptTicket
+                  receipt={receipt}
+                  onClose={() => void requestClose()}
+                />
+              </div>
             </div>
           ) : (
             <>
-              <div className="px-6 pb-5 pt-2 text-center">
-                <h1
-                  id={titleId}
-                  className="font-display text-[21px] font-bold tracking-[-0.025em] text-foreground"
+              {/* Obsidian Balance Vault Header */}
+              <div className="relative bg-[#08090A] px-5 pb-4.5 pt-3.5 text-[#FBFBFA] sm:px-6 sm:pt-5">
+                <div
+                  className="mx-auto mb-3 h-1 w-9 rounded-full bg-white/25 sm:hidden"
+                  aria-hidden="true"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => void requestClose()}
+                  aria-label="Tutup panel isi saldo"
+                  className="ios-press absolute right-4 top-3.5 grid size-9 place-items-center rounded-full border border-white/15 bg-white/[0.06] text-white/75 transition-colors hover:bg-white/[0.12] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6F432] sm:right-5 sm:top-4.5"
                 >
-                  Isi Saldo Ebrystore
-                </h1>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  {typeof balance === "number" ? (
-                    <>
-                      Saldo aktif saat ini{" "}
-                      <strong className="font-semibold tabular-nums text-foreground">
-                        {formatRupiah(balance)}
-                      </strong>
-                    </>
-                  ) : (
-                    "Pilih nominal dan metode untuk isi saldo instan."
-                  )}
-                </p>
+                  <X className="size-4" aria-hidden="true" />
+                </button>
+
+                <div className="pr-11">
+                  <p className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#C6F432]">
+                    <WalletIcon className="size-3.5" aria-hidden="true" />
+                    <span>Saldo Ebrystore</span>
+                  </p>
+                  <h1
+                    id={titleId}
+                    className="mt-1 font-display text-[20px] font-bold tracking-[-0.025em] text-[#FBFBFA] sm:text-[21px]"
+                  >
+                    Isi Saldo Instan
+                  </h1>
+                </div>
+
+                {/* Live Balance Vault Summary */}
+                <div className="mt-3.5 grid grid-cols-2 gap-2 rounded-xl border border-white/12 bg-white/[0.04] p-3">
+                  <div className="min-w-0">
+                    <p className="text-[10.5px] font-medium text-white/60">Saldo aktif</p>
+                    <p className="mt-0.5 truncate font-display text-[16px] font-bold tabular-nums text-[#FBFBFA]">
+                      {typeof balance === "number" ? formatRupiah(balance) : "Rp 0"}
+                    </p>
+                  </div>
+                  <div className="min-w-0 border-l border-white/10 pl-3">
+                    <p className="text-[10.5px] font-medium text-white/60">Estimasi setelah isi</p>
+                    <p className="mt-0.5 truncate font-display text-[16px] font-bold tabular-nums text-[#C6F432]">
+                      {projectedBalance !== null
+                        ? formatRupiah(projectedBalance)
+                        : selectedAmount >= 10_000
+                          ? `+${formatRupiah(selectedAmount)}`
+                          : "Pilih nominal"}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Strip aplikasi QRIS resmi self-hosted */}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/65">
+                  <span className="inline-flex items-center gap-1.5">
+                    <ShieldCheckIcon className="size-3.5 shrink-0 text-[#C6F432]" aria-hidden="true" />
+                    <span>Otomatis masuk via QRIS</span>
+                  </span>
+                  <div className="flex items-center gap-1.5" aria-label="Mendukung DANA, OVO, GoPay, dan ShopeePay">
+                    {TOPUP_APP_STRIP.map((app) => (
+                      <img
+                        key={app.name}
+                        src={app.src}
+                        alt={app.name}
+                        width={18}
+                        height={18}
+                        loading="lazy"
+                        decoding="async"
+                        className="size-[18px] rounded-[5px] bg-white object-contain ring-1 ring-white/15"
+                      />
+                    ))}
+                  </div>
+                </div>
               </div>
 
-              <TopupPanel
-                onCancel={() => void requestClose()}
-                onPaid={async (paidReceipt) => {
-                  await onPaid(paidReceipt);
-                  if (paidReceipt) {
-                    setReceipt({
-                      ...paidReceipt,
-                      balanceAfter:
-                        typeof balance === "number" ? balance + paidReceipt.amount : null,
-                    });
-                  } else {
-                    void requestClose();
-                  }
-                }}
-              />
+              {/* Body Panel */}
+              <div className="px-5 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] pt-4.5 sm:px-6 sm:pb-6">
+                <TopupPanel
+                  onAmountChange={setSelectedAmount}
+                  onCancel={() => void requestClose()}
+                  onPaid={async (paidReceipt) => {
+                    await onPaid(paidReceipt);
+                    if (paidReceipt) {
+                      setReceipt({
+                        ...paidReceipt,
+                        balanceAfter:
+                          typeof balance === "number" ? balance + paidReceipt.amount : null,
+                      });
+                    } else {
+                      void requestClose();
+                    }
+                  }}
+                />
+              </div>
             </>
           )}
         </div>

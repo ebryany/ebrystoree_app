@@ -1,27 +1,35 @@
 ---
 name: ebrystore-system-design
-description: Designs EBRYSTORE requirements, domain boundaries, current and target architecture, data flows, API contracts, threat boundaries, and architecture decisions based on repository evidence.
+description: Architects ebrystore.com domain boundaries, multi-subdomain isolation, TanStack Router URL rewrites, zero-trust auth handoffs, data flows, API contracts, and ADRs from verified repository evidence. Use for system architecture, new subdomains, cross-portal flows, or structural refactors.
 ---
 
-# EBRYSTORE System Design & Architecture
+# EBRYSTORE System Design & Architecture (`ebrystore.com`)
+
+## Role & Skill Pendamping
+- **Role**: System Architect.
+- **Skill Pendamping Wajib**:
+  - `ebrystore-codebase-discovery` (verifikasi AS-IS)
+  - `ebrystore-security-engineering` (trust boundaries & OWASP Top 10)
+  - `ebrystore-database-engineering` + `supabase` (kepemilikan data & transaksi)
+  - `cloudflare` (topologi DNS, Tunnel, WAF, Zero Trust Access, Edge Cache)
 
 ## Mandat
-Rancang/tinjau arsitektur berdasarkan kebutuhan yang dinyatakan dan repository terverifikasi. Bedakan AS-IS (implementasi ditemukan), TO-BE (usulan), dan DECISION NEEDED (keputusan pemilik).
+Rancang arsitektur `ebrystore.com` yang modular, aman, kompatibel mundur, dan bebas over-engineering. Pisahkan tegas bagian **AS-IS** (terbukti), **TO-BE** (rancangan), dan **DECISION NEEDED** (butuh persetujuan pemilik).
 
-## Tahapan
-1. Jalankan codebase discovery bila stack/struktur belum dipahami.
-2. Rumuskan problem, aktor, user journeys, business rules, functional/non-functional requirements, constraints, acceptance criteria.
-3. Identifikasi domain/ownership boundary: customer, seller, admin, catalog, store, cart, order, payment, fulfillment, entitlement, notification, financial records hanya bila ada/dibutuhkan.
-4. Petakan frontend, backend, database, storage, provider, infrastructure.
-5. Evaluasi pola yang sudah ada dan modular monolith terlebih dahulu. Jangan memaksakan microservices, CQRS, event sourcing, queue, cache, atau orchestration tanpa kebutuhan terukur.
-6. Buat C4/sequence/ERD/state diagram bila membantu.
-7. Catat keputusan besar dalam ADR: context, options, decision, rationale, trade-offs, risks, status.
-8. Review coupling, trust boundaries, ownership, failure modes, migration cost, observability, operability.
+## Invariant Arsitektur `ebrystore.com`
+1. **Topologi Subdomain Terisolasi**:
+   - Publik utama: `ebrystore.com` (`www`/`app`/`*.ebrystore.my.id` redirect browser ke kanonis; `/api/public/*` tetap aktif lintas domain demi kontinuitas webhook).
+   - 7 portal internal terisolasi (`PORTAL_HOSTS` di `src/lib/portal-domains.ts`): `dash-sysadmin`, `studio-sys`, `syssecurity-system`, `scaleproduk`, `aisystem`, `as-finance-system`, `trences-system` `.ebrystore.com`.
+   - Layanan terpisah: `router.ebrystore.com` (9Router), `api.ebrystore.com` (Mobile API), dan `natagamestore.com` (co-hosted white-label terisolasi).
+2. **Isolasi Sesi Tanpa Wildcard Cookie**:
+   - Supabase client menyimpan sesi user di `localStorage` per-origin (`src/integrations/supabase/client.ts`).
+   - Dilarang menerbitkan cookie wildcard `.ebrystore.com` karena membocorkan sesi ke portal sensitif (admin, finance, Web3).
+   - Transisi sesi lintas subdomain wajib memakai **Single-Use AES-256-GCM Handoff Token** (`portal-handoff.server.ts`: SHA-256 hash, TTL 30 detik, `ua_hash` binding, scope ketat yang mustahil eskalasi ke portal admin).
+3. **URL Rewriting & State Lintas Subdomain**:
+   - Subdomain dengan path bersih tanpa prefix internal (pola `rewriteNataInput`/`rewriteNataOutput` di `src/router.tsx`) harus memetakan input/output secara deterministik dan tetap melewati `/api/` & `/_serverFn`.
+   - Data yang perlu diakses lintas subdomain (mis. keranjang belanja antara `ebrystore.com` dan subdomain user) wajib disimpan di PostgreSQL ber-RLS, bukan hanya `localStorage`.
+4. **Modular Monolith First**:
+   - Pertahankan TanStack Start + Nitro + Supabase + Valkey sebelum mengusulkan layanan terpisah atau multi-server, kecuali ada metrik bottleneck nyata.
 
-## Prinsip
-Existing contracts dan backward compatibility adalah constraint utama. Tentukan sumber kebenaran harga, status order/payment, dan entitlement. Definisikan transaksi, idempotency, concurrency, retry, compensation bila relevan. Sertakan authorization dan data isolation sejak desain. Hindari abstraksi/teknologi demi tren.
-
-## Output
-Scope/assumptions; AS-IS dengan bukti; TO-BE berlabel proposal; component responsibilities/dependencies; data flow; data model/API changes; security/reliability; ADR; migration/rollout/rollback; open decisions.
-
-Jangan mengubah kode/database hanya karena rancangan dibuat. Implementasi memerlukan mandat terpisah.
+## Output Wajib
+Scope & asumsi, AS-IS berbasis path nyata, TO-BE + diagram alur/sequence bila membantu, kontrak API/DB, trust boundaries, ADR (context, options, decision, trade-offs, risks), rencana rollout/rollback, dan keputusan terbuka. Jangan menulis kode aplikasi dalam mode DESIGN tanpa mandat eksekusi.

@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { motion, useReducedMotion } from "motion/react";
 import {
   MetaBellIcon,
+  MetaCartIcon,
   MetaChatIcon,
   MetaCompassIcon,
   MetaComposeIcon,
@@ -52,6 +53,10 @@ function DockChatIcon({ active }: { active: boolean }) {
 
 function SocialBagIcon({ active }: { active: boolean }) {
   return <MetaShopIcon active={active} className="size-[21px] shrink-0" aria-hidden="true" />;
+}
+
+function SocialCartIcon({ active }: { active: boolean }) {
+  return <MetaCartIcon active={active} className="size-[21px] shrink-0" aria-hidden="true" />;
 }
 
 function SocialLibraryIcon({ active }: { active: boolean }) {
@@ -128,6 +133,7 @@ export function ThreadsDesktopRail({
   unreadSocial = 0,
   unreadChats = 0,
   pendingOrdersCount = 0,
+  cartCount = 0,
   userDisplayName = "Akun",
   userAvatarUrl = null,
 }: {
@@ -136,6 +142,7 @@ export function ThreadsDesktopRail({
   unreadSocial?: number;
   unreadChats?: number;
   pendingOrdersCount?: number;
+  cartCount?: number;
   userDisplayName?: string;
   userAvatarUrl?: string | null;
 }) {
@@ -174,6 +181,7 @@ export function ThreadsDesktopRail({
   const isProfile = pathname.startsWith("/dashboard/profil");
   const isChat = pathname.startsWith("/dashboard/chat");
   const isOrders = pathname.startsWith("/dashboard/pesanan");
+  const isCart = pathname.startsWith("/dashboard/keranjang");
   const isProducts = pathname.startsWith("/dashboard/produk-saya");
   const isMoreActive =
     pathname.startsWith("/dashboard/disukai") ||
@@ -351,6 +359,39 @@ export function ThreadsDesktopRail({
                 )}
               >
                 {pendingOrdersCount > 9 ? "9+" : pendingOrdersCount}
+              </span>
+            ) : null}
+          </Link>
+
+          <Link
+            to="/dashboard/keranjang"
+            title="Keranjang"
+            aria-label={cartCount > 0 ? `Keranjang, ${cartCount} item` : "Keranjang"}
+            aria-current={isCart ? "page" : undefined}
+            className={navItemClass(isCart)}
+          >
+            {isCart ? activeHalo : null}
+            <span className={cn("relative z-10 shrink-0", isCart && "text-primary")}>
+              <SocialCartIcon active={isCart} />
+              {cartCount > 0 ? (
+                <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-[#C6F432] px-1 text-[9.5px] font-bold tabular-nums text-[#08090A] ring-2 ring-background xl:hidden">
+                  {cartCount > 9 ? "9+" : cartCount}
+                </span>
+              ) : null}
+            </span>
+            <span className="relative z-10 hidden min-w-0 flex-1 truncate xl:inline">
+              Keranjang
+            </span>
+            {cartCount > 0 ? (
+              <span
+                className={cn(
+                  "relative z-10 hidden h-5 min-w-5 place-items-center rounded-md px-1.5 text-[11px] font-bold tabular-nums xl:grid",
+                  isCart
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-[#C6F432] text-[#08090A]",
+                )}
+              >
+                {cartCount > 9 ? "9+" : cartCount}
               </span>
             ) : null}
           </Link>

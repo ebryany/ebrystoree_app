@@ -1,13 +1,44 @@
+import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
+
+type DuotoneIconProps = {
+  className?: string;
+  active?: boolean;
+  style?: CSSProperties;
+};
+
+const BODY_STYLE: CSSProperties = {
+  fill: "var(--ebry-ic-body, currentColor)",
+  fillOpacity: "var(--ebry-ic-body-opacity, 0.3)",
+};
+
+const DETAIL_FILL_STYLE: CSSProperties = {
+  fill: "var(--ebry-ic-detail, currentColor)",
+  fillOpacity: "var(--ebry-ic-detail-opacity, 1)",
+};
+
+const DETAIL_STROKE_STYLE: CSSProperties = {
+  stroke: "var(--ebry-ic-detail, currentColor)",
+  strokeOpacity: "var(--ebry-ic-detail-opacity, 1)",
+};
+
+function mergeActive(active?: boolean, style?: CSSProperties): CSSProperties | undefined {
+  return active ? ({ "--ebry-ic-body-opacity": 0.62, ...style } as CSSProperties) : style;
+}
 
 /**
  * Custom geometric monogram for Teras (Ebrystore's social-commerce feed):
  * architectural rounded porch canopy arching cleanly into a bold "T" pillar.
- * Crisp 1-color monochrome silhouette designed for 20px to 48px without gradients or boxes.
  */
 export function TerasMark({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={cn("size-5", className)}>
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      shapeRendering="geometricPrecision"
+      aria-hidden="true"
+      className={cn("size-5", className)}
+    >
       <path
         d="M4.5 7.25C4.5 5.455 5.955 4 7.75 4h8.5c1.795 0 3.25 1.455 3.25 3.25v1.1a1.4 1.4 0 0 1-1.4 1.4h-.85A1.25 1.25 0 0 1 16 8.5v-.9a.6.6 0 0 0-.6-.6h-1.9v11.6a1.4 1.4 0 0 1-1.4 1.4h-.2a1.4 1.4 0 0 1-1.4-1.4V7H8.6a.6.6 0 0 0-.6.6v.9a1.25 1.25 0 0 1-1.25 1.25H5.9a1.4 1.4 0 0 1-1.4-1.4v-1.1Z"
         fill="currentColor"
@@ -28,116 +59,119 @@ export function TerasWordmark({ className }: { className?: string }) {
   );
 }
 
-/** Asymmetric 2-line social menu trigger icon inspired by Meta Threads. */
-export function SocialMenuIcon({ className }: { className?: string }) {
+/** Asymmetric 2-bar Precision Duotone menu trigger icon. */
+export function SocialMenuIcon({ className, active, style }: DuotoneIconProps) {
   return (
     <svg
       viewBox="0 0 24 24"
       fill="none"
-      stroke="currentColor"
-      strokeWidth="2.1"
-      strokeLinecap="round"
+      shapeRendering="geometricPrecision"
       aria-hidden="true"
+      style={mergeActive(active, style)}
       className={cn("size-[22px]", className)}
     >
-      <path d="M4 8.5h16" />
-      <path d="M4 15.5h10.5" />
+      <rect x="3.5" y="7" width="17" height="2.4" rx="1.2" style={DETAIL_FILL_STYLE} />
+      <rect x="3.5" y="14.6" width="11.5" height="2.4" rx="1.2" style={BODY_STYLE} />
+      <rect x="3.5" y="14.6" width="7.2" height="2.4" rx="1.2" style={DETAIL_FILL_STYLE} />
     </svg>
   );
 }
 
-/** Ikon Reels modern (squircle clapperboard + play triangle ala Instagram / iOS). */
-export function TerasReelsIcon({ className }: { className?: string }) {
+/** Ikon Reels bergaya Ebry Precision Duotone (body squircle filled + clapper bar + play solid). */
+export function TerasReelsIcon({ className, active, style }: DuotoneIconProps) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={cn("size-4", className)}>
-      <rect x="3" y="3" width="18" height="18" rx="5.5" stroke="currentColor" strokeWidth="1.9" />
-      <path d="M3.4 9h17.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      shapeRendering="geometricPrecision"
+      aria-hidden="true"
+      style={mergeActive(active, style)}
+      className={cn("size-4", className)}
+    >
+      <rect x="3" y="3" width="18" height="18" rx="4.2" style={BODY_STYLE} />
       <path
-        d="M9.6 3.3 7.7 8.8M15.8 3.3 13.9 8.8"
-        stroke="currentColor"
-        strokeWidth="1.8"
+        d="M3 8.4h18M9.4 3.1 7.6 8.4M15.8 3.1 14 8.4"
+        strokeWidth="2"
         strokeLinecap="round"
+        style={DETAIL_STROKE_STYLE}
       />
       <path
-        d="M10.35 12.15a.8.8 0 0 1 1.21-.68l3.7 2.22a.8.8 0 0 1 0 1.38l-3.7 2.22a.8.8 0 0 1-1.21-.69v-4.45Z"
-        fill="currentColor"
+        d="M10.1 11.95a.85.85 0 0 1 1.28-.73l3.9 2.34a.85.85 0 0 1 0 1.46l-3.9 2.34a.85.85 0 0 1-1.28-.73v-4.68Z"
+        style={DETAIL_FILL_STYLE}
       />
     </svg>
   );
 }
 
-/** Ikon Produk kustom bergaya Apple Store bag yang bersih & proporsional (tanpa garis senyum). */
-export function TerasProductIcon({ className }: { className?: string }) {
+/** Ikon Produk & Penawaran Jasa bergaya Ebry Precision Duotone (tas belanja filled + gagang solid). */
+export function TerasProductIcon({ className, active, style }: DuotoneIconProps) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={cn("size-4", className)}>
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      shapeRendering="geometricPrecision"
+      aria-hidden="true"
+      style={mergeActive(active, style)}
+      className={cn("size-4", className)}
+    >
       <path
-        d="M6.35 8.25h11.3c1.15 0 2.05.88 2.15 2.02l.66 7.48a2.5 2.5 0 0 1-2.49 2.75H6.03a2.5 2.5 0 0 1-2.49-2.75l.66-7.48a2.16 2.16 0 0 1 2.15-2.02Z"
-        stroke="currentColor"
-        strokeWidth="1.9"
-        strokeLinejoin="round"
+        d="M5.8 8.2h12.4c1.1 0 1.95.84 2.05 1.93l.64 7.52a2.5 2.5 0 0 1-2.49 2.75H5.6a2.5 2.5 0 0 1-2.49-2.75l.64-7.52A2.06 2.06 0 0 1 5.8 8.2Z"
+        style={BODY_STYLE}
       />
       <path
-        d="M8.75 8.25V6.85a3.25 3.25 0 0 1 6.5 0v1.4"
-        stroke="currentColor"
-        strokeWidth="1.9"
+        d="M8.6 8.4V6.8a3.4 3.4 0 0 1 6.8 0v1.6"
+        strokeWidth="2.1"
         strokeLinecap="round"
+        style={DETAIL_STROKE_STYLE}
+      />
+      <rect x="8.8" y="12.2" width="6.4" height="2.2" rx="1.1" style={DETAIL_FILL_STYLE} />
+    </svg>
+  );
+}
+
+/** Ikon Story Teras bergaya Ebry Precision Duotone (kartu portrait filled + 3 busur segmen solid). */
+export function TerasStoryIcon({ className, active, style }: DuotoneIconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      shapeRendering="geometricPrecision"
+      aria-hidden="true"
+      style={mergeActive(active, style)}
+      className={cn("size-4", className)}
+    >
+      <rect x="7.4" y="6.6" width="9.2" height="10.8" rx="2.4" style={BODY_STYLE} />
+      <path
+        d="M5.1 6.8A9 9 0 0 1 16.5 4.2"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        style={DETAIL_STROKE_STYLE}
+      />
+      <path
+        d="M19.9 7.6A9 9 0 0 1 18.8 18"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        style={DETAIL_STROKE_STYLE}
+      />
+      <path
+        d="M15.6 20.3A9 9 0 0 1 3.3 10.6"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        style={DETAIL_STROKE_STYLE}
+      />
+      <path
+        d="M9.9 10.2h4.2M12 10.2v4"
+        strokeWidth="2"
+        strokeLinecap="round"
+        style={DETAIL_STROKE_STYLE}
       />
     </svg>
   );
 }
 
 /**
- * Ikon khas Story Teras Ebrystore:
- * memadukan cincin 3-segmen melingkar (gaya WhatsApp Status) dengan bingkai kartu portrait
- * membulat (gaya Facebook Stories) dan siluet kanopi "T" Teras di pusat.
- */
-export function TerasStoryIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={cn("size-4", className)}>
-      {/* 3 segmen busur khas status melingkar */}
-      <path
-        d="M5.2 6.8A9 9 0 0 1 16.5 4.2"
-        stroke="currentColor"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-      />
-      <path
-        d="M19.8 7.5A9 9 0 0 1 18.8 18"
-        stroke="currentColor"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-      />
-      <path
-        d="M15.6 20.2A9 9 0 0 1 3.3 10.6"
-        stroke="currentColor"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-      />
-      {/* Kartu portrait mini + monogram T Teras di tengah */}
-      <rect
-        x="8"
-        y="7"
-        width="8"
-        height="10"
-        rx="2.3"
-        stroke="currentColor"
-        strokeWidth="1.75"
-      />
-      <path
-        d="M10.25 10.2h3.5M12 10.2v3.7"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-/**
- * Cincin segmen avatar Story Teras (gaya WhatsApp Status x Ebrystore Ink-Teal):
- * - Membagi lingkaran menjadi N busur terpisah sesuai jumlah slide aktif (maks 8 segmen visual).
- * - Belum dilihat: ink-teal (`text-primary`) atau amber promo (`text-[#D99A1E] dark:text-[#F4B93C]`).
- * - Sudah dilihat: abu-abu halus (`text-border`).
+ * Cincin segmen avatar Story Teras:
+ * membagi lingkaran menjadi N busur terpisah sesuai jumlah slide aktif (maks 8 segmen visual).
  */
 export function TerasStoryRing({
   segments,
@@ -163,7 +197,10 @@ export function TerasStoryRing({
   const circumference = 2 * Math.PI * r;
   const gap = count === 1 ? 0 : Math.min(5.5, circumference / (count * 5));
   const segLen = Math.max(2, (circumference - gap * count) / count);
-  const seenSegments = Math.max(0, count - Math.min(count, Math.ceil((unseenCount / Math.max(1, segments)) * count)));
+  const seenSegments = Math.max(
+    0,
+    count - Math.min(count, Math.ceil((unseenCount / Math.max(1, segments)) * count)),
+  );
 
   return (
     <span
@@ -183,7 +220,7 @@ export function TerasStoryRing({
           const strokeClass = isUnseen
             ? promo
               ? "stroke-[#D99A1E] dark:stroke-[#F4B93C]"
-              : "stroke-primary"
+              : "stroke-[#3B6300] dark:stroke-[#C6F432]"
             : "stroke-border/90";
           return (
             <circle
@@ -206,38 +243,47 @@ export function TerasStoryRing({
   );
 }
 
-/** Ikon Kanvas Teks Story (kartu portrait dengan huruf Aa geometris). */
-export function StoryCanvasTextIcon({ className }: { className?: string }) {
+/** Ikon Kanvas Teks Story bergaya Ebry Precision Duotone (kartu portrait filled + huruf A solid). */
+export function StoryCanvasTextIcon({ className, active, style }: DuotoneIconProps) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={cn("size-4", className)}>
-      <rect x="4.5" y="3" width="15" height="18" rx="4" stroke="currentColor" strokeWidth="1.9" />
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      shapeRendering="geometricPrecision"
+      aria-hidden="true"
+      style={mergeActive(active, style)}
+      className={cn("size-4", className)}
+    >
+      <rect x="4.5" y="3" width="15" height="18" rx="3.2" style={BODY_STYLE} />
       <path
-        d="M8.5 15.2 11.4 8.8h.2l2.9 6.4M9.4 13.3h4.2"
-        stroke="currentColor"
-        strokeWidth="1.8"
+        d="M8.5 15.6 11.4 8.6h1.2l2.9 7M9.6 13.4h4.8"
+        strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
+        style={DETAIL_STROKE_STYLE}
       />
     </svg>
   );
 }
 
-/** Ikon Stiker Interaktif Story (sudut lipat minimalis). */
-export function StoryStickerIcon({ className }: { className?: string }) {
+/** Ikon Stiker Interaktif Story bergaya Ebry Precision Duotone. */
+export function StoryStickerIcon({ className, active, style }: DuotoneIconProps) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={cn("size-4", className)}>
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      shapeRendering="geometricPrecision"
+      aria-hidden="true"
+      style={mergeActive(active, style)}
+      className={cn("size-4", className)}
+    >
       <path
         d="M15.5 3.5H8.5A4.5 4.5 0 0 0 4 8v7.5A4.5 4.5 0 0 0 8.5 20H13l7-7V8a4.5 4.5 0 0 0-4.5-4.5Z"
-        stroke="currentColor"
-        strokeWidth="1.9"
-        strokeLinejoin="round"
+        style={BODY_STYLE}
       />
       <path
-        d="M13 20v-4.2A2.8 2.8 0 0 1 15.8 13H20"
-        stroke="currentColor"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        d="M13 20v-4.2A2.8 2.8 0 0 1 15.8 13H20l-7 7Z"
+        style={DETAIL_FILL_STYLE}
       />
     </svg>
   );
