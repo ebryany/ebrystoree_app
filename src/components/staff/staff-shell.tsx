@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   Activity,
   BookOpen,
+  Bot,
   Briefcase,
   Clock,
   FileSignature,
@@ -176,13 +177,14 @@ export function StaffErpShell({
     {
       label: "Real-Time & Otomasi",
       items: [
+        { to: "/staff/ai", label: "Karyawan AI & 9Router", icon: Bot },
         {
           to: "/staff/chat",
           label: "Chat Tim & CS Inbox",
           icon: MessageSquare,
           badge: session.badges.tickets,
         },
-        { to: "/staff/flow", label: "EbryFlow & Living Org", icon: GitBranch },
+        { to: "/staff/flow", label: "EbryFlow Studio (n8n)", icon: GitBranch },
       ],
     },
     {

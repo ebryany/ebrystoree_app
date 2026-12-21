@@ -54,6 +54,7 @@ import { Route as SeeDashboardRouteRouteImport } from './routes/see/_dashboard/r
 import { Route as SeeMasukRouteImport } from './routes/see/masuk'
 import { Route as StaffIndexRouteImport } from './routes/staff.index'
 import { Route as StaffAbsensiRouteImport } from './routes/staff.absensi'
+import { Route as StaffAiRouteImport } from './routes/staff.ai'
 import { Route as StaffChatRouteImport } from './routes/staff.chat'
 import { Route as StaffComposioRouteImport } from './routes/staff.composio'
 import { Route as StaffFlowRouteImport } from './routes/staff.flow'
@@ -215,6 +216,7 @@ import { Route as ApiPublicAnalyticsVitalsRouteImport } from './routes/api/publi
 import { Route as ApiPublicCatalogImageSplatRouteImport } from './routes/api/public/catalog-image.$'
 import { Route as ApiPublicI18nLocaleRouteImport } from './routes/api/public/i18n/locale'
 import { Route as ApiPublicI18nTranslateRouteImport } from './routes/api/public/i18n/translate'
+import { Route as ApiPublicJobsAiStaffTickRouteImport } from './routes/api/public/jobs/ai-staff-tick'
 import { Route as ApiPublicJobsDigiflazzCatalogSyncRouteImport } from './routes/api/public/jobs/digiflazz-catalog-sync'
 import { Route as ApiPublicJobsDigiflazzReconcileRouteImport } from './routes/api/public/jobs/digiflazz-reconcile'
 import { Route as ApiPublicJobsDigitalpediaReconcileRouteImport } from './routes/api/public/jobs/digitalpedia-reconcile'
@@ -515,6 +517,11 @@ const StaffIndexRoute = StaffIndexRouteImport.update({
 const StaffAbsensiRoute = StaffAbsensiRouteImport.update({
   id: '/absensi',
   path: '/absensi',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffAiRoute = StaffAiRouteImport.update({
+  id: '/ai',
+  path: '/ai',
   getParentRoute: () => StaffRoute,
 } as any)
 const StaffChatRoute = StaffChatRouteImport.update({
@@ -1400,6 +1407,12 @@ const ApiPublicI18nTranslateRoute = ApiPublicI18nTranslateRouteImport.update({
   path: '/api/public/i18n/translate',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicJobsAiStaffTickRoute =
+  ApiPublicJobsAiStaffTickRouteImport.update({
+    id: '/api/public/jobs/ai-staff-tick',
+    path: '/api/public/jobs/ai-staff-tick',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicJobsDigiflazzCatalogSyncRoute =
   ApiPublicJobsDigiflazzCatalogSyncRouteImport.update({
     id: '/api/public/jobs/digiflazz-catalog-sync',
@@ -1854,6 +1867,7 @@ export interface FileRoutesByFullPath {
   '/produk/$slug': typeof ProdukSlugRoute
   '/see/masuk': typeof SeeMasukRoute
   '/staff/absensi': typeof StaffAbsensiRoute
+  '/staff/ai': typeof StaffAiRoute
   '/staff/chat': typeof StaffChatRoute
   '/staff/composio': typeof StaffComposioRoute
   '/staff/flow': typeof StaffFlowRoute
@@ -2006,6 +2020,7 @@ export interface FileRoutesByFullPath {
   '/api/public/catalog-image/$': typeof ApiPublicCatalogImageSplatRoute
   '/api/public/i18n/locale': typeof ApiPublicI18nLocaleRoute
   '/api/public/i18n/translate': typeof ApiPublicI18nTranslateRoute
+  '/api/public/jobs/ai-staff-tick': typeof ApiPublicJobsAiStaffTickRoute
   '/api/public/jobs/digiflazz-catalog-sync': typeof ApiPublicJobsDigiflazzCatalogSyncRoute
   '/api/public/jobs/digiflazz-reconcile': typeof ApiPublicJobsDigiflazzReconcileRoute
   '/api/public/jobs/digitalpedia-reconcile': typeof ApiPublicJobsDigitalpediaReconcileRoute
@@ -2124,6 +2139,7 @@ export interface FileRoutesByTo {
   '/produk/$slug': typeof ProdukSlugRoute
   '/see/masuk': typeof SeeMasukRoute
   '/staff/absensi': typeof StaffAbsensiRoute
+  '/staff/ai': typeof StaffAiRoute
   '/staff/chat': typeof StaffChatRoute
   '/staff/composio': typeof StaffComposioRoute
   '/staff/flow': typeof StaffFlowRoute
@@ -2271,6 +2287,7 @@ export interface FileRoutesByTo {
   '/api/public/catalog-image/$': typeof ApiPublicCatalogImageSplatRoute
   '/api/public/i18n/locale': typeof ApiPublicI18nLocaleRoute
   '/api/public/i18n/translate': typeof ApiPublicI18nTranslateRoute
+  '/api/public/jobs/ai-staff-tick': typeof ApiPublicJobsAiStaffTickRoute
   '/api/public/jobs/digiflazz-catalog-sync': typeof ApiPublicJobsDigiflazzCatalogSyncRoute
   '/api/public/jobs/digiflazz-reconcile': typeof ApiPublicJobsDigiflazzReconcileRoute
   '/api/public/jobs/digitalpedia-reconcile': typeof ApiPublicJobsDigitalpediaReconcileRoute
@@ -2402,6 +2419,7 @@ export interface FileRoutesById {
   '/produk/$slug': typeof ProdukSlugRoute
   '/see/masuk': typeof SeeMasukRoute
   '/staff/absensi': typeof StaffAbsensiRoute
+  '/staff/ai': typeof StaffAiRoute
   '/staff/chat': typeof StaffChatRoute
   '/staff/composio': typeof StaffComposioRoute
   '/staff/flow': typeof StaffFlowRoute
@@ -2554,6 +2572,7 @@ export interface FileRoutesById {
   '/api/public/catalog-image/$': typeof ApiPublicCatalogImageSplatRoute
   '/api/public/i18n/locale': typeof ApiPublicI18nLocaleRoute
   '/api/public/i18n/translate': typeof ApiPublicI18nTranslateRoute
+  '/api/public/jobs/ai-staff-tick': typeof ApiPublicJobsAiStaffTickRoute
   '/api/public/jobs/digiflazz-catalog-sync': typeof ApiPublicJobsDigiflazzCatalogSyncRoute
   '/api/public/jobs/digiflazz-reconcile': typeof ApiPublicJobsDigiflazzReconcileRoute
   '/api/public/jobs/digitalpedia-reconcile': typeof ApiPublicJobsDigitalpediaReconcileRoute
@@ -2685,6 +2704,7 @@ export interface FileRouteTypes {
     | '/produk/$slug'
     | '/see/masuk'
     | '/staff/absensi'
+    | '/staff/ai'
     | '/staff/chat'
     | '/staff/composio'
     | '/staff/flow'
@@ -2837,6 +2857,7 @@ export interface FileRouteTypes {
     | '/api/public/catalog-image/$'
     | '/api/public/i18n/locale'
     | '/api/public/i18n/translate'
+    | '/api/public/jobs/ai-staff-tick'
     | '/api/public/jobs/digiflazz-catalog-sync'
     | '/api/public/jobs/digiflazz-reconcile'
     | '/api/public/jobs/digitalpedia-reconcile'
@@ -2955,6 +2976,7 @@ export interface FileRouteTypes {
     | '/produk/$slug'
     | '/see/masuk'
     | '/staff/absensi'
+    | '/staff/ai'
     | '/staff/chat'
     | '/staff/composio'
     | '/staff/flow'
@@ -3102,6 +3124,7 @@ export interface FileRouteTypes {
     | '/api/public/catalog-image/$'
     | '/api/public/i18n/locale'
     | '/api/public/i18n/translate'
+    | '/api/public/jobs/ai-staff-tick'
     | '/api/public/jobs/digiflazz-catalog-sync'
     | '/api/public/jobs/digiflazz-reconcile'
     | '/api/public/jobs/digitalpedia-reconcile'
@@ -3232,6 +3255,7 @@ export interface FileRouteTypes {
     | '/produk/$slug'
     | '/see/masuk'
     | '/staff/absensi'
+    | '/staff/ai'
     | '/staff/chat'
     | '/staff/composio'
     | '/staff/flow'
@@ -3384,6 +3408,7 @@ export interface FileRouteTypes {
     | '/api/public/catalog-image/$'
     | '/api/public/i18n/locale'
     | '/api/public/i18n/translate'
+    | '/api/public/jobs/ai-staff-tick'
     | '/api/public/jobs/digiflazz-catalog-sync'
     | '/api/public/jobs/digiflazz-reconcile'
     | '/api/public/jobs/digitalpedia-reconcile'
@@ -3522,6 +3547,7 @@ export interface RootRouteChildren {
   ApiPublicCatalogImageSplatRoute: typeof ApiPublicCatalogImageSplatRoute
   ApiPublicI18nLocaleRoute: typeof ApiPublicI18nLocaleRoute
   ApiPublicI18nTranslateRoute: typeof ApiPublicI18nTranslateRoute
+  ApiPublicJobsAiStaffTickRoute: typeof ApiPublicJobsAiStaffTickRoute
   ApiPublicJobsDigiflazzCatalogSyncRoute: typeof ApiPublicJobsDigiflazzCatalogSyncRoute
   ApiPublicJobsDigiflazzReconcileRoute: typeof ApiPublicJobsDigiflazzReconcileRoute
   ApiPublicJobsDigitalpediaReconcileRoute: typeof ApiPublicJobsDigitalpediaReconcileRoute
@@ -3867,6 +3893,13 @@ declare module '@tanstack/react-router' {
       path: '/absensi'
       fullPath: '/staff/absensi'
       preLoaderRoute: typeof StaffAbsensiRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/staff/ai': {
+      id: '/staff/ai'
+      path: '/ai'
+      fullPath: '/staff/ai'
+      preLoaderRoute: typeof StaffAiRouteImport
       parentRoute: typeof StaffRoute
     }
     '/staff/chat': {
@@ -4996,6 +5029,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicI18nTranslateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/ai-staff-tick': {
+      id: '/api/public/jobs/ai-staff-tick'
+      path: '/api/public/jobs/ai-staff-tick'
+      fullPath: '/api/public/jobs/ai-staff-tick'
+      preLoaderRoute: typeof ApiPublicJobsAiStaffTickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/digiflazz-catalog-sync': {
       id: '/api/public/jobs/digiflazz-catalog-sync'
       path: '/api/public/jobs/digiflazz-catalog-sync'
@@ -5852,6 +5892,7 @@ const NataRouteWithChildren = NataRoute._addFileChildren(NataRouteChildren)
 
 interface StaffRouteChildren {
   StaffAbsensiRoute: typeof StaffAbsensiRoute
+  StaffAiRoute: typeof StaffAiRoute
   StaffChatRoute: typeof StaffChatRoute
   StaffComposioRoute: typeof StaffComposioRoute
   StaffFlowRoute: typeof StaffFlowRoute
@@ -5866,6 +5907,7 @@ interface StaffRouteChildren {
 
 const StaffRouteChildren: StaffRouteChildren = {
   StaffAbsensiRoute: StaffAbsensiRoute,
+  StaffAiRoute: StaffAiRoute,
   StaffChatRoute: StaffChatRoute,
   StaffComposioRoute: StaffComposioRoute,
   StaffFlowRoute: StaffFlowRoute,
@@ -6175,6 +6217,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCatalogImageSplatRoute: ApiPublicCatalogImageSplatRoute,
   ApiPublicI18nLocaleRoute: ApiPublicI18nLocaleRoute,
   ApiPublicI18nTranslateRoute: ApiPublicI18nTranslateRoute,
+  ApiPublicJobsAiStaffTickRoute: ApiPublicJobsAiStaffTickRoute,
   ApiPublicJobsDigiflazzCatalogSyncRoute:
     ApiPublicJobsDigiflazzCatalogSyncRoute,
   ApiPublicJobsDigiflazzReconcileRoute: ApiPublicJobsDigiflazzReconcileRoute,

@@ -191,7 +191,19 @@ export const sendStaffChannelMessage = createServerFn({ method: "POST" })
       }
     }
 
-    return { ok: true as const, message: msg, triggeredRunId };
+    // Bi-Directional AI Staff @mention: jika pesan menyebut @nadia-cs / @raka-ops / @seno-sec / @bima-shiftlead
+    let aiMentionHandle: string | null = null;
+    if (!flowCmdMatch && /@[a-z0-9-]{2,32}\b/i.test(trimmed)) {
+      const { handleTeamMentionWithAiStaff } = await import("./ai-workforce.server");
+      const mentionRes = await handleTeamMentionWithAiStaff({
+        channelId: data.channelId,
+        body: trimmed,
+        senderName: profile.full_name,
+      }).catch(() => null);
+      if (mentionRes) aiMentionHandle = mentionRes.invokedHandle;
+    }
+
+    return { ok: true as const, message: msg, triggeredRunId, aiMentionHandle };
   });
 
 /* ============================================================================
@@ -454,6 +466,7 @@ async function executeEbryFlowInternal(params: {
   status: "completed" | "waiting_approval" | "failed";
   stepCount: number;
   durationMs: number;
+  totalCostMicrousd: number;
   steps: Array<{
     nodeId: string;
     nodeType: string;
@@ -462,218 +475,14 @@ async function executeEbryFlowInternal(params: {
     status: string;
     durationMs: number;
     summaryText: string;
+    modelUsed: string | null;
+    costMicrousd: number;
+    inputJsonText: string;
+    outputJsonText: string;
   }>;
 }> {
-  const startedAt = Date.now();
-  const nodes = Array.isArray(params.flow.nodes_json) ? params.flow.nodes_json : [];
-  const edges = Array.isArray(params.flow.edges_json) ? params.flow.edges_json : [];
-  const dagCheck = validateEbryFlowDag(nodes, edges);
-
-  const { data: runRow } = await params.sb
-    .from("staff_flow_runs")
-    .insert({
-      flow_id: params.flow.id,
-      flow_name: params.flow.name,
-      trigger_source: params.triggerSource,
-      triggered_by: params.actorUserId,
-      is_dry_run: params.isDryRun,
-      status: "running",
-      input_summary_json: { note: params.inputNote.slice(0, 240), actor: params.actorName },
-    })
-    .select("id")
-    .single();
-
-  const runId = String(runRow?.id ?? "unknown");
-  if (!dagCheck.ok) {
-    await params.sb
-      .from("staff_flow_runs")
-      .update({
-        status: "failed",
-        error_message: dagCheck.error,
-        finished_at: new Date().toISOString(),
-      })
-      .eq("id", runId);
-    return { runId, status: "failed", stepCount: 0, durationMs: Date.now() - startedAt, steps: [] };
-  }
-
-  const nodeMap = new Map(nodes.map((n) => [n.id, n]));
-  const incomingEdgeByTarget = new Map<string, string>();
-  for (const e of edges) {
-    if (!incomingEdgeByTarget.has(e.target)) incomingEdgeByTarget.set(e.target, e.id);
-  }
-
-  const order = dagCheck.topologicalOrder.slice(0, EBRYFLOW_MAX_STEPS_PER_RUN);
-  const stepsOut: Array<{
-    nodeId: string;
-    nodeType: string;
-    nodeLabel: string;
-    edgeId: string | null;
-    status: string;
-    durationMs: number;
-    summaryText: string;
-  }> = [];
-
-  let finalStatus: "completed" | "waiting_approval" | "failed" = "completed";
-
-  for (const nodeId of order) {
-    const node = nodeMap.get(nodeId);
-    if (!node) continue;
-    const stepStart = Date.now();
-    const kind = node.data.kind;
-    let stepStatus: "done" | "waiting" | "skipped" | "failed" = "done";
-    let summaryText = "";
-
-    if (kind === "trigger") {
-      summaryText = `Dipicu (${params.triggerSource}): ${params.inputNote.slice(0, 120)}`;
-    } else if (kind === "condition") {
-      summaryText = `Evaluasi kondisi "${node.data.label}" terpenuhi untuk jalur aktif.`;
-    } else if (kind === "delay") {
-      const mins = Number(node.data.delayMinutes ?? 10);
-      summaryText = params.isDryRun
-        ? `[Dry-Run] Timer SLA ${mins} menit disimulasikan instan.`
-        : `Timer pemantauan SLA ${mins} menit terdaftar ke antrean evaluasi.`;
-    } else if (kind === "skill") {
-      const skillSlug = node.data.skillSlug ?? "skill-cs-refund-triage";
-      const { data: skillRow } = await params.sb
-        .from("staff_skills")
-        .select("name, version, department")
-        .eq("slug", skillSlug)
-        .maybeSingle();
-      summaryText = skillRow
-        ? `EbrySkill "${skillRow.name}" v${skillRow.version} dieksekusi dengan PII guard & spotlighting.`
-        : `EbrySkill (${skillSlug}) dijalankan pada mode standar.`;
-    } else if (kind === "composio") {
-      const toolkit = node.data.toolkit ?? "googledrive";
-      summaryText = params.isDryRun
-        ? `[Dry-Run] Simulasi sinkronisasi Composio toolkit "${toolkit}".`
-        : `Disiapkan ke jembatan Composio "${toolkit}" (entity ebrystore_hr_ops).`;
-    } else if (kind === "approval") {
-      stepStatus = params.isDryRun ? "done" : "waiting";
-      finalStatus = params.isDryRun ? finalStatus : "waiting_approval";
-      summaryText = params.isDryRun
-        ? `[Dry-Run] Gerbang approval "${node.data.label}" diverifikasi.`
-        : `Menunggu klik Setuju/Tolak dari Supervisor/Finance (Dual-Control).`;
-      if (!params.isDryRun && node.data.targetChannel) {
-        const { data: ch } = await params.sb
-          .from("staff_channels")
-          .select("id")
-          .eq("slug", node.data.targetChannel)
-          .maybeSingle();
-        if (ch?.id) {
-          await params.sb.from("staff_channel_messages").insert({
-            channel_id: ch.id,
-            sender_id: null,
-            sender_name: "EbryFlow Approval Gate",
-            sender_role: "automation",
-            message_type: "approval_card",
-            body: `[${params.flow.name}] ${node.data.label}: ${params.inputNote}`,
-            metadata_json: {
-              approvalKind: "flow_gate",
-              runId,
-              nodeId,
-              status: "pending",
-            },
-          });
-        }
-      }
-    } else if (kind === "action") {
-      const actionType = node.data.actionType ?? "post_channel_message";
-      if (params.isDryRun) {
-        summaryText = `[Dry-Run] Aksi "${actionType}" (${node.data.label}) siap dijalankan.`;
-      } else if (
-        (actionType === "post_channel_message" || actionType === "notify_telegram_and_channel") &&
-        node.data.targetChannel
-      ) {
-        const { data: ch } = await params.sb
-          .from("staff_channels")
-          .select("id")
-          .eq("slug", node.data.targetChannel)
-          .maybeSingle();
-        if (ch?.id) {
-          await params.sb.from("staff_channel_messages").insert({
-            channel_id: ch.id,
-            sender_id: null,
-            sender_name: "EbryFlow Bot",
-            sender_role: "automation",
-            message_type: "flow_result",
-            body: `[${params.flow.name}] ${node.data.label} · ${params.inputNote}`,
-            metadata_json: { flowId: params.flow.id, runId, nodeId },
-          });
-        }
-        summaryText = `Notifikasi real-time dikirim ke #${node.data.targetChannel}.`;
-      } else if (actionType === "create_admin_task") {
-        const taskNum = `FLW-${Date.now().toString(36).toUpperCase().slice(-5)}`;
-        await params.sb.from("admin_tasks").insert({
-          task_number: taskNum,
-          task_type: "check_transaction",
-          source_type: "ebryflow",
-          title: `[EbryFlow] ${node.data.label}`,
-          description: params.inputNote,
-          priority: "high",
-          status: "open",
-          created_by: params.actorUserId,
-        });
-        summaryText = `Tugas otomatis ${taskNum} dibuat di Papan Tugas Tim.`;
-      } else {
-        summaryText = `Aksi operasional "${node.data.label}" berhasil dijalankan.`;
-      }
-    }
-
-    const durationMs = Math.max(12, Date.now() - stepStart);
-    const edgeId = incomingEdgeByTarget.get(nodeId) ?? null;
-
-    await params.sb.from("staff_flow_run_steps").insert({
-      run_id: runId,
-      node_id: nodeId,
-      node_type: kind,
-      node_label: node.data.label,
-      edge_id: edgeId,
-      status: stepStatus,
-      duration_ms: durationMs,
-      summary_text: summaryText,
-      payload_masked_json: { dryRun: params.isDryRun },
-    });
-
-    stepsOut.push({
-      nodeId,
-      nodeType: kind,
-      nodeLabel: node.data.label,
-      edgeId,
-      status: stepStatus,
-      durationMs,
-      summaryText,
-    });
-  }
-
-  const totalDuration = Math.max(25, Date.now() - startedAt);
-  await params.sb
-    .from("staff_flow_runs")
-    .update({
-      status: finalStatus,
-      step_count: stepsOut.length,
-      duration_ms: totalDuration,
-      output_summary_json: { stepsExecuted: stepsOut.length, dryRun: params.isDryRun },
-      finished_at: new Date().toISOString(),
-    })
-    .eq("id", runId);
-
-  if (!params.isDryRun) {
-    await params.sb
-      .from("staff_flows")
-      .update({
-        run_count: Number(params.flow.run_count ?? 0) + 1,
-        last_run_at: new Date().toISOString(),
-      })
-      .eq("id", params.flow.id);
-  }
-
-  return {
-    runId,
-    status: finalStatus,
-    stepCount: stepsOut.length,
-    durationMs: totalDuration,
-    steps: stepsOut,
-  };
+  const { executeRealEbryFlow } = await import("./ebryflow-engine.server");
+  return executeRealEbryFlow(params);
 }
 
 export const listStaffFlowsWorkspace = createServerFn({ method: "GET" })
@@ -686,29 +495,48 @@ export const listStaffFlowsWorkspace = createServerFn({ method: "GET" })
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const sb = supabaseAdmin as any;
 
-    const [flowsRes, runsRes, skillsRes, staffRes, ticketsRes, tasksRes] = await Promise.all([
-      sb.from("staff_flows").select("*").order("is_template", { ascending: false }).order("name", { ascending: true }),
-      sb.from("staff_flow_runs").select("*").order("started_at", { ascending: false }).limit(25),
-      sb.from("staff_skills").select("*").eq("is_active", true).order("name", { ascending: true }),
-      sb
-        .from("staff_profiles")
-        .select("user_id, employee_code, full_name, department, job_title, availability_status")
-        .eq("status", "active"),
-      sb
-        .from("cs_tickets")
-        .select("id, assigned_to, status")
-        .in("status", ["open", "in_progress", "escalated"]),
-      sb
-        .from("admin_tasks")
-        .select("id, assignee_id, status")
-        .in("status", ["open", "in_progress", "blocked"]),
-    ]);
+    const { fetchNineRouterLiveStatus } = await import("./ai-workforce.server");
+    const [flowsRes, runsRes, skillsRes, staffRes, ticketsRes, tasksRes, aiAgentsRes, routerStatus] =
+      await Promise.all([
+        sb.from("staff_flows").select("*").order("is_template", { ascending: false }).order("name", { ascending: true }),
+        sb.from("staff_flow_runs").select("*").order("started_at", { ascending: false }).limit(25),
+        sb.from("staff_skills").select("*").eq("is_active", true).order("name", { ascending: true }),
+        sb
+          .from("staff_profiles")
+          .select("user_id, employee_code, full_name, department, job_title, availability_status")
+          .eq("status", "active"),
+        sb
+          .from("cs_tickets")
+          .select("id, assigned_to, status")
+          .in("status", ["open", "in_progress", "escalated"]),
+        sb
+          .from("admin_tasks")
+          .select("id, assignee_id, status")
+          .in("status", ["open", "in_progress", "blocked"]),
+        sb
+          .from("ai_staff_agents")
+          .select(
+            "id, agent_code, handle, full_name, department, job_title, router_model_primary, availability_status, current_shift_slot, is_active, kill_switched",
+          )
+          .order("agent_code", { ascending: true })
+          .then((r: any) => r)
+          .catch(() => ({ data: [] })),
+        fetchNineRouterLiveStatus().catch(() => ({
+          connected: false,
+          mode: "unconfigured" as const,
+          endpointLabel: "9Router",
+          latencyMs: 0,
+          models: [],
+        })),
+      ]);
 
     return {
       canManageFlows: access.isSuperAdmin || access.permissions.includes("staff.flows.manage"),
       flows: flowsRes.data ?? [],
       runs: runsRes.data ?? [],
       skills: skillsRes.data ?? [],
+      aiAgents: aiAgentsRes?.data ?? [],
+      routerStatus,
       livingOrgStaff: ((staffRes.data ?? []) as Array<{
         user_id: string;
         employee_code: string;

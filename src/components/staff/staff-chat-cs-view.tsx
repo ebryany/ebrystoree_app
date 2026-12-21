@@ -107,6 +107,8 @@ export function StaffChatCsView() {
       setMsgBody("");
       if (res.triggeredRunId) {
         toast.success("Perintah /flow berhasil dijalankan di EbryFlow Engine.");
+      } else if ("aiMentionHandle" in res && res.aiMentionHandle) {
+        toast.success(`@${res.aiMentionHandle} membalas via 9Router.`);
       }
       void queryClient.invalidateQueries({ queryKey: ["staff-chat-workspace", channelSlug] });
     },
@@ -379,7 +381,7 @@ export function StaffChatCsView() {
                 type="text"
                 value={msgBody}
                 onChange={(e) => setMsgBody(e.target.value)}
-                placeholder="Tulis pesan tim, sebut #ORD-123, atau ketik /flow <slug>..."
+                placeholder="Tulis pesan tim, sebut @nadia-cs / @raka-ops / #ORD-123, atau /flow <slug>..."
                 className="min-h-10 flex-1 rounded-xl border border-[var(--staff-border)] bg-[var(--staff-surface)] px-3.5 text-xs outline-none focus:border-[#3B6300] dark:focus:border-[#C6F432]"
               />
               <button

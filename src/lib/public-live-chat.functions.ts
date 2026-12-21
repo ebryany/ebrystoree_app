@@ -105,12 +105,20 @@ export const getPublicCsWidgetStatus = createServerFn({ method: "GET" }).handler
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb = supabaseAdmin as any;
 
-  const [staffRes, settingsRes] = await Promise.all([
+  const [staffRes, aiStaffRes, settingsRes] = await Promise.all([
     sb
       .from("staff_profiles")
       .select("user_id, availability_status, department")
       .eq("status", "active")
       .in("availability_status", ["online", "busy"]),
+    sb
+      .from("ai_staff_agents")
+      .select("id")
+      .eq("is_active", true)
+      .eq("kill_switched", false)
+      .eq("auto_reply_live_chat", true)
+      .then((r: any) => r)
+      .catch(() => ({ data: [] })),
     readPublicSettings().catch(() => ({ values: {} as Record<string, unknown>, updatedAt: null })),
   ]);
 
@@ -121,7 +129,8 @@ export const getPublicCsWidgetStatus = createServerFn({ method: "GET" }).handler
     availability_status: string;
     department: string;
   }>;
-  const onlineStaffCount = activeRows.length;
+  const activeAiCsCount = ((aiStaffRes?.data ?? []) as unknown[]).length;
+  const onlineStaffCount = activeRows.length + activeAiCsCount;
 
   const rawWa =
     typeof settings.site_whatsapp === "string"
@@ -290,6 +299,23 @@ export const startPublicCsChat = createServerFn({ method: "POST" })
         }
       } catch {
         // Jangan gagalkan sesi live chat pelanggan bila broadcast channel tim gagal
+      }
+    })();
+
+    // Pemicu otomatis Karyawan AI CS 24/7 (Nadia-CS via 9Router) non-blocking
+    void (async () => {
+      try {
+        const { handleInboundLiveChatWithAiStaff } = await import("@/lib/staff/ai-workforce.server");
+        await handleInboundLiveChatWithAiStaff({
+          ticketId: String(ticketRow.id),
+          ticketNumber: String(ticketRow.ticket_number),
+          customerName: resolvedName,
+          topic: topicMeta.label,
+          orderRef: cleanRef || null,
+          message: cleanMessage,
+        });
+      } catch {
+        // Non-blocking fallback aman
       }
     })();
 
@@ -500,6 +526,22 @@ export const sendPublicCsMessage = createServerFn({ method: "POST" })
         .update({ updated_at: new Date().toISOString() })
         .eq("id", ticketRow.id);
     }
+
+    // Balas lanjutan otomatis via Karyawan AI CS 24/7 (non-blocking)
+    void (async () => {
+      try {
+        const { handleInboundLiveChatWithAiStaff } = await import("@/lib/staff/ai-workforce.server");
+        await handleInboundLiveChatWithAiStaff({
+          ticketId: String(ticketRow.id),
+          ticketNumber: String(ticketRow.id).slice(0, 8),
+          customerName: String(ticketRow.customer_name ?? "Pengunjung"),
+          topic: "Lanjutan Live Chat",
+          message: cleanBody,
+        });
+      } catch {
+        // Non-blocking fallback aman
+      }
+    })();
 
     return {
       ok: true as const,
