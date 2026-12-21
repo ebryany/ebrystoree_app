@@ -43,6 +43,7 @@ export const PORTAL_HOSTS: Record<PortalKind, string> = {
 /** Prefix URL bersih di host `staff.ebrystore.com` yang di-rewrite ke `/staff/*`. */
 export const STAFF_CLEAN_PREFIXES = [
   "/masuk",
+  "/ai",
   "/absensi",
   "/chat",
   "/flow",

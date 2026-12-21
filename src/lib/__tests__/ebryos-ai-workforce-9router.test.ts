@@ -184,4 +184,15 @@ describe("EbryOS AI Workforce 24/7, 9Router & Real n8n EbryFlow Engine (OWASP Ag
     expect(cronSrc).toContain("authorizeInternalCronRequest");
     expect(cronSrc).toContain("runAiShiftRotationTick");
   });
+
+  it("subdomain staff.ebrystore.com mengizinkan clean URL /ai tanpa redirect lintas host", async () => {
+    const { computePortalHostRedirect, isStaffCleanPath } = await import("@/lib/portal-domains");
+    expect(isStaffCleanPath("/ai")).toBe(true);
+    expect(computePortalHostRedirect("staff.ebrystore.com", "/ai")).toBeNull();
+    expect(computePortalHostRedirect("staff.ebrystore.com", "/staff/ai")).toBeNull();
+    // Pastikan /as/ai tetap terisolasi ke aisystem.ebrystore.com
+    expect(computePortalHostRedirect("staff.ebrystore.com", "/as/ai")).toBe(
+      "https://aisystem.ebrystore.com/as/ai",
+    );
+  });
 });
