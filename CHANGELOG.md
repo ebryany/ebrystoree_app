@@ -2,6 +2,17 @@
 
 ## Belum dirilis
 
+### Identitas Logo & App Icon Baru Ebrystore — Konsep 03 "3-Bar Kinetic Speed E" (`ebrystore-20261221-07`)
+
+- **Master Vektor SVG & Paket Ikon Produksi ([public/brand/](public/brand), [public/icons/](public/icons), [public/favicon.ico](public/favicon.ico), [public/manifest.webmanifest](public/manifest.webmanifest))**:
+  - Membuat 5 master vektor SVG presisi Konsep 03 (*3-Bar Kinetic Speed E*: Pure Obsidian `#0A0A0B` + Putih `#FFFFFF` + bilah atas Electric Lime `#C6F432`): `ebrystore-mark.svg`, `ebrystore-mark-dark.svg`, `ebrystore-app-icon.svg`, `ebrystore-wordmark-light.svg`, dan `ebrystore-wordmark-dark.svg`.
+  - Memperbarui seluruh aset raster produksi (`public/brand/ebrystore-logo-mark.png` 512×512 untuk email/struk/popup, `public/icons/icon-512.png`, `public/icons/icon-192.png`, `public/icons/apple-touch-icon.png` maskable 180–512px menggantikan ikon teal lama, serta multi-size `public/favicon.ico` 16/32/48px) dan menyelaraskan `manifest.webmanifest` (`theme_color: #0a0a0b`, `background_color: #fbfbfa`).
+  - Mengemas paket ekspor lengkap (`1024px` PNG, seluruh SVG, PWA icons, favicon) ke `exports/ebrystore-brand-kit-03-kinetic-e.zip`.
+- **Komponen Vektor `<EbryBrandMark />` & Integrasi Web ([ebry-logo.tsx](src/components/ebry/ebry-logo.tsx), [__root.tsx](src/routes/__root.tsx), [site-header.tsx](src/components/site-header.tsx), [site-footer.tsx](src/components/site-footer.tsx), [auth.tsx](src/routes/auth.tsx), [as.feb.auth.admin.tsx](src/routes/as.feb.auth.admin.tsx))**:
+  - Menambahkan `<EbryBrandMark variant="badge" | "mark" />` sebagai ikon brand vektor default pada header, footer, halaman login user, dan portal login admin, serta menambahkan `<link rel="icon" type="image/svg+xml" href="/brand/ebrystore-app-icon.svg" />` pada root layout.
+- **Verifikasi & Status Rilis**:
+  - Vitest 6/6 suite 55/55 tes lulus (`site-header`, `web-push-pwa`, `email-antislop`, `notifications-separation`, `wave1-home-teras-ui-redesign`, `xss-cve-hardening-20261221`), `tsc --noEmit` 0 error pada 6 berkas tersentuh, build Nitro bersih di detached worktree (`NITRO_PRESET=node-server`, 12 `.woff2`), push ke GitHub `origin/main`, dan deploy VPS rilis `ebrystore-20261221-07`.
+
 ### Hardening CVE Aktif 2026 (XSS `/_serverFn`, Vite RCE, Nodemailer, Node-Tar), Pembersihan CSP & Cloudflare WAF Rule #4 (`ebrystore-20261221-06`)
 
 - **Patch Dependensi CVE ([package.json](package.json), [package-lock.json](package-lock.json))**:

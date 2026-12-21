@@ -42,6 +42,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { CartButton } from "@/components/ebry/cart-button";
+import { EbryBrandMark } from "@/components/ebry/ebry-logo";
 import { LanguageSwitcher } from "@/components/ebry/language-switcher";
 import { NotificationBell } from "@/components/ebry/notification-bell";
 import { MobileNavDrawer } from "@/components/mobile-nav-drawer";
@@ -404,9 +405,7 @@ export function SiteHeader({
                 className="size-8 shrink-0 object-contain"
               />
             ) : (
-              <span className="grid size-8 shrink-0 place-items-center rounded-control bg-[#0A0A0B] text-[#FBFBFA] dark:bg-[#C6F432] dark:text-[#08090A]">
-                <MetaShopIcon className="size-4" active aria-hidden="true" />
-              </span>
+              <EbryBrandMark className="size-8 shrink-0" />
             )}
             <span className="truncate">{brandName}</span>
           </Link>

@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, ShoppingBag } from "@/components/icons/lucide-compat";
+import { ArrowUpRight } from "@/components/icons/lucide-compat";
 
 import { useSession } from "@/hooks/use-session";
 import { useSiteNav, useWebsiteSettings } from "@/hooks/use-website-settings";
 import { isRenderableImageUrl, optimizedMediaUrl, safeExternalHref } from "@/lib/utils";
+import { EbryBrandMark } from "@/components/ebry/ebry-logo";
 import type { NavLocation } from "@/lib/website-settings";
 
 function FooterNav({ label, location }: { label: string; location: NavLocation }) {
@@ -60,8 +61,8 @@ export function SiteFooter() {
               to="/"
               className="inline-flex min-h-11 items-center gap-2.5 rounded-lg font-display text-lg font-bold tracking-[-0.03em] text-foreground transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-surface">
-                {logoUrl ? (
+              {logoUrl ? (
+                <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-surface">
                   <img
                     src={optimizedMediaUrl(logoUrl, 128)}
                     alt=""
@@ -70,10 +71,10 @@ export function SiteFooter() {
                     decoding="async"
                     className="size-5 object-contain"
                   />
-                ) : (
-                  <ShoppingBag className="size-4 text-primary" aria-hidden="true" />
-                )}
-              </span>
+                </span>
+              ) : (
+                <EbryBrandMark className="size-8 shrink-0" />
+              )}
               <span>{storeName}</span>
             </Link>
 

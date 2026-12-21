@@ -159,6 +159,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           href: appCss,
         },
         { rel: "icon", href: String(s.site_favicon_url || "/favicon.ico") },
+        ...(!s.site_favicon_url || String(s.site_favicon_url) === "/favicon.ico"
+          ? [{ rel: "icon", type: "image/svg+xml", href: "/brand/ebrystore-app-icon.svg" }]
+          : []),
         { rel: "manifest", href: "/manifest.webmanifest" },
         { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
         ...(canonicalHref ? [{ rel: "canonical", href: canonicalHref }] : []),

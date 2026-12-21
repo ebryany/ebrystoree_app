@@ -17,6 +17,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
 
 import { EbryAuth3d, type Auth3dMode, type AuthFocusField } from "@/components/auth/ebry-auth-3d";
+import { EbryBrandMark } from "@/components/ebry/ebry-logo";
 import { PageShell } from "@/components/page-shell";
 import { TurnstileWidget } from "@/components/security/turnstile-widget";
 import { Button } from "@/components/ui/button";
@@ -978,16 +979,7 @@ function BrandMark({
           className="size-9 shrink-0 object-contain"
         />
       ) : (
-        <span
-          className={cn(
-            "grid size-9 shrink-0 place-items-center rounded-control",
-            inverted
-              ? "border border-white/25 bg-white/10 text-[#faf8f3] backdrop-blur-sm"
-              : "bg-primary text-primary-foreground",
-          )}
-        >
-          <ShoppingBag className="size-4" aria-hidden="true" />
-        </span>
+        <EbryBrandMark className="size-9 shrink-0" />
       )}
       {withName ? <span className="truncate">{brandName}</span> : null}
     </Link>
