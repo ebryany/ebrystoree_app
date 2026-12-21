@@ -192,6 +192,7 @@ export interface NataGuestOrderView {
   admin_fee_idr: number;
   unique_code: number;
   payable_amount_idr: number;
+  payment_provider: string;
   payment_status: NataPaymentStatus;
   fulfillment_status: NataFulfillmentStatus;
   qr_payload: string | null;
@@ -285,7 +286,43 @@ export interface NataMemberSessionUser {
   email: string | null;
   displayName: string;
   points: number;
+  balanceIdr: number;
 }
+
+export type NataPaymentMethod = "qris" | "balance";
+
+export type NataWalletLedgerEntryType =
+  | "topup_qris"
+  | "order_debit"
+  | "order_refund"
+  | "admin_credit"
+  | "admin_debit";
+
+export interface NataWalletLedgerItem {
+  id: string;
+  entry_type: NataWalletLedgerEntryType;
+  amount_idr: number;
+  balance_before_idr: number;
+  balance_after_idr: number;
+  note: string;
+  created_at: string;
+}
+
+export interface NataMemberTopupItem {
+  id: string;
+  topup_number: string;
+  base_amount_idr: number;
+  unique_code: number;
+  payable_amount_idr: number;
+  status: "pending" | "paid" | "expired" | "cancelled";
+  qr_payload: string | null;
+  payment_issuer: string | null;
+  paid_at: string | null;
+  expires_at: string;
+  created_at: string;
+}
+
+export const NATA_TOPUP_PRESET_AMOUNTS = [10_000, 25_000, 50_000, 100_000, 250_000] as const;
 
 export type NataLang = "id" | "en";
 

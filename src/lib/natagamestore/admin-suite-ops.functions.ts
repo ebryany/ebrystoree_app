@@ -285,18 +285,25 @@ export const listNataAdminUsers = createServerFn({ method: "GET" })
     await auth.requireNataPermission("community");
     const sb = supabaseAdmin as any;
 
-    const [membersRes, ordersRes] = await Promise.all([
-      sb
+    let membersRes = await sb
+      .from("nata_members")
+      .select("id, whatsapp, email, display_name, points, balance_idr, is_active, last_login_at, created_at")
+      .order("created_at", { ascending: false })
+      .limit(500);
+
+    if (membersRes.error && /balance_idr/i.test(String(membersRes.error.message ?? ""))) {
+      membersRes = await sb
         .from("nata_members")
         .select("id, whatsapp, email, display_name, points, is_active, last_login_at, created_at")
         .order("created_at", { ascending: false })
-        .limit(500),
-      sb
-        .from("nata_orders")
-        .select("guest_whatsapp, guest_email, payable_amount_idr, payment_status, created_at")
-        .order("created_at", { ascending: false })
-        .limit(3000),
-    ]);
+        .limit(500);
+    }
+
+    const ordersRes = await sb
+      .from("nata_orders")
+      .select("guest_whatsapp, guest_email, payable_amount_idr, payment_status, created_at")
+      .order("created_at", { ascending: false })
+      .limit(3000);
 
     const members = (membersRes.data ?? []) as any[];
     const orders = (ordersRes.data ?? []) as any[];
@@ -334,6 +341,7 @@ export const listNataAdminUsers = createServerFn({ method: "GET" })
       whatsapp: string;
       email: string;
       points: number;
+      balanceIdr: number;
       isActive: boolean;
       orderCount: number;
       paidCount: number;
@@ -354,6 +362,7 @@ export const listNataAdminUsers = createServerFn({ method: "GET" })
         whatsapp: wa,
         email: String(m.email || st?.email || ""),
         points: Number(m.points ?? 0),
+        balanceIdr: Math.max(0, Number(m.balance_idr ?? 0)),
         isActive: Boolean(m.is_active),
         orderCount: st?.orderCount ?? 0,
         paidCount: st?.paidCount ?? 0,
@@ -373,6 +382,7 @@ export const listNataAdminUsers = createServerFn({ method: "GET" })
         whatsapp: wa,
         email: st.email ?? "",
         points: 0,
+        balanceIdr: 0,
         isActive: true,
         orderCount: st.orderCount,
         paidCount: st.paidCount,
@@ -406,7 +416,9 @@ export const listNataAdminUsers = createServerFn({ method: "GET" })
       })
       .sort((a, b) => b.totalSpent - a.totalSpent || b.lastActivityAt.localeCompare(a.lastActivityAt));
 
-    return { ok: true as const, counts, users: filtered.slice(0, 200) };
+    const totalMemberBalanceIdr = combined.reduce((sum, u) => sum + u.balanceIdr, 0);
+
+    return { ok: true as const, counts, totalMemberBalanceIdr, users: filtered.slice(0, 200) };
   });
 
 export const manageNataMemberAction = createServerFn({ method: "POST" })
@@ -461,6 +473,159 @@ export const manageNataMemberAction = createServerFn({ method: "POST" })
       afterData: { points: nextPoints, delta, reason: data.reason },
     });
     return { ok: true as const, message: `Saldo poin diperbarui menjadi ${nextPoints.toLocaleString("id-ID")} poin.` };
+  });
+
+/** Penyesuaian Saldo Dompet Member oleh Admin NataGamestore (Atomik FOR UPDATE + Ledger + Audit Log). */
+export const adjustNataMemberBalanceFn = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        memberId: z.string().uuid(),
+        deltaIdr: z
+          .number()
+          .int()
+          .refine((n) => n !== 0 && Math.abs(n) <= 100_000_000, "Nominal tidak valid."),
+        reason: z.string().trim().min(3, "Alasan penyesuaian minimal 3 karakter.").max(240),
+        idempotencyKey: z.string().trim().min(8).max(80),
+      })
+      .strict()
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const [{ supabaseAdmin }, auth] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("./auth.server"),
+    ]);
+    const admin = await auth.requireNataPermission("finance");
+    const sb = supabaseAdmin as any;
+
+    const { data: rpcRes, error } = await sb.rpc("nata_admin_adjust_member_balance", {
+      _member_id: data.memberId,
+      _delta_idr: data.deltaIdr,
+      _reason: data.reason,
+      _admin_id: admin.id,
+      _idempotency_key: data.idempotencyKey,
+    });
+
+    if (error || !rpcRes) {
+      return {
+        ok: false as const,
+        error: "Gagal mengubah saldo member. Pastikan migrasi dompet member sudah diterapkan.",
+      };
+    }
+    if (!rpcRes.ok) {
+      return { ok: false as const, error: String(rpcRes.error || "Penyesuaian saldo ditolak.") };
+    }
+
+    if (!rpcRes.reused) {
+      await auth.writeNataAuditLog({
+        admin,
+        action: data.deltaIdr > 0 ? "nata.member.balance_credit" : "nata.member.balance_debit",
+        entityType: "nata_members",
+        entityId: data.memberId,
+        beforeData: { balance_idr: rpcRes.balance_before_idr },
+        afterData: {
+          balance_idr: rpcRes.balance_after_idr,
+          delta_idr: data.deltaIdr,
+          reason: data.reason,
+        },
+      });
+    }
+
+    const nextBal = Number(rpcRes.balance_after_idr ?? 0);
+    return {
+      ok: true as const,
+      balanceAfterIdr: nextBal,
+      message: `Saldo member diperbarui menjadi Rp${nextBal.toLocaleString("id-ID")}.`,
+    };
+  });
+
+/** Riwayat mutasi ledger & top-up QRIS dompet member untuk panel Admin NataGamestore. */
+export const listNataMemberWalletActivityFn = createServerFn({ method: "GET" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        memberId: z.string().uuid().optional(),
+      })
+      .strict()
+      .parse(input ?? {}),
+  )
+  .handler(async ({ data }) => {
+    const [{ supabaseAdmin }, auth] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("./auth.server"),
+    ]);
+    await auth.requireNataPermission("community");
+    const sb = supabaseAdmin as any;
+
+    let ledgerQ = sb
+      .from("nata_member_wallet_ledger")
+      .select("id, member_id, entry_type, amount_idr, balance_before_idr, balance_after_idr, note, created_at")
+      .order("created_at", { ascending: false })
+      .limit(30);
+    let topupsQ = sb
+      .from("nata_member_topups")
+      .select("id, member_id, topup_number, base_amount_idr, unique_code, payable_amount_idr, status, paid_at, created_at")
+      .order("created_at", { ascending: false })
+      .limit(20);
+
+    if (data.memberId) {
+      ledgerQ = ledgerQ.eq("member_id", data.memberId);
+      topupsQ = topupsQ.eq("member_id", data.memberId);
+    }
+
+    const [ledgerRes, topupsRes] = await Promise.all([
+      ledgerQ.then((r: any) => r).catch(() => ({ data: [] })),
+      topupsQ.then((r: any) => r).catch(() => ({ data: [] })),
+    ]);
+
+    const ledger: Array<{
+      id: string;
+      member_id: string;
+      entry_type: string;
+      amount_idr: number;
+      balance_before_idr: number;
+      balance_after_idr: number;
+      note: string;
+      created_at: string;
+    }> = (ledgerRes?.data ?? []).map((row: any) => ({
+      id: String(row.id),
+      member_id: String(row.member_id),
+      entry_type: String(row.entry_type),
+      amount_idr: Number(row.amount_idr ?? 0),
+      balance_before_idr: Number(row.balance_before_idr ?? 0),
+      balance_after_idr: Number(row.balance_after_idr ?? 0),
+      note: String(row.note ?? ""),
+      created_at: String(row.created_at),
+    }));
+
+    const topups: Array<{
+      id: string;
+      member_id: string;
+      topup_number: string;
+      base_amount_idr: number;
+      unique_code: number;
+      payable_amount_idr: number;
+      status: string;
+      paid_at: string | null;
+      created_at: string;
+    }> = (topupsRes?.data ?? []).map((row: any) => ({
+      id: String(row.id),
+      member_id: String(row.member_id),
+      topup_number: String(row.topup_number),
+      base_amount_idr: Number(row.base_amount_idr ?? 0),
+      unique_code: Number(row.unique_code ?? 0),
+      payable_amount_idr: Number(row.payable_amount_idr ?? 0),
+      status: String(row.status),
+      paid_at: typeof row.paid_at === "string" ? row.paid_at : null,
+      created_at: String(row.created_at),
+    }));
+
+    return {
+      ok: true as const,
+      ledger,
+      topups,
+    };
   });
 
 /* -------------------------------------------------------------------------- */

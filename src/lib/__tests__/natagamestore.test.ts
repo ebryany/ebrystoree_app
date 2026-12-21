@@ -378,4 +378,63 @@ describe("NataGamestore SQL migration & UI Anti-Slop invariants", () => {
     expect(sysView).toContain('sandbox=""');
     expect(sysView).not.toContain("dangerouslySetInnerHTML");
   });
+
+  it("OWASP Saldo Member NataGamestore: migrasi atomik, anti-double-spend, anti-replay & kontrol admin", () => {
+    const sqlWallet = readFileSync(
+      "supabase/migrations/20261221200000_natagamestore_member_wallet.sql",
+      "utf8",
+    );
+
+    // 1. Fail-closed RLS & least privilege + constraint saldo non-negatif & ledger seimbang
+    expect(sqlWallet).toContain("ENABLE ROW LEVEL SECURITY");
+    expect(sqlWallet).toContain("FORCE ROW LEVEL SECURITY");
+    expect(sqlWallet).toContain("REVOKE ALL ON TABLE");
+    expect(sqlWallet).toContain("nata_members_balance_non_negative_chk");
+    expect(sqlWallet).toContain("balance_after_idr = balance_before_idr + amount_idr");
+    expect(sqlWallet).not.toMatch(/ADD CONSTRAINT IF NOT EXISTS/i);
+
+    // 2. Partial unique indexes mencegah double-debit, double-refund & double-topup
+    expect(sqlWallet).toContain("idx_nata_wallet_ledger_order_debit_once");
+    expect(sqlWallet).toContain("idx_nata_wallet_ledger_order_refund_once");
+    expect(sqlWallet).toContain("idx_nata_wallet_ledger_topup_credit_once");
+
+    // 3. Semua 7 RPC atomik memakai SECURITY DEFINER + SET search_path = '' + FOR UPDATE + REVOKE
+    for (const fn of [
+      "nata_allocate_qris_reservation",
+      "nata_claim_qris_payment",
+      "nata_allocate_member_topup_qris",
+      "nata_claim_member_topup_qris",
+      "nata_pay_order_with_balance",
+      "nata_refund_order_to_member_balance",
+      "nata_admin_adjust_member_balance",
+    ]) {
+      expect(sqlWallet).toContain(`CREATE OR REPLACE FUNCTION public.${fn}`);
+      expect(sqlWallet).toContain(`REVOKE ALL ON FUNCTION public.${fn}`);
+    }
+    expect(sqlWallet).toContain("SET search_path = ''");
+    expect(sqlWallet).toContain("INSUFFICIENT_BALANCE");
+    expect(sqlWallet).toContain("MUTATION_ALREADY_USED");
+    expect(sqlWallet).toContain("TOPUP_NOT_PENDING");
+    expect(sqlWallet).toContain("pg_advisory_xact_lock(hashtext('nata_qris_mut_alloc:v1'))");
+
+    // 4. Server functions: fail-closed member auth, anti-IDOR topup check, auto-refund Digiflazz, RBAC finance admin
+    const storefrontSrc = readFileSync("src/lib/natagamestore/storefront.functions.ts", "utf8");
+    expect(storefrontSrc).toContain('paymentMethod: z.enum(["qris", "balance"])');
+    expect(storefrontSrc).toContain("nata_pay_order_with_balance");
+    expect(storefrontSrc).toContain("dispatchNataOrderToDigiflazz");
+    expect(storefrontSrc).toContain('.eq("member_id", member.id)');
+
+    const dfzSrc = readFileSync("src/lib/natagamestore/digiflazz.server.ts", "utf8");
+    expect(dfzSrc).toContain("nata_refund_order_to_member_balance");
+
+    const adminOpsSrc = readFileSync("src/lib/natagamestore/admin-suite-ops.functions.ts", "utf8");
+    expect(adminOpsSrc).toContain("adjustNataMemberBalanceFn");
+    expect(adminOpsSrc).toContain('requireNataPermission("finance")');
+    expect(adminOpsSrc).toContain("nata_admin_adjust_member_balance");
+    expect(adminOpsSrc).toContain("nata.member.balance_credit");
+
+    const reconcileSrc = readFileSync("src/routes/api/public/jobs/nata-reconcile.ts", "utf8");
+    expect(reconcileSrc).toContain("nata_member_topups");
+    expect(reconcileSrc).toContain("checkAndSettleNataMemberTopupQris");
+  });
 });

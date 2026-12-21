@@ -1,29 +1,45 @@
 import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import QRCode from "qrcode";
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
+  Clock,
+  Copy,
   Crown,
+  History,
   Loader2,
   LogOut,
   Pause,
   Phone,
   Play,
+  Plus,
+  QrCode,
   Receipt,
+  RefreshCw,
   ShieldCheck,
   User,
+  Wallet,
   X,
 } from "@/components/icons/lucide-compat";
 import {
+  checkNataMemberTopupStatusFn,
+  createNataMemberTopupFn,
+  getNataMemberWalletFn,
   loginNataMemberFn,
   logoutNataMemberFn,
   registerNataMemberFn,
 } from "@/lib/natagamestore/storefront.functions";
 import {
   formatIdr,
+  NATA_TOPUP_PRESET_AMOUNTS,
   resolveNataHref,
   type NataGuestOrderView,
   type NataLang,
   type NataMemberSessionUser,
+  type NataMemberTopupItem,
+  type NataWalletLedgerItem,
 } from "@/lib/natagamestore/types";
 
 interface BenefitSlide {
@@ -197,6 +213,136 @@ export function NataMemberAuthPanel({
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  // State Dompet Saldo & Top-Up QRIS Member
+  const qc = useQueryClient();
+  const [memberTab, setMemberTab] = useState<"orders" | "wallet">("orders");
+  const [showTopupForm, setShowTopupForm] = useState(false);
+  const [topupAmountInput, setTopupAmountInput] = useState("25000");
+  const [topupLoading, setTopupLoading] = useState(false);
+  const [topupError, setTopupError] = useState<string | null>(null);
+  const [activeTopup, setActiveTopup] = useState<NataMemberTopupItem | null>(null);
+  const [topupQrUrl, setTopupQrUrl] = useState<string | null>(null);
+  const [checkingTopup, setCheckingTopup] = useState(false);
+  const [copiedTopupAmt, setCopiedTopupAmt] = useState(false);
+
+  const walletQ = useQuery({
+    queryKey: ["nata-member-wallet", member?.id],
+    queryFn: () => getNataMemberWalletFn(),
+    enabled: Boolean(member),
+    staleTime: 20_000,
+  });
+
+  const liveBalanceIdr =
+    walletQ.data?.authenticated ? walletQ.data.balanceIdr : member?.balanceIdr ?? 0;
+  const walletLedger: NataWalletLedgerItem[] =
+    walletQ.data?.authenticated ? walletQ.data.ledger : [];
+
+  // Sinkronkan tagihan top-up pending terbaru jika user baru membuka ulang modal
+  useEffect(() => {
+    if (!walletQ.data?.authenticated || activeTopup) return;
+    const pending = walletQ.data.topups.find(
+      (t) => t.status === "pending" && Date.parse(t.expires_at) > Date.now() && t.qr_payload,
+    );
+    if (pending) {
+      setActiveTopup(pending);
+    }
+  }, [walletQ.data, activeTopup]);
+
+  // Render QRIS dinamis client-side untuk tagihan top-up saldo aktif
+  useEffect(() => {
+    if (!activeTopup?.qr_payload || activeTopup.status !== "pending") {
+      setTopupQrUrl(null);
+      return;
+    }
+    let alive = true;
+    void QRCode.toDataURL(activeTopup.qr_payload, {
+      width: 240,
+      margin: 2,
+      errorCorrectionLevel: "M",
+      color: { dark: "#0B0E14", light: "#FFFFFF" },
+    })
+      .then((url) => {
+        if (alive) setTopupQrUrl(url);
+      })
+      .catch(() => {
+        if (alive) setTopupQrUrl(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [activeTopup?.qr_payload, activeTopup?.status]);
+
+  // Auto-poll status pembayaran top-up QRIS tiap 8 detik
+  useEffect(() => {
+    if (!activeTopup || activeTopup.status !== "pending") return;
+    const timer = window.setInterval(() => {
+      void handleCheckTopupStatus(activeTopup.id, true);
+    }, 8_000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTopup?.id, activeTopup?.status]);
+
+  const handleCreateTopup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const numeric = Number.parseInt(topupAmountInput.replace(/[^0-9]/g, ""), 10) || 0;
+    const minTopup = walletQ.data?.authenticated ? walletQ.data.qrisMinTopup : 5000;
+    const maxTopup = walletQ.data?.authenticated ? walletQ.data.qrisMaxTopup : 500_000;
+    if (numeric < minTopup || numeric > maxTopup) {
+      setTopupError(
+        `Nominal isi saldo harus antara ${formatIdr(minTopup)} sampai ${formatIdr(maxTopup)}.`,
+      );
+      return;
+    }
+    setTopupLoading(true);
+    setTopupError(null);
+    try {
+      const idemKey =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? `ntup_${crypto.randomUUID().replace(/-/g, "").slice(0, 24)}`
+          : `ntup_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+      const res = await createNataMemberTopupFn({
+        data: { amountIdr: numeric, idempotencyKey: idemKey },
+      });
+      if (!res.ok) {
+        setTopupError(res.error);
+        return;
+      }
+      setActiveTopup(res.topup);
+      setShowTopupForm(true);
+      await qc.invalidateQueries({ queryKey: ["nata-member-wallet"] });
+    } catch {
+      setTopupError("Gagal membuat QRIS isi saldo. Coba lagi.");
+    } finally {
+      setTopupLoading(false);
+    }
+  };
+
+  const handleCheckTopupStatus = async (topupId: string, silent = false) => {
+    if (!silent) setCheckingTopup(true);
+    try {
+      const res = await checkNataMemberTopupStatusFn({ data: { topupId } });
+      if (!res.ok) {
+        if (!silent) setTopupError(res.error);
+        return;
+      }
+      if (res.paid) {
+        setActiveTopup(null);
+        setShowTopupForm(false);
+        setSuccessMsg(
+          `Saldo berhasil masuk! Saldo Anda sekarang ${formatIdr(res.balanceIdr)}.`,
+        );
+        await qc.invalidateQueries({ queryKey: ["nata-member-wallet"] });
+        onAuthChanged();
+      } else if (res.status === "expired") {
+        setActiveTopup(null);
+        setTopupError("QRIS isi saldo sudah kedaluwarsa. Buat tagihan baru.");
+        await qc.invalidateQueries({ queryKey: ["nata-member-wallet"] });
+      }
+    } finally {
+      if (!silent) setCheckingTopup(false);
+    }
+  };
 
   useEffect(() => {
     if (!active || paused) return;
@@ -383,7 +529,7 @@ export function NataMemberAuthPanel({
               <div className="min-w-0">
                 <HeadingTag
                   id="nata-member-modal-heading"
-                  className="truncate text-lg font-bold text-white"
+                  className="truncate text-lg font-bold text-[var(--nata-text)]"
                 >
                   {member.displayName}
                 </HeadingTag>
@@ -391,54 +537,319 @@ export function NataMemberAuthPanel({
               </div>
             </div>
 
-            <div className="flex items-center justify-between rounded-xl border border-[var(--nata-border-strong)] bg-[var(--nata-surface-2)] px-4 py-3.5">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--nata-muted)]">
-                  Saldo Nata Poin
-                </p>
-                <p className="nata-num mt-0.5 text-xl font-extrabold text-[var(--nata-gold-text)]">
-                  {member.points.toLocaleString("id-ID")} Poin
+            {/* Kartu Dompet Saldo + Nata Poin */}
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="flex flex-col justify-between rounded-xl border border-[var(--nata-border-strong)] bg-[var(--nata-surface-2)] px-4 py-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--nata-muted)]">
+                      Saldo Dompet
+                    </p>
+                    <p className="nata-num mt-0.5 text-xl font-extrabold text-[var(--nata-text)]">
+                      {formatIdr(liveBalanceIdr)}
+                    </p>
+                  </div>
+                  <Wallet className="h-5 w-5 shrink-0 text-[var(--nata-gold-text)]" />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowTopupForm((v) => !v);
+                    setTopupError(null);
+                  }}
+                  className="mt-3 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--nata-accent)] px-3 text-xs font-bold text-[var(--nata-accent-ink)] transition-opacity hover:opacity-90"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {showTopupForm ? "Tutup Isi Saldo" : "Isi Saldo QRIS"}
+                </button>
+              </div>
+
+              <div className="flex flex-col justify-between rounded-xl border border-[var(--nata-border-strong)] bg-[var(--nata-surface-2)] px-4 py-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--nata-muted)]">
+                      Saldo Nata Poin
+                    </p>
+                    <p className="nata-num mt-0.5 text-xl font-extrabold text-[var(--nata-gold-text)]">
+                      {member.points.toLocaleString("id-ID")} Poin
+                    </p>
+                  </div>
+                  <Crown className="h-5 w-5 shrink-0 text-[var(--nata-gold-text)]" />
+                </div>
+                <p className="mt-3 text-[11px] text-[var(--nata-muted)]">
+                  Order pakai Saldo 0% biaya admin dan auto-refund jika gagal.
                 </p>
               </div>
-              <Crown className="h-6 w-6 text-[var(--nata-gold-text)]" />
             </div>
 
+            {successMsg ? (
+              <div className="flex items-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-semibold text-emerald-300">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>{successMsg}</span>
+              </div>
+            ) : null}
+
+            {/* Panel Isi Saldo Member via QRIS Otomatis */}
+            {showTopupForm || activeTopup ? (
+              <div className="rounded-xl border border-[var(--nata-border-strong)] bg-[var(--nata-bg)] p-4 space-y-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <QrCode className="h-4 w-4 text-[var(--nata-accent)]" />
+                    <h3 className="text-xs font-bold text-[var(--nata-text)]">
+                      Isi Saldo Member via QRIS Otomatis
+                    </h3>
+                  </div>
+                  {activeTopup ? (
+                    <span className="nata-mono text-[11px] font-bold text-[var(--nata-gold-text)]">
+                      {activeTopup.topup_number}
+                    </span>
+                  ) : null}
+                </div>
+
+                {activeTopup && activeTopup.status === "pending" ? (
+                  <div className="space-y-3">
+                    <div className="flex flex-col items-center rounded-xl bg-white p-3">
+                      {topupQrUrl ? (
+                        <img
+                          src={topupQrUrl}
+                          alt={`QRIS Isi Saldo ${activeTopup.topup_number}`}
+                          className="h-44 w-44 object-contain"
+                        />
+                      ) : (
+                        <div className="flex h-44 w-44 items-center justify-center text-xs text-slate-500">
+                          Menyiapkan QRIS...
+                        </div>
+                      )}
+                      <span className="mt-1.5 text-[10px] font-bold text-slate-700">
+                        Scan QRIS dari DANA / GoPay / OVO / ShopeePay / M-Banking
+                      </span>
+                    </div>
+
+                    <div className="rounded-lg border border-[var(--nata-border-strong)] bg-[var(--nata-surface)] p-3">
+                      <p className="text-[11px] text-[var(--nata-muted)]">
+                        Transfer Nominal Tepat (Saldo masuk {formatIdr(activeTopup.base_amount_idr)} + kode unik +{activeTopup.unique_code})
+                      </p>
+                      <div className="mt-1 flex items-center justify-between gap-2">
+                        <span className="nata-mono text-lg font-extrabold text-[var(--nata-accent)]">
+                          {formatIdr(activeTopup.payable_amount_idr)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await navigator.clipboard.writeText(String(activeTopup.payable_amount_idr));
+                              setCopiedTopupAmt(true);
+                              window.setTimeout(() => setCopiedTopupAmt(false), 1800);
+                            } catch {
+                              // Abaikan
+                            }
+                          }}
+                          className="nata-btn-secondary !py-1 !px-2.5 !text-[11px]"
+                        >
+                          {copiedTopupAmt ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                          {copiedTopupAmt ? "Disalin" : "Salin"}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={checkingTopup}
+                        onClick={() => void handleCheckTopupStatus(activeTopup.id)}
+                        className="nata-btn-primary flex-1 !py-2 !text-xs"
+                      >
+                        {checkingTopup ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <RefreshCw className="h-3.5 w-3.5" />
+                        )}
+                        Cek Status Pembayaran
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTopup(null)}
+                        className="nata-btn-secondary !py-2 !text-xs"
+                      >
+                        Ubah Nominal
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <form onSubmit={handleCreateTopup} className="space-y-3">
+                    <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
+                      {NATA_TOPUP_PRESET_AMOUNTS.map((amt) => {
+                        const selected = topupAmountInput === String(amt);
+                        return (
+                          <button
+                            key={amt}
+                            type="button"
+                            onClick={() => {
+                              setTopupAmountInput(String(amt));
+                              setTopupError(null);
+                            }}
+                            className={`nata-num rounded-lg border py-1.5 text-[11px] font-bold transition-colors ${
+                              selected
+                                ? "border-[var(--nata-accent)] bg-[var(--nata-accent-soft)] text-[var(--nata-accent-soft-ink)]"
+                                : "border-[var(--nata-border)] bg-[var(--nata-surface)] text-[var(--nata-text)] hover:border-[var(--nata-border-strong)]"
+                            }`}
+                          >
+                            {amt / 1000}rb
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={topupAmountInput}
+                        onChange={(e) => {
+                          setTopupAmountInput(e.target.value.replace(/[^0-9]/g, ""));
+                          setTopupError(null);
+                        }}
+                        placeholder="Nominal minimal 5000"
+                        aria-label="Nominal isi saldo rupiah"
+                        className="nata-input nata-mono !py-2 !text-xs"
+                      />
+                      <button
+                        type="submit"
+                        disabled={topupLoading}
+                        className="nata-btn-primary shrink-0 !py-2 !px-4 !text-xs"
+                      >
+                        {topupLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Buat QRIS"}
+                      </button>
+                    </div>
+
+                    {topupError ? (
+                      <p className="flex items-center gap-1.5 text-xs text-rose-400">
+                        <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                        <span>{topupError}</span>
+                      </p>
+                    ) : (
+                      <p className="flex items-center gap-1.5 text-[11px] text-[var(--nata-muted)]">
+                        <Clock className="h-3 w-3 shrink-0" />
+                        <span>Saldo masuk otomatis dalam 8-15 detik setelah QRIS dibayar.</span>
+                      </p>
+                    )}
+                  </form>
+                )}
+              </div>
+            ) : null}
+
+            {/* Tab Riwayat Transaksi vs Mutasi Saldo */}
             <div>
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--nata-muted)]">
-                  {lang === "en" ? "Recent Transactions" : "Riwayat Transaksi Terbaru"}
-                </h3>
+              <div className="flex items-center justify-between gap-2">
+                <div className="inline-flex rounded-lg border border-[var(--nata-border)] bg-[var(--nata-bg)] p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setMemberTab("orders")}
+                    className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                      memberTab === "orders"
+                        ? "bg-[var(--nata-surface-2)] text-[var(--nata-text)]"
+                        : "text-[var(--nata-muted)]"
+                    }`}
+                  >
+                    Transaksi ({recentOrders.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMemberTab("wallet")}
+                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                      memberTab === "wallet"
+                        ? "bg-[var(--nata-surface-2)] text-[var(--nata-text)]"
+                        : "text-[var(--nata-muted)]"
+                    }`}
+                  >
+                    <History className="h-3 w-3" />
+                    Mutasi Saldo ({walletLedger.length})
+                  </button>
+                </div>
                 <a
                   href={resolveNataHref("/lacak")}
-                  className="text-xs font-semibold text-white hover:underline"
+                  className="text-xs font-semibold text-[var(--nata-text)] hover:underline"
                 >
                   {lang === "en" ? "Track Invoice" : "Lacak Invoice"}
                 </a>
               </div>
-              {recentOrders.length === 0 ? (
+
+              {memberTab === "orders" ? (
+                recentOrders.length === 0 ? (
+                  <p className="mt-2.5 rounded-xl border border-[var(--nata-border)] bg-[var(--nata-bg)] p-4 text-xs text-[var(--nata-muted)]">
+                    {lang === "en"
+                      ? "No orders tied to your WhatsApp number yet."
+                      : "Belum ada transaksi menggunakan nomor WhatsApp ini."}
+                  </p>
+                ) : (
+                  <ul className="mt-2.5 max-h-52 divide-y divide-[var(--nata-border)] overflow-y-auto rounded-xl border border-[var(--nata-border)] bg-[var(--nata-bg)]">
+                    {recentOrders.map((ord) => (
+                      <li key={ord.invoice_number} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
+                        <div className="min-w-0">
+                          <a
+                            href={resolveNataHref(`/invoice/${ord.invoice_number}`)}
+                            className="block truncate font-semibold text-[var(--nata-text)] hover:underline"
+                          >
+                            {ord.product_name}
+                          </a>
+                          <p className="nata-mono text-[11px] text-[var(--nata-subtle)]">
+                            {ord.invoice_number}
+                            {ord.payment_provider === "nata_member_balance" ? " · Saldo" : " · QRIS"}
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="nata-num font-bold text-[var(--nata-gold-text)]">
+                            {formatIdr(ord.payable_amount_idr)}
+                          </p>
+                          <p className="text-[10px] uppercase text-[var(--nata-muted)]">
+                            {ord.fulfillment_status === "succeeded"
+                              ? "Sukses"
+                              : ord.fulfillment_status === "refunded"
+                                ? "Refund Saldo"
+                                : ord.payment_status}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              ) : walletLedger.length === 0 ? (
                 <p className="mt-2.5 rounded-xl border border-[var(--nata-border)] bg-[var(--nata-bg)] p-4 text-xs text-[var(--nata-muted)]">
-                  {lang === "en"
-                    ? "No orders tied to your WhatsApp number yet."
-                    : "Belum ada transaksi menggunakan nomor WhatsApp ini."}
+                  Belum ada mutasi saldo. Klik tombol Isi Saldo QRIS di atas untuk mulai bertransaksi instan tanpa kode unik.
                 </p>
               ) : (
-                <ul className="mt-2.5 divide-y divide-[var(--nata-border)] rounded-xl border border-[var(--nata-border)] bg-[var(--nata-bg)]">
-                  {recentOrders.map((ord) => (
-                    <li key={ord.invoice_number} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
-                      <div className="min-w-0">
-                        <p className="truncate font-semibold text-white">{ord.product_name}</p>
-                        <p className="nata-mono text-[11px] text-[var(--nata-subtle)]">{ord.invoice_number}</p>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <p className="nata-num font-bold text-[var(--nata-gold-text)]">
-                          {formatIdr(ord.payable_amount_idr)}
-                        </p>
-                        <p className="text-[10px] uppercase text-[var(--nata-muted)]">
-                          {ord.fulfillment_status === "succeeded" ? "Sukses" : ord.payment_status}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
+                <ul className="mt-2.5 max-h-52 divide-y divide-[var(--nata-border)] overflow-y-auto rounded-xl border border-[var(--nata-border)] bg-[var(--nata-bg)]">
+                  {walletLedger.map((entry) => {
+                    const isCredit = entry.amount_idr > 0;
+                    return (
+                      <li key={entry.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-[var(--nata-text)]">
+                            {entry.note || entry.entry_type}
+                          </p>
+                          <p className="text-[10.5px] text-[var(--nata-muted)]">
+                            {new Date(entry.created_at).toLocaleString("id-ID", {
+                              dateStyle: "short",
+                              timeStyle: "short",
+                            })}
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p
+                            className={`nata-num font-bold ${
+                              isCredit ? "text-emerald-400" : "text-rose-400"
+                            }`}
+                          >
+                            {isCredit ? "+" : "-"}
+                            {formatIdr(Math.abs(entry.amount_idr))}
+                          </p>
+                          <p className="nata-num text-[10px] text-[var(--nata-muted)]">
+                            Sisa {formatIdr(entry.balance_after_idr)}
+                          </p>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>

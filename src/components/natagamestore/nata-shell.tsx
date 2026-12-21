@@ -22,12 +22,14 @@ import {
   Sun,
   Ticket,
   User,
+  Wallet,
   X,
 } from "@/components/icons/lucide-compat";
 import { safeExternalHref } from "@/lib/utils";
 import { getNataMemberState } from "@/lib/natagamestore/storefront.functions";
 import {
   DEFAULT_NATA_BRAND_SETTINGS,
+  formatIdr,
   normalizeWhatsappNumber,
   resolveNataHref,
   type NataBrandSettings,
@@ -517,16 +519,20 @@ export function NataShell({
                   ) : null}
                 </div>
 
-                {/* Desktop (>=1024px): buka pop-up Benefit Member */}
+                {/* Desktop (>=1024px): buka pop-up Benefit Member & Dompet Saldo */}
                 <button
                   type="button"
                   onClick={() => setMemberModalOpen(true)}
                   className="hidden h-9 items-center gap-2 rounded-xl border border-[var(--nata-border-strong)] bg-[var(--nata-surface)] px-3.5 text-xs font-semibold text-[var(--nata-text)] transition-colors hover:bg-[var(--nata-surface-2)] lg:inline-flex"
                 >
-                  <User className="h-3.5 w-3.5 text-[var(--nata-accent)]" aria-hidden="true" />
-                  <span>
+                  {member ? (
+                    <Wallet className="h-3.5 w-3.5 text-[var(--nata-gold-text)]" aria-hidden="true" />
+                  ) : (
+                    <User className="h-3.5 w-3.5 text-[var(--nata-accent)]" aria-hidden="true" />
+                  )}
+                  <span className="nata-num">
                     {member
-                      ? `${member.displayName.slice(0, 10)} · ${member.points}p`
+                      ? `${member.displayName.slice(0, 10)} · ${formatIdr(member.balanceIdr)}`
                       : lang === "en"
                         ? "Member"
                         : "Benefit member"}
@@ -536,10 +542,19 @@ export function NataShell({
                 {/* Mobile (<1024px): navigasi langsung ke halaman penuh /masuk (TANPA pop-up) */}
                 <a
                   href={loginHref}
-                  aria-label={member ? "Profil Member" : "Masuk Member"}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--nata-border-strong)] bg-[var(--nata-surface)] text-[var(--nata-text)] lg:hidden"
+                  aria-label={member ? `Profil Member · Saldo ${formatIdr(member.balanceIdr)}` : "Masuk Member"}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--nata-border-strong)] bg-[var(--nata-surface)] px-2.5 text-xs font-semibold text-[var(--nata-text)] lg:hidden"
                 >
-                  <User className="h-4 w-4" aria-hidden="true" />
+                  {member ? (
+                    <>
+                      <Wallet className="h-3.5 w-3.5 text-[var(--nata-gold-text)]" aria-hidden="true" />
+                      <span className="nata-num max-w-[78px] truncate text-[11px] font-bold">
+                        {formatIdr(member.balanceIdr)}
+                      </span>
+                    </>
+                  ) : (
+                    <User className="h-4 w-4" aria-hidden="true" />
+                  )}
                 </a>
               </div>
             </div>

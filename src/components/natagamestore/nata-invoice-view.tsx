@@ -426,6 +426,14 @@ export function NataInvoiceView({
                 <div className="mt-6 rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 text-sm text-amber-200">
                   Pembayaran Anda telah terkonfirmasi. Server sedang mengirimkan item ke akun tujuan secara otomatis (halaman ini diperbarui otomatis).
                 </div>
+              ) : order.fulfillment_status === "refunded" &&
+                order.payment_provider === "nata_member_balance" ? (
+                <div className="mt-6 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-4 text-xs text-emerald-200">
+                  Transaksi gagal diproses oleh server penyedia. Dana sebesar{" "}
+                  <strong className="nata-num">{formatIdr(order.payable_amount_idr)}</strong> telah
+                  dikembalikan otomatis ke Saldo Member NataGamestore Anda.
+                  {order.provider_message ? ` (${order.provider_message})` : ""}
+                </div>
               ) : isFailed && order.provider_message ? (
                 <div className="mt-6 rounded-xl border border-rose-500/35 bg-rose-500/10 p-4 text-xs text-rose-200">
                   Keterangan sistem: {order.provider_message}
@@ -463,6 +471,14 @@ export function NataInvoiceView({
                   <dd className="nata-mono text-[var(--nata-text)]">{order.guest_whatsapp_masked}</dd>
                 </div>
                 <div className="flex justify-between gap-4 py-2.5">
+                  <dt className="text-[var(--nata-muted)]">Metode Pembayaran</dt>
+                  <dd className="font-semibold text-[var(--nata-text)] text-right">
+                    {order.payment_provider === "nata_member_balance"
+                      ? "Saldo Member NataGamestore"
+                      : order.payment_issuer || "QRIS Otomatis"}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4 py-2.5">
                   <dt className="text-[var(--nata-muted)]">Harga Item</dt>
                   <dd className="nata-num text-[var(--nata-text)]">{formatIdr(order.base_price_idr)}</dd>
                 </div>
@@ -472,10 +488,12 @@ export function NataInvoiceView({
                     <dd className="nata-num">-{formatIdr(order.discount_idr)}</dd>
                   </div>
                 ) : null}
-                <div className="flex justify-between gap-4 py-2.5">
-                  <dt className="text-[var(--nata-muted)]">Kode Unik Verifikasi</dt>
-                  <dd className="nata-num text-[var(--nata-text)]">+{order.unique_code}</dd>
-                </div>
+                {order.payment_provider !== "nata_member_balance" ? (
+                  <div className="flex justify-between gap-4 py-2.5">
+                    <dt className="text-[var(--nata-muted)]">Kode Unik Verifikasi</dt>
+                    <dd className="nata-num text-[var(--nata-text)]">+{order.unique_code}</dd>
+                  </div>
+                ) : null}
                 <div className="flex justify-between gap-4 py-3 font-bold">
                   <dt className="text-[var(--nata-text)]">Total Dibayar</dt>
                   <dd className="nata-num text-base text-[var(--nata-accent)]">

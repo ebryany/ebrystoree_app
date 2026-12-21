@@ -475,7 +475,25 @@ export async function dispatchNataOrderToDigiflazz(orderId: string): Promise<{
       })
       .eq("id", orderId);
 
-    return { ok: true, status: nextFulfillment, sn, message: res.message };
+    // Auto-refund penuh ke Saldo Member secara atomik & idempoten bila transaksi provider gagal permanen
+    let finalFulfillment = nextFulfillment;
+    if (nextFulfillment === "failed") {
+      try {
+        const { data: refRes } = await sb().rpc("nata_refund_order_to_member_balance", {
+          _order_id: orderId,
+          _reason: typeof res.message === "string" && res.message.trim()
+            ? `Gagal provider (${res.message.slice(0, 120)})`
+            : "Transaksi gagal dari server provider",
+        });
+        if (refRes?.ok) {
+          finalFulfillment = "refunded";
+        }
+      } catch {
+        // Biarkan status failed agar admin dapat meninjau di antrean
+      }
+    }
+
+    return { ok: true, status: finalFulfillment, sn, message: res.message };
   } catch (err) {
     // Error jaringan / timeout -> tandai pending agar rekonsiliasi mengecek ulang dengan ref_id yang sama
     await sb()
@@ -551,6 +569,19 @@ export async function pollNataPendingDigiflazzOrder(orderId: string): Promise<vo
         updated_at: new Date().toISOString(),
       })
       .eq("id", orderId);
+
+    if (nextFulfillment === "failed") {
+      try {
+        await sb().rpc("nata_refund_order_to_member_balance", {
+          _order_id: orderId,
+          _reason: typeof res.message === "string" && res.message.trim()
+            ? `Gagal provider (${res.message.slice(0, 120)})`
+            : "Transaksi gagal dari server provider",
+        });
+      } catch {
+        // Tetap aman: admin dapat meninjau di antrean gagal
+      }
+    }
   } catch {
     // Biarkan pending untuk siklus berikutnya
   }

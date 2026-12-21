@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   ArrowLeft,
@@ -8,9 +8,11 @@ import {
   Clock,
   HelpCircle,
   Loader2,
+  Plus,
   QrCode,
   ShieldCheck,
   Tag,
+  Wallet,
   Zap,
 } from "@/components/icons/lucide-compat";
 import {
@@ -25,6 +27,7 @@ import {
   isValidIndonesianWhatsapp,
   resolveNataHref,
   saveLocalNataOrder,
+  type NataPaymentMethod,
   type NataPublicSku,
 } from "@/lib/natagamestore/types";
 import { detectIndonesianCarrier, matchesDetectedCarrier } from "@/lib/terasppob";
@@ -33,7 +36,7 @@ import {
   NataItemCurrencyIcon,
   resolvePpobBrandIcon,
 } from "./nata-game-artwork";
-import { NataNativeDialog, NataShell } from "./nata-shell";
+import { NataNativeDialog, NataShell, useNataShell } from "./nata-shell";
 
 function createIdempotencyKey(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -54,10 +57,40 @@ function availabilityLabel(sku: NataPublicSku): string | null {
 }
 
 export function NataTopupView({ slug, initialSku }: { slug: string; initialSku?: string }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ["nata-game-detail", slug],
+    queryFn: () => getNataGameDetail({ data: { slug } }),
+    staleTime: 25_000,
+  });
+
+  return (
+    <NataShell brand={data?.brand}>
+      <NataTopupCheckoutBody
+        initialSku={initialSku}
+        data={data}
+        isLoading={isLoading}
+      />
+    </NataShell>
+  );
+}
+
+function NataTopupCheckoutBody({
+  initialSku,
+  data,
+  isLoading,
+}: {
+  initialSku?: string;
+  data: Awaited<ReturnType<typeof getNataGameDetail>> | undefined;
+  isLoading: boolean;
+}) {
+  const qc = useQueryClient();
+  const { member, openMemberModal } = useNataShell();
+
   const [userId, setUserId] = useState("");
   const [zoneId, setZoneId] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
   const [email, setEmail] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<NataPaymentMethod>("qris");
   const [selectedSkuCode, setSelectedSkuCode] = useState<string | null>(initialSku ?? null);
   const [voucherInput, setVoucherInput] = useState("");
   const [appliedVoucher, setAppliedVoucher] = useState<{
@@ -78,11 +111,14 @@ export function NataTopupView({ slug, initialSku }: { slug: string; initialSku?:
   const [idempotencyKey, setIdempotencyKey] = useState(() => createIdempotencyKey());
   const [activeSubGroup, setActiveSubGroup] = useState<string>("all");
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["nata-game-detail", slug],
-    queryFn: () => getNataGameDetail({ data: { slug } }),
-    staleTime: 25_000,
-  });
+  // Auto-isi kontak WhatsApp & Email dari profil Member saat login agar order pakai saldo instan
+  useEffect(() => {
+    if (!member) return;
+    setWhatsapp((prev) => (prev.trim() ? prev : member.whatsapp));
+    if (member.email) {
+      setEmail((prev) => (prev.trim() ? prev : member.email ?? ""));
+    }
+  }, [member]);
 
   const game = data?.found ? data.game : null;
   const allSkus = data?.found ? data.skus : [];
@@ -136,12 +172,23 @@ export function NataTopupView({ slug, initialSku }: { slug: string; initialSku?:
     : 0;
   const discountIdr = appliedVoucher ? Math.min(appliedVoucher.discountIdr, Math.max(0, effectivePrice - 1000)) : 0;
   const afterDiscount = Math.max(0, effectivePrice - discountIdr);
+  const isBalanceMethod = paymentMethod === "balance";
+  const memberBalanceIdr = member?.balanceIdr ?? 0;
+  const balanceSufficient = Boolean(member && selectedSku && memberBalanceIdr >= afterDiscount);
+  const balanceShortfall = selectedSku ? Math.max(0, afterDiscount - memberBalanceIdr) : 0;
   const adminFeeIdr =
-    data?.found && selectedSku
+    !isBalanceMethod && data?.found && selectedSku
       ? (data.qrisAdminFeeFlat || 0) +
         (data.qrisAdminFeePercent > 0 ? Math.ceil((afterDiscount * data.qrisAdminFeePercent) / 100) : 0)
       : 0;
   const estimatedTotal = afterDiscount + adminFeeIdr;
+  const canSubmitOrder = Boolean(
+    !submitting &&
+      selectedSku &&
+      data?.found &&
+      !data.depositBlocked &&
+      (isBalanceMethod ? balanceSufficient : data.qrisReady),
+  );
 
   const handleCheckPln = async () => {
     const clean = userId.replace(/[^0-9]/g, "");
@@ -211,6 +258,20 @@ export function NataTopupView({ slug, initialSku }: { slug: string; initialSku?:
       return;
     }
 
+    if (isBalanceMethod) {
+      if (!member) {
+        setSubmitError("Silakan masuk akun member untuk membayar langsung menggunakan Saldo.");
+        openMemberModal();
+        return;
+      }
+      if (memberBalanceIdr < afterDiscount) {
+        setSubmitError(
+          `Saldo Anda ${formatIdr(memberBalanceIdr)} belum mencukupi total ${formatIdr(afterDiscount)}. Isi saldo terlebih dahulu atau pilih bayar QRIS.`,
+        );
+        return;
+      }
+    }
+
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -224,6 +285,7 @@ export function NataTopupView({ slug, initialSku }: { slug: string; initialSku?:
           whatsapp: whatsapp.trim(),
           email: email.trim(),
           voucherCode: appliedVoucher?.code ?? "",
+          paymentMethod,
           idempotencyKey,
         },
       });
@@ -232,6 +294,11 @@ export function NataTopupView({ slug, initialSku }: { slug: string; initialSku?:
         setSubmitError(res.error);
         setIdempotencyKey(createIdempotencyKey());
         return;
+      }
+
+      if (isBalanceMethod) {
+        void qc.invalidateQueries({ queryKey: ["nata-member-state"] });
+        void qc.invalidateQueries({ queryKey: ["nata-member-wallet"] });
       }
 
       saveLocalNataOrder({
@@ -254,7 +321,7 @@ export function NataTopupView({ slug, initialSku }: { slug: string; initialSku?:
   };
 
   return (
-    <NataShell brand={data?.brand}>
+    <>
       <div className="mx-auto max-w-6xl px-4 py-6 pb-28 lg:pb-12">
         <a
           href={resolveNataHref("/")}
@@ -630,7 +697,7 @@ export function NataTopupView({ slug, initialSku }: { slug: string; initialSku?:
                 )}
               </section>
 
-              {/* LANGKAH 3: Kontak WhatsApp, Voucher & Metode QRIS */}
+              {/* LANGKAH 3: Pilih Metode Pembayaran (Saldo Member vs QRIS Tanpa Login), Voucher & Kontak */}
               <section className="nata-card p-5 space-y-5">
                 <div className="flex items-center gap-2.5 border-b border-[var(--nata-border)] pb-3.5">
                   <span className="nata-mono flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--nata-accent)] text-xs font-extrabold text-[var(--nata-accent-ink)]">
@@ -638,36 +705,158 @@ export function NataTopupView({ slug, initialSku }: { slug: string; initialSku?:
                   </span>
                   <div>
                     <h2 className="text-base font-bold text-[var(--nata-text)]">
-                      Kontak & Pembayaran QRIS (Tanpa Akun)
+                      Metode Pembayaran & Kontak
                     </h2>
                     <p className="text-xs text-[var(--nata-muted)]">
-                      Nomor WhatsApp digunakan untuk melacak invoice dan bukti SN Anda.
+                      Bayar langsung pakai Saldo Member (instan 0% admin) atau QRIS tanpa perlu login.
                     </p>
                   </div>
                 </div>
 
-                {/* Metode Pembayaran QRIS NataGamestore */}
-                <div className="rounded-xl border border-[var(--nata-border-strong)] bg-[var(--nata-surface-2)] p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--nata-accent)]/15 text-[var(--nata-accent)]">
-                        <QrCode className="h-5 w-5" />
-                      </span>
-                      <div>
-                        <div className="text-sm font-bold text-[var(--nata-text)]">
-                          {data.qrisMerchantLabel} (Semua E-Wallet & M-Banking)
+                {/* Pilihan Metode Bayar: Choice Radio Cards (<label> + direct radio child, :has(:checked), zero nested interactive) */}
+                <div role="radiogroup" aria-label="Pilih metode pembayaran" className="grid gap-3">
+                  {/* Opsi 1: Saldo Member NataGamestore */}
+                  <div className="space-y-2">
+                    <label
+                      className="block cursor-pointer rounded-xl border-2 border-[var(--nata-border)] bg-[var(--nata-surface)] p-4 transition-colors hover:border-[var(--nata-border-strong)] has-[:checked]:border-[var(--nata-accent)] has-[:checked]:bg-[var(--nata-surface-2)] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--nata-accent)]"
+                    >
+                      <input
+                        type="radio"
+                        name="nata_payment_method"
+                        value="balance"
+                        checked={isBalanceMethod}
+                        onChange={() => {
+                          setPaymentMethod("balance");
+                          setSubmitError(null);
+                        }}
+                        className="sr-only"
+                      />
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-[var(--nata-gold-text)]">
+                            <Wallet className="h-5 w-5" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-bold text-[var(--nata-text)]">
+                                Saldo Member NataGamestore
+                              </span>
+                              <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-bold text-emerald-400">
+                                Instan · 0% Admin
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-xs text-[var(--nata-muted)]">
+                              {member ? (
+                                <>
+                                  Saldo Anda:{" "}
+                                  <strong className="nata-num text-[var(--nata-text)]">
+                                    {formatIdr(memberBalanceIdr)}
+                                  </strong>
+                                  {selectedSku && !balanceSufficient ? (
+                                    <span className="text-amber-400">
+                                      {" "}
+                                      · Kurang {formatIdr(balanceShortfall)}
+                                    </span>
+                                  ) : (
+                                    " · Auto-refund penuh ke saldo jika gagal"
+                                  )}
+                                </>
+                              ) : (
+                                "Masuk akun member untuk order 1-klik tanpa scan QRIS tiap transaksi."
+                              )}
+                            </p>
+                          </div>
                         </div>
-                        <p className="text-xs text-[var(--nata-muted)]">
-                          {adminFeeIdr === 0
-                            ? "0% biaya admin · Verifikasi otomatis setiap 8 detik"
-                            : `Biaya layanan ${formatIdr(adminFeeIdr)} · Verifikasi otomatis`}
-                        </p>
+
+                        <span
+                          aria-hidden="true"
+                          className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                            isBalanceMethod
+                              ? "border-[var(--nata-accent)] bg-[var(--nata-accent)] text-[var(--nata-accent-ink)]"
+                              : "border-[var(--nata-border-strong)]"
+                          }`}
+                        >
+                          {isBalanceMethod ? <Check className="h-3 w-3" /> : null}
+                        </span>
                       </div>
-                    </div>
-                    <span className="rounded-md bg-emerald-500/15 px-2 py-1 text-[11px] font-bold text-emerald-300">
-                      {data.qrisReady ? "Aktif" : "Belum Aktif"}
-                    </span>
+                    </label>
+
+                    {!member ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--nata-border)] bg-[var(--nata-surface-2)]/70 px-3.5 py-2 text-xs">
+                        <span className="text-[var(--nata-muted)]">
+                          Belum login? Masuk atau daftar gratis untuk pakai saldo member.
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => openMemberModal()}
+                          className="nata-btn-secondary !py-1.5 !px-3 !text-xs"
+                        >
+                          Masuk / Daftar
+                        </button>
+                      </div>
+                    ) : selectedSku && !balanceSufficient ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs">
+                        <span className="text-amber-300">
+                          Saldo kurang <strong className="nata-num">{formatIdr(balanceShortfall)}</strong> untuk item ini.
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => openMemberModal()}
+                          className="nata-btn-primary !py-1.5 !px-3 !text-xs"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          Isi Saldo QRIS
+                        </button>
+                      </div>
+                    ) : null}
                   </div>
+
+                  {/* Opsi 2: QRIS NataGamestore (Tanpa Login / Guest) */}
+                  <label
+                    className="block cursor-pointer rounded-xl border-2 border-[var(--nata-border)] bg-[var(--nata-surface)] p-4 transition-colors hover:border-[var(--nata-border-strong)] has-[:checked]:border-[var(--nata-accent)] has-[:checked]:bg-[var(--nata-surface-2)] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--nata-accent)]"
+                  >
+                    <input
+                      type="radio"
+                      name="nata_payment_method"
+                      value="qris"
+                      checked={!isBalanceMethod}
+                      onChange={() => {
+                        setPaymentMethod("qris");
+                        setSubmitError(null);
+                      }}
+                      className="sr-only"
+                    />
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--nata-accent)]/15 text-[var(--nata-accent)]">
+                          <QrCode className="h-5 w-5" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-bold text-[var(--nata-text)]">
+                              {data.qrisMerchantLabel} (Tanpa Login)
+                            </span>
+                            <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-bold text-emerald-400">
+                              {data.qrisReady ? "Aktif" : "Belum Aktif"}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-[var(--nata-muted)]">
+                            DANA, GoPay, OVO, ShopeePay, M-Banking · Verifikasi otomatis 8 detik
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        aria-hidden="true"
+                        className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                          !isBalanceMethod
+                            ? "border-[var(--nata-accent)] bg-[var(--nata-accent)] text-[var(--nata-accent-ink)]"
+                            : "border-[var(--nata-border-strong)]"
+                        }`}
+                      >
+                        {!isBalanceMethod ? <Check className="h-3 w-3" /> : null}
+                      </span>
+                    </div>
+                  </label>
                 </div>
 
                 {/* Kode Promo / Voucher */}
@@ -798,11 +987,33 @@ export function NataTopupView({ slug, initialSku }: { slug: string; initialSku?:
                       </div>
                     ) : null}
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-[var(--nata-muted)]">Biaya Admin QRIS</span>
-                      <span className="nata-num text-emerald-300">
+                      <span className="text-[var(--nata-muted)]">Metode Bayar</span>
+                      <span className="font-semibold text-[var(--nata-text)]">
+                        {isBalanceMethod ? "Saldo Member" : "QRIS Otomatis"}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-[var(--nata-muted)]">
+                        {isBalanceMethod ? "Biaya Admin Saldo" : "Biaya Admin QRIS"}
+                      </span>
+                      <span className="nata-num text-emerald-400">
                         {adminFeeIdr === 0 ? "Gratis (Rp0)" : formatIdr(adminFeeIdr)}
                       </span>
                     </div>
+                    {isBalanceMethod && member && selectedSku ? (
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-[var(--nata-muted)]">Sisa Saldo Setelah Bayar</span>
+                        <span
+                          className={`nata-num font-bold ${
+                            balanceSufficient ? "text-emerald-400" : "text-rose-400"
+                          }`}
+                        >
+                          {balanceSufficient
+                            ? formatIdr(memberBalanceIdr - estimatedTotal)
+                            : `Kurang ${formatIdr(balanceShortfall)}`}
+                        </span>
+                      </div>
+                    ) : null}
                   </div>
 
                   <div className="flex items-baseline justify-between border-t border-[var(--nata-border)] pt-3">
@@ -812,7 +1023,9 @@ export function NataTopupView({ slug, initialSku }: { slug: string; initialSku?:
                     </span>
                   </div>
                   <p className="text-[11px] text-[var(--nata-subtle)]">
-                    Sistem akan menambahkan kode unik 3 digit (+Rp1-999) pada QRIS agar pembayaran terkonfirmasi otomatis tanpa perlu kirim bukti.
+                    {isBalanceMethod
+                      ? "Tanpa kode unik. Saldo terpotong pas dan pesanan langsung dikirim ke server game dalam hitungan detik."
+                      : "Sistem akan menambahkan kode unik 3 digit (+Rp1-999) pada QRIS agar pembayaran terkonfirmasi otomatis tanpa perlu kirim bukti."}
                   </p>
                 </div>
 
@@ -828,13 +1041,18 @@ export function NataTopupView({ slug, initialSku }: { slug: string; initialSku?:
 
                 <button
                   type="submit"
-                  disabled={submitting || !selectedSku || !data.qrisReady || data.depositBlocked}
+                  disabled={!canSubmitOrder}
                   className="nata-btn-primary w-full py-3"
                 >
                   {submitting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Membuat QRIS Pembayaran...
+                      {isBalanceMethod ? "Memproses Pembayaran Saldo..." : "Membuat QRIS Pembayaran..."}
+                    </>
+                  ) : isBalanceMethod ? (
+                    <>
+                      <Wallet className="h-4 w-4" />
+                      Bayar Langsung Pakai Saldo
                     </>
                   ) : (
                     <>
@@ -847,7 +1065,7 @@ export function NataTopupView({ slug, initialSku }: { slug: string; initialSku?:
             </aside>
 
             {/* Mobile Sticky Bottom Checkout Bar */}
-            <div className="nata-no-print fixed inset-x-0 bottom-0 z-30 border-t border-[var(--nata-border)] bg-[#0b0e14]/95 px-4 py-3 backdrop-blur-md lg:hidden">
+            <div className="nata-no-print fixed inset-x-0 bottom-0 z-30 border-t border-[var(--nata-border)] bg-[var(--nata-topbar)] px-4 py-3 backdrop-blur-md lg:hidden">
               <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
                 <div className="min-w-0">
                   <div className="truncate text-[11px] text-[var(--nata-muted)]">
@@ -859,10 +1077,16 @@ export function NataTopupView({ slug, initialSku }: { slug: string; initialSku?:
                 </div>
                 <button
                   type="submit"
-                  disabled={submitting || !selectedSku || !data.qrisReady || data.depositBlocked}
+                  disabled={!canSubmitOrder}
                   className="nata-btn-primary shrink-0 px-5"
                 >
-                  {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Bayar QRIS"}
+                  {submitting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : isBalanceMethod ? (
+                    "Bayar Saldo"
+                  ) : (
+                    "Bayar QRIS"
+                  )}
                 </button>
               </div>
             </div>
@@ -877,6 +1101,6 @@ export function NataTopupView({ slug, initialSku }: { slug: string; initialSku?:
       >
         <p>{game?.id_guide}</p>
       </NataNativeDialog>
-    </NataShell>
+    </>
   );
 }

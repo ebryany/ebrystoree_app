@@ -466,4 +466,229 @@ export async function checkAndSettleNataOrderQris(params: {
   return { checked: true, paid: false };
 }
 
+/** Alokasikan kode unik + QRIS Dinamis untuk Top-Up Saldo Member NataGamestore. */
+export async function issueNataMemberTopupQris(params: {
+  cfg: NataQrisConfig;
+  memberId: string;
+  topupNumber: string;
+  idempotencyKey: string;
+  baseAmountIdr: number;
+  clientIp?: string | null;
+  verifyToken?: boolean;
+}): Promise<
+  | {
+      ok: true;
+      topupId: string;
+      topupNumber: string;
+      baseAmountIdr: number;
+      uniqueCode: number;
+      payableAmountIdr: number;
+      qrPayload: string;
+      expiredAt: string;
+      createdAt: string;
+    }
+  | { ok: false; code: string; message: string }
+> {
+  const { cfg, memberId, topupNumber, idempotencyKey, baseAmountIdr } = params;
+  const minTopup = Math.max(5000, cfg.minAmountIdr);
+  if (baseAmountIdr < minTopup) {
+    return {
+      ok: false,
+      code: "TOPUP_AMOUNT_TOO_SMALL",
+      message: `Minimal isi saldo member Rp${minTopup.toLocaleString("id-ID")}.`,
+    };
+  }
+  if (baseAmountIdr > cfg.maxAmountIdr) {
+    return {
+      ok: false,
+      code: "TOPUP_AMOUNT_EXCEEDS_CAP",
+      message: `Maksimal isi saldo per transaksi QRIS Rp${cfg.maxAmountIdr.toLocaleString("id-ID")}.`,
+    };
+  }
+
+  if (params.verifyToken !== false) {
+    const probe = await checkNataSidecarTokenStatus(cfg);
+    if (!probe.ok || !probe.valid) {
+      return {
+        ok: false,
+        code: !probe.ok ? probe.code : "GATEWAY_TOKEN_INVALID",
+        message: "Pembayaran QRIS NataGamestore sedang penyesuaian sesi merchant. Hubungi CS WhatsApp.",
+      };
+    }
+  }
+
+  const { data: alloc, error } = await sb().rpc("nata_allocate_member_topup_qris", {
+    _member_id: memberId,
+    _topup_number: topupNumber,
+    _idempotency_key: idempotencyKey,
+    _base_amount: baseAmountIdr,
+    _max_amount: cfg.maxAmountIdr,
+    _ttl_seconds: cfg.expiryMinutes * 60,
+    _client_ip: params.clientIp ?? null,
+  });
+
+  if (error || !alloc) {
+    const msg = String(error?.message ?? "");
+    if (/MEMBER_INACTIVE/i.test(msg)) {
+      return { ok: false, code: "MEMBER_INACTIVE", message: "Akun member tidak aktif." };
+    }
+    if (/UNIQUE_CODE_POOL_EXHAUSTED/i.test(msg)) {
+      return {
+        ok: false,
+        code: "UNIQUE_CODE_POOL_EXHAUSTED",
+        message: "Antrean kode unik QRIS sedang penuh. Coba nominal lain atau ulangi sebentar lagi.",
+      };
+    }
+    return {
+      ok: false,
+      code: msg || "ALLOCATION_FAILED",
+      message: "Gagal membuat tagihan isi saldo QRIS. Pastikan migrasi dompet sudah aktif.",
+    };
+  }
+
+  const topupId = String(alloc.id);
+  const payableAmountIdr = Number(alloc.payable_amount_idr);
+  let qrPayload = typeof alloc.qr_payload === "string" && alloc.qr_payload ? alloc.qr_payload : "";
+
+  if (!qrPayload) {
+    try {
+      qrPayload = buildDynamicQrisPayload(cfg.staticQris, payableAmountIdr);
+    } catch {
+      await sb()
+        .from("nata_member_topups")
+        .update({ status: "cancelled", updated_at: new Date().toISOString() })
+        .eq("id", topupId);
+      return {
+        ok: false,
+        code: "INVALID_STATIC_QRIS",
+        message: "Konfigurasi QRIS statis merchant tidak valid.",
+      };
+    }
+
+    await sb()
+      .from("nata_member_topups")
+      .update({ qr_payload: qrPayload, updated_at: new Date().toISOString() })
+      .eq("id", topupId);
+  }
+
+  return {
+    ok: true,
+    topupId,
+    topupNumber: String(alloc.topup_number),
+    baseAmountIdr: Number(alloc.base_amount_idr),
+    uniqueCode: Number(alloc.unique_code),
+    payableAmountIdr,
+    qrPayload,
+    expiredAt: String(alloc.expires_at),
+    createdAt: String(alloc.created_at),
+  };
+}
+
+/** Cek mutasi ShopeePay milik teman & kreditkan Saldo Member secara atomik. */
+export async function checkAndSettleNataMemberTopupQris(params: {
+  topupId: string;
+  payableAmountIdr: number;
+  createdAtIso: string;
+  bypassCooldown?: boolean;
+}): Promise<{
+  checked: boolean;
+  paid: boolean;
+  alreadyPaid?: boolean;
+  balanceAfterIdr?: number;
+  cooldownLeftSec?: number;
+  error?: string;
+}> {
+  const cfg = await loadNataQrisConfig();
+  if (!isNataQrisReady(cfg)) {
+    return { checked: false, paid: false, error: "QRIS NataGamestore belum aktif." };
+  }
+
+  const cooldownKey = `topup:${params.topupId}`;
+  const nowMs = Date.now();
+  if (!params.bypassCooldown) {
+    const cached = nataCheckCooldown.get(cooldownKey);
+    if (cached && !cached.paid) {
+      const elapsed = nowMs - cached.checkedAt;
+      if (elapsed < SHOPEEPAY_QRIS_CHECK_COOLDOWN_MS) {
+        return {
+          checked: false,
+          paid: false,
+          cooldownLeftSec: Math.max(1, Math.ceil((SHOPEEPAY_QRIS_CHECK_COOLDOWN_MS - elapsed) / 1000)),
+        };
+      }
+    }
+  }
+
+  const createdMs = Date.parse(params.createdAtIso);
+  const startTimeSec = Number.isFinite(createdMs)
+    ? Math.max(0, Math.floor((createdMs - 120_000) / 1000))
+    : Math.floor((nowMs - 3600_000) / 1000);
+
+  const res = await callNataSidecarJson<{
+    success?: boolean;
+    paid?: boolean;
+    message?: string;
+    transaction?: {
+      transactionId?: unknown;
+      amount?: unknown;
+      status?: unknown;
+      issuer?: unknown;
+    };
+  }>(cfg, "/check-payment", {
+    method: "POST",
+    body: {
+      amount: params.payableAmountIdr,
+      startTime: startTimeSec,
+    },
+  });
+
+  if (!res.ok) {
+    return { checked: true, paid: false, error: res.message };
+  }
+
+  const tx = res.data?.transaction;
+  const txId =
+    typeof tx?.transactionId === "string" || typeof tx?.transactionId === "number"
+      ? String(tx.transactionId).trim()
+      : "";
+  const txAmount = Number(tx?.amount);
+  const txStatus = String(tx?.status ?? "").trim().toLowerCase();
+
+  if (
+    res.data?.paid === true &&
+    txId.length >= 4 &&
+    txId.length <= 128 &&
+    Number.isFinite(txAmount) &&
+    Math.round(txAmount) === params.payableAmountIdr &&
+    (txStatus === "success" || txStatus === "paid" || txStatus === "completed" || txStatus === "")
+  ) {
+    const issuer = typeof tx?.issuer === "string" ? tx.issuer.trim().slice(0, 80) : null;
+    const { data: claimed, error: claimErr } = await sb().rpc("nata_claim_member_topup_qris", {
+      _topup_id: params.topupId,
+      _mutation_id: txId,
+      _paid_payable_amount: Math.round(txAmount),
+      _issuer: issuer,
+    });
+
+    if (claimErr || !claimed?.ok) {
+      return {
+        checked: true,
+        paid: false,
+        error: "Mutasi terdeteksi tetapi gagal mengkreditkan saldo. Hubungi CS.",
+      };
+    }
+
+    writeCooldown(cooldownKey, { checkedAt: nowMs, paid: true });
+    return {
+      checked: true,
+      paid: true,
+      alreadyPaid: Boolean(claimed.already_paid),
+      balanceAfterIdr: Number(claimed.balance_after_idr ?? 0),
+    };
+  }
+
+  writeCooldown(cooldownKey, { checkedAt: nowMs, paid: false });
+  return { checked: true, paid: false };
+}
+
 export { isValidStaticQrisString, maskSecretPreview, normalizeShopeepayQrisBaseUrl };

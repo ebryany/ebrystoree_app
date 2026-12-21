@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Download, Loader2, Plus, Search, Trash2 } from "@/components/icons/lucide-compat";
+import { CheckCircle2, Download, Loader2, Minus, Plus, Search, Trash2, Wallet } from "@/components/icons/lucide-compat";
 import { escapeCsvFormulaCell } from "@/lib/natagamestore/admin-modules";
-import { listNataAdminUsers, manageNataMemberAction } from "@/lib/natagamestore/admin-suite-ops.functions";
+import {
+  adjustNataMemberBalanceFn,
+  listNataAdminUsers,
+  listNataMemberWalletActivityFn,
+  manageNataMemberAction,
+} from "@/lib/natagamestore/admin-suite-ops.functions";
 import {
   createNataAffiliatePayout,
   deleteNataPopup,
@@ -20,6 +25,7 @@ import {
 } from "@/lib/natagamestore/admin-suite-system.functions";
 import { listNataAdminExplore } from "@/lib/natagamestore/admin.functions";
 import { formatIdr } from "@/lib/natagamestore/types";
+import { NataNativeDialog } from "../../nata-shell";
 import { NataAdminPromosView } from "../nata-admin-promos";
 import { NataAdminShell } from "../nata-admin-shell";
 
@@ -282,6 +288,17 @@ export function NataMembersUsersModuleView() {
   const [segment, setSegment] = useState<"all" | "active" | "buyers" | "guest" | "registered">("all");
   const [search, setSearch] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [balanceTarget, setBalanceTarget] = useState<{
+    memberId: string;
+    displayName: string;
+    whatsapp: string;
+    balanceIdr: number;
+  } | null>(null);
+  const [balanceDir, setBalanceDir] = useState<"credit" | "debit">("credit");
+  const [balanceAmount, setBalanceAmount] = useState("50000");
+  const [balanceReason, setBalanceReason] = useState("");
+  const [balanceBusy, setBalanceBusy] = useState(false);
+  const [balanceErr, setBalanceErr] = useState<string | null>(null);
   const qc = useQueryClient();
 
   const { data, isLoading } = useQuery({
@@ -290,7 +307,18 @@ export function NataMembersUsersModuleView() {
     staleTime: 15_000,
   });
 
+  const walletActivityQ = useQuery({
+    queryKey: ["nata-admin-wallet-activity", balanceTarget?.memberId],
+    queryFn: () =>
+      listNataMemberWalletActivityFn({
+        data: balanceTarget ? { memberId: balanceTarget.memberId } : {},
+      }),
+    enabled: Boolean(balanceTarget),
+    staleTime: 10_000,
+  });
+
   const counts = data?.counts ?? { all: 0, active: 0, buyers: 0, guest: 0, registered: 0 };
+  const totalMemberBalanceIdr = data?.totalMemberBalanceIdr ?? 0;
 
   const adjustMember = async (memberId: string, action: "toggle_active" | "adjust_points", extra: { isActive?: boolean; pointsDelta?: number }) => {
     const res = await manageNataMemberAction({
@@ -305,13 +333,112 @@ export function NataMembersUsersModuleView() {
     if (res.ok) await qc.invalidateQueries({ queryKey: ["nata-admin-users"] });
   };
 
+  const handleBalanceSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!balanceTarget) return;
+    const rawAmt = Number.parseInt(balanceAmount.replace(/[^0-9]/g, ""), 10) || 0;
+    if (rawAmt <= 0 || rawAmt > 100_000_000) {
+      setBalanceErr("Masukkan nominal antara Rp1 sampai Rp100.000.000.");
+      return;
+    }
+    const cleanReason = balanceReason.trim();
+    if (cleanReason.length < 3) {
+      setBalanceErr("Alasan penyesuaian saldo wajib diisi (minimal 3 karakter).");
+      return;
+    }
+    const deltaIdr = balanceDir === "credit" ? rawAmt : -rawAmt;
+    if (balanceTarget.balanceIdr + deltaIdr < 0) {
+      setBalanceErr("Nominal pengurangan melebihi saldo member saat ini.");
+      return;
+    }
+
+    setBalanceBusy(true);
+    setBalanceErr(null);
+    try {
+      const idemKey =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? `adm_bal_${crypto.randomUUID().replace(/-/g, "").slice(0, 24)}`
+          : `adm_bal_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+      const res = await adjustNataMemberBalanceFn({
+        data: {
+          memberId: balanceTarget.memberId,
+          deltaIdr,
+          reason: cleanReason,
+          idempotencyKey: idemKey,
+        },
+      });
+      if (!res.ok) {
+        setBalanceErr(res.error);
+        return;
+      }
+      setMsg({ ok: true, text: res.message });
+      setBalanceTarget((prev) =>
+        prev ? { ...prev, balanceIdr: res.balanceAfterIdr } : null,
+      );
+      setBalanceReason("");
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["nata-admin-users"] }),
+        qc.invalidateQueries({ queryKey: ["nata-admin-wallet-activity"] }),
+      ]);
+    } catch {
+      setBalanceErr("Gagal menghubungi server. Coba lagi.");
+    } finally {
+      setBalanceBusy(false);
+    }
+  };
+
+  const previewDelta =
+    (balanceDir === "credit" ? 1 : -1) *
+    (Number.parseInt(balanceAmount.replace(/[^0-9]/g, ""), 10) || 0);
+  const previewAfter = (balanceTarget?.balanceIdr ?? 0) + previewDelta;
+
   return (
     <NataAdminShell
       activeNav="members"
-      title="Pengguna & Pelanggan NataGamestore"
-      subtitle="Pisahkan dengan jelas user aktif, user yang sudah membeli, user non-register (Guest Checkout), dan user sudah register (Member)."
+      title="Pengguna, Member & Dompet Saldo"
+      subtitle="Kelola pengguna guest dan member terdaftar, pantau total saldo dompet, serta atur tambah atau kurangi saldo member secara teraudit."
     >
       {msg ? <div className={`rounded-xl px-4 py-2.5 text-xs font-semibold ${msg.ok ? "border border-emerald-500/35 bg-emerald-500/10 text-emerald-300" : "border border-rose-500/35 bg-rose-500/10 text-rose-300"}`}>{msg.text}</div> : null}
+
+      {/* Ringkasan Total Saldo Dompet Member */}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="nata-card p-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--nata-muted)]">
+              Total Saldo Dompet Member
+            </span>
+            <Wallet className="h-4 w-4 text-[var(--nata-gold-text)]" />
+          </div>
+          <p className="nata-num mt-1.5 text-xl font-extrabold text-[var(--nata-text)]">
+            {formatIdr(totalMemberBalanceIdr)}
+          </p>
+          <p className="mt-0.5 text-[11px] text-[var(--nata-muted)]">
+            Kewajiban saldo aktif pada {counts.registered} akun member terdaftar
+          </p>
+        </div>
+        <div className="nata-card p-4">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--nata-muted)]">
+            Member Terdaftar
+          </span>
+          <p className="nata-num mt-1.5 text-xl font-extrabold text-[var(--nata-text)]">
+            {counts.registered.toLocaleString("id-ID")}
+          </p>
+          <p className="mt-0.5 text-[11px] text-[var(--nata-muted)]">
+            Dapat order instan 0% admin memakai Saldo
+          </p>
+        </div>
+        <div className="nata-card p-4">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--nata-muted)]">
+            Pembeli Non-Register (Guest)
+          </span>
+          <p className="nata-num mt-1.5 text-xl font-extrabold text-[var(--nata-text)]">
+            {counts.guest.toLocaleString("id-ID")}
+          </p>
+          <p className="mt-0.5 text-[11px] text-[var(--nata-muted)]">
+            Transaksi QRIS langsung tanpa buat akun
+          </p>
+        </div>
+      </div>
 
       {/* 5 Tab Segmentasi Persis Permintaan Pemilik */}
       <div className="flex flex-wrap gap-2">
@@ -361,7 +488,7 @@ export function NataMembersUsersModuleView() {
               <th>Tipe Akun</th>
               <th>Kontak</th>
               <th>Transaksi & Belanja</th>
-              <th>Poin / Status</th>
+              <th>Saldo Dompet & Poin</th>
               <th>Kelola</th>
             </tr>
           </thead>
@@ -400,15 +527,39 @@ export function NataMembersUsersModuleView() {
                       {u.paidCount} lunas / {u.orderCount} total order
                     </div>
                   </td>
-                  <td data-label="Poin">
-                    <div className="nata-num text-xs font-bold">{u.points.toLocaleString("id-ID")} poin</div>
-                    <div className={`text-[10px] font-bold ${u.isActive ? "text-emerald-300" : "text-rose-300"}`}>
-                      {u.isActive ? "Aktif" : "Dinonaktifkan"}
+                  <td data-label="Saldo & Poin">
+                    <div className="nata-num text-xs font-extrabold text-[var(--nata-gold-text)]">
+                      {formatIdr(u.balanceIdr)}
+                    </div>
+                    <div className="nata-num text-[11px] text-[var(--nata-muted)]">
+                      {u.points.toLocaleString("id-ID")} poin ·{" "}
+                      <span className={u.isActive ? "text-emerald-400 font-semibold" : "text-rose-400 font-semibold"}>
+                        {u.isActive ? "Aktif" : "Nonaktif"}
+                      </span>
                     </div>
                   </td>
                   <td data-label="Kelola">
                     {u.memberId ? (
                       <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBalanceTarget({
+                              memberId: u.memberId!,
+                              displayName: u.displayName,
+                              whatsapp: u.whatsapp,
+                              balanceIdr: u.balanceIdr,
+                            });
+                            setBalanceDir("credit");
+                            setBalanceAmount("50000");
+                            setBalanceReason("");
+                            setBalanceErr(null);
+                          }}
+                          className="nata-btn-primary !py-1 !px-2.5 !text-[11px]"
+                        >
+                          <Wallet className="h-3 w-3" />
+                          Atur Saldo
+                        </button>
                         <button
                           type="button"
                           onClick={() => void adjustMember(u.memberId!, "adjust_points", { pointsDelta: 100 })}
@@ -434,6 +585,177 @@ export function NataMembersUsersModuleView() {
           </tbody>
         </table>
       </div>
+
+      {/* Dialog Kelola Saldo Member (Tambah / Kurangi + Riwayat Ledger Teraudit) */}
+      <NataNativeDialog
+        open={Boolean(balanceTarget)}
+        onClose={() => setBalanceTarget(null)}
+        title={`Atur Saldo · ${balanceTarget?.displayName ?? "Member"}`}
+      >
+        {balanceTarget ? (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between rounded-xl border border-[var(--nata-border)] bg-[var(--nata-surface-2)] px-4 py-3">
+              <div>
+                <p className="text-[11px] font-semibold text-[var(--nata-muted)]">
+                  Saldo Saat Ini ({balanceTarget.whatsapp})
+                </p>
+                <p className="nata-num text-lg font-extrabold text-[var(--nata-text)]">
+                  {formatIdr(balanceTarget.balanceIdr)}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-[11px] text-[var(--nata-muted)]">Estimasi Setelah Aksi</p>
+                <p
+                  className={`nata-num text-sm font-bold ${
+                    previewAfter < 0 ? "text-rose-400" : "text-emerald-400"
+                  }`}
+                >
+                  {previewAfter < 0 ? "Tidak cukup" : formatIdr(previewAfter)}
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleBalanceSubmit} className="space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBalanceDir("credit");
+                    setBalanceErr(null);
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg border py-2 text-xs font-bold ${
+                    balanceDir === "credit"
+                      ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-300"
+                      : "border-[var(--nata-border)] bg-[var(--nata-surface)] text-[var(--nata-muted)]"
+                  }`}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Tambah Saldo (+)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBalanceDir("debit");
+                    setBalanceErr(null);
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg border py-2 text-xs font-bold ${
+                    balanceDir === "debit"
+                      ? "border-rose-500/60 bg-rose-500/15 text-rose-300"
+                      : "border-[var(--nata-border)] bg-[var(--nata-surface)] text-[var(--nata-muted)]"
+                  }`}
+                >
+                  <Minus className="h-3.5 w-3.5" />
+                  Kurangi Saldo (-)
+                </button>
+              </div>
+
+              <div className="grid grid-cols-4 gap-1.5">
+                {[10_000, 25_000, 50_000, 100_000].map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => {
+                      setBalanceAmount(String(v));
+                      setBalanceErr(null);
+                    }}
+                    className="nata-num rounded-lg border border-[var(--nata-border)] bg-[var(--nata-surface)] py-1.5 text-[11px] font-bold text-[var(--nata-text)] hover:border-[var(--nata-border-strong)]"
+                  >
+                    {v / 1000}rb
+                  </button>
+                ))}
+              </div>
+
+              <div>
+                <label htmlFor="nata-adm-bal-amt" className="block text-xs font-bold text-[var(--nata-text)]">
+                  Nominal (Rp)
+                </label>
+                <input
+                  id="nata-adm-bal-amt"
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  value={balanceAmount}
+                  onChange={(e) => {
+                    setBalanceAmount(e.target.value.replace(/[^0-9]/g, ""));
+                    setBalanceErr(null);
+                  }}
+                  className="nata-input nata-mono mt-1 !text-xs"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="nata-adm-bal-reason" className="block text-xs font-bold text-[var(--nata-text)]">
+                  Alasan Penyesuaian (Wajib untuk Audit Log)
+                </label>
+                <input
+                  id="nata-adm-bal-reason"
+                  type="text"
+                  required
+                  minLength={3}
+                  maxLength={240}
+                  value={balanceReason}
+                  onChange={(e) => {
+                    setBalanceReason(e.target.value);
+                    setBalanceErr(null);
+                  }}
+                  placeholder="Contoh: Deposit transfer manual BCA / Koreksi transaksi"
+                  className="nata-input mt-1 !text-xs"
+                />
+              </div>
+
+              {balanceErr ? <p className="text-xs text-rose-400">{balanceErr}</p> : null}
+
+              <button
+                type="submit"
+                disabled={balanceBusy || previewAfter < 0}
+                className="nata-btn-primary w-full !py-2.5 !text-xs"
+              >
+                {balanceBusy ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : balanceDir === "credit" ? (
+                  "Simpan & Tambah Saldo"
+                ) : (
+                  "Simpan & Kurangi Saldo"
+                )}
+              </button>
+            </form>
+
+            {/* Riwayat Mutasi Saldo Member */}
+            <div className="border-t border-[var(--nata-border)] pt-3">
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[var(--nata-muted)]">
+                Riwayat Mutasi Saldo Terbaru
+              </p>
+              {walletActivityQ.isLoading ? (
+                <p className="text-xs text-[var(--nata-muted)]">Memuat riwayat ledger...</p>
+              ) : (walletActivityQ.data?.ledger ?? []).length === 0 ? (
+                <p className="text-xs text-[var(--nata-muted)]">Belum ada mutasi saldo pada akun ini.</p>
+              ) : (
+                <ul className="max-h-44 divide-y divide-[var(--nata-border)] overflow-y-auto rounded-lg border border-[var(--nata-border)] bg-[var(--nata-bg)]">
+                  {(walletActivityQ.data?.ledger ?? []).map((item) => (
+                    <li key={item.id} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-[var(--nata-text)]">{item.note}</p>
+                        <p className="text-[10.5px] text-[var(--nata-muted)]">
+                          {item.entry_type} · {new Date(item.created_at).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className={`nata-num font-bold ${item.amount_idr > 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                          {item.amount_idr > 0 ? "+" : "-"}
+                          {formatIdr(Math.abs(item.amount_idr))}
+                        </p>
+                        <p className="nata-num text-[10px] text-[var(--nata-muted)]">
+                          Sisa {formatIdr(item.balance_after_idr)}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        ) : null}
+      </NataNativeDialog>
     </NataAdminShell>
   );
 }

@@ -89,7 +89,7 @@ function inline(text: string, keyPrefix: string): ReactNode[] {
             key={key}
             href={rawHref}
             {...(external ? { rel: "noopener noreferrer nofollow", target: "_blank" } : {})}
-            className="font-medium text-primary underline decoration-primary/45 underline-offset-4 transition-colors hover:decoration-primary"
+            className="font-semibold text-[#3B6300] underline decoration-[#3B6300]/45 underline-offset-4 transition-colors hover:decoration-[#3B6300] dark:text-[#C6F432] dark:decoration-[#C6F432]/45 dark:hover:decoration-[#C6F432]"
           >
             {label}
           </a>,
@@ -117,7 +117,7 @@ export function ArticleContent({ content }: { content: string }) {
   const flushList = () => {
     if (!list.length) return;
     const items = list.map((item, i) => (
-      <li key={i} className="pl-1 leading-8 marker:text-primary">
+      <li key={i} className="pl-1 leading-8 marker:text-[#3B6300] dark:marker:text-[#C6F432]">
         {inline(item, `li-${blocks.length}-${i}`)}
       </li>
     ));
@@ -199,7 +199,7 @@ export function ArticleContent({ content }: { content: string }) {
       blocks.push(
         <blockquote
           key={`b${blocks.length}`}
-          className="border-l-2 border-primary py-1 pl-5 text-base italic leading-relaxed text-foreground/90 sm:pl-6 sm:text-[17px]"
+          className="rounded-r-xl border-l-2 border-[#3B6300] bg-surface/65 py-3 pl-5 pr-4 text-base italic leading-relaxed text-foreground/90 dark:border-[#C6F432] sm:pl-6 sm:text-[17px]"
         >
           {inline(line.slice(2), `q-${blocks.length}`)}
         </blockquote>,

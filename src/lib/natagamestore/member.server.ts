@@ -88,13 +88,25 @@ export async function readCurrentNataMember(): Promise<NataMemberSessionUser | n
     const tokenHash = sha256Hex(rawToken);
     const uaHash = hashUserAgent(getNataUserAgent());
 
-    const { data, error } = await sb()
+    let { data, error } = await sb()
       .from("nata_member_sessions")
       .select(
-        "id, member_id, ua_hash, expires_at, revoked_at, nata_members!inner(id, whatsapp, email, display_name, points, is_active)",
+        "id, member_id, ua_hash, expires_at, revoked_at, nata_members!inner(id, whatsapp, email, display_name, points, balance_idr, is_active)",
       )
       .eq("token_hash", tokenHash)
       .maybeSingle();
+
+    if (error && /balance_idr/i.test(String(error.message ?? ""))) {
+      const retry = await sb()
+        .from("nata_member_sessions")
+        .select(
+          "id, member_id, ua_hash, expires_at, revoked_at, nata_members!inner(id, whatsapp, email, display_name, points, is_active)",
+        )
+        .eq("token_hash", tokenHash)
+        .maybeSingle();
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error || !data || data.revoked_at) return null;
     if (new Date(data.expires_at).getTime() <= Date.now()) return null;
@@ -110,6 +122,7 @@ export async function readCurrentNataMember(): Promise<NataMemberSessionUser | n
       email: typeof m.email === "string" ? m.email : null,
       displayName: String(m.display_name),
       points: Number(m.points ?? 0),
+      balanceIdr: Math.max(0, Number(m.balance_idr ?? 0)),
     };
   } catch {
     return null;

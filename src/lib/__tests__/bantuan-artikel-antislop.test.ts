@@ -28,6 +28,7 @@ describe("Bantuan & Artikel Anti-Slop Redesign Contracts", () => {
       "src/routes/bantuan.tsx",
       "src/routes/artikel.index.tsx",
       "src/routes/artikel.$slug.tsx",
+      "src/styles/artikel-saas.css",
       "src/components/ebry/article-content.tsx",
       "src/components/ebry/share-bar.tsx",
     ];
@@ -53,23 +54,27 @@ describe("Bantuan & Artikel Anti-Slop Redesign Contracts", () => {
     const artikelSlugSrc = readSrc("src/routes/artikel.$slug.tsx");
     const articleContentSrc = readSrc("src/components/ebry/article-content.tsx");
 
-    // /bantuan: native <details>/<summary>, ARIA tabs, vertical scrollspy, hash sync, fluid clamp, dvh
+    // /bantuan: Precision SaaS, native <details>/<summary>, ARIA tabs, vertical scrollspy, hash sync, fluid clamp, dvh
+    expect(bantuanSrc).toContain('<PageShell tone="precision">');
     expect(bantuanSrc).toContain("<details");
     expect(bantuanSrc).toContain("<summary");
     expect(bantuanSrc).toContain('role="tablist"');
     expect(bantuanSrc).toContain('data-orientation="vertical"');
     expect(bantuanSrc).toContain("ebry-scrollspy-nav");
     expect(bantuanSrc).toContain("hashchange");
-    expect(bantuanSrc).toContain("min-h-[60dvh]");
+    expect(bantuanSrc).toMatch(/min-h-\[6[05]dvh\]/);
     expect(bantuanSrc).toContain("clamp(");
     expect(bantuanSrc).not.toContain("pintasan-topik-heading");
 
-    // /artikel: infinite query pagination, editorial empty state tanpa EmptyState/PackageOpen, fluid clamp
+    // /artikel: Precision SaaS, infinite query pagination, editorial empty state tanpa EmptyState/PackageOpen, fluid clamp, container-query CSS
+    expect(artikelIdxSrc).toContain('<PageShell tone="precision">');
+    expect(artikelIdxSrc).toContain('@/styles/artikel-saas.css');
     expect(artikelIdxSrc).toContain("useSuspenseInfiniteQuery");
     expect(artikelIdxSrc).toContain("Muat artikel lainnya");
     expect(artikelIdxSrc).toContain("ArtikelIndexSkeleton");
     expect(artikelIdxSrc).not.toContain("<EmptyState");
     expect(artikelIdxSrc).not.toContain("PackageOpen");
+    expect(artikelIdxSrc).not.toContain('fetchPriority="auto"');
     expect(artikelIdxSrc).toContain("min-h-[60dvh]");
 
     // Semua hash panduan di /artikel harus benar-benar ada sebagai id topik di /bantuan
@@ -79,11 +84,12 @@ describe("Bantuan & Artikel Anti-Slop Redesign Contracts", () => {
       expect(bantuanSrc, `Topik #${hash} harus ada di bantuan.tsx`).toContain(`id: "${hash}"`);
     }
 
-    // /artikel/$slug: PageShell + ReadingProgressBar + Daftar Isi scrollspy + sanitasi URL tetap aktif
-    expect(artikelSlugSrc).toContain("<PageShell>");
+    // /artikel/$slug: Precision SaaS PageShell + ReadingProgressBar + Daftar Isi desktop & mobile + sanitasi URL tetap aktif
+    expect(artikelSlugSrc).toContain('<PageShell tone="precision">');
     expect(artikelSlugSrc).toContain("<ReadingProgressBar />");
     expect(artikelSlugSrc).toContain("extractArticleHeadings");
     expect(artikelSlugSrc).toContain('data-orientation="vertical"');
+    expect(artikelSlugSrc).toContain("artikel-toc-disclosure");
     expect(articleContentSrc).toContain("isSafeUrl");
   });
 });

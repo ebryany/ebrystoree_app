@@ -38,7 +38,7 @@ export function ShareBar({ title, text }: { title: string; text?: string }) {
       <Button
         type="button"
         onClick={nativeShare}
-        className="min-h-11 rounded-control px-4 font-semibold"
+        className="min-h-11 rounded-xl bg-[#C6F432] px-4 font-bold text-[#08090A] hover:bg-[#B8E622]"
       >
         <Share2 className="mr-2 size-4" aria-hidden="true" />
         Bagikan
@@ -47,16 +47,16 @@ export function ShareBar({ title, text }: { title: string; text?: string }) {
         type="button"
         variant="outline"
         onClick={copyLink}
-        className="min-h-11 rounded-control px-4"
+        className="min-h-11 rounded-xl px-4"
       >
         {copied ? (
-          <Check className="mr-2 size-4" aria-hidden="true" />
+          <Check className="mr-2 size-4 text-[#3B6300] dark:text-[#C6F432]" aria-hidden="true" />
         ) : (
           <Link2 className="mr-2 size-4" aria-hidden="true" />
         )}
         {copied ? "Tersalin" : "Salin tautan"}
       </Button>
-      <Button asChild variant="ghost" className="min-h-11 rounded-control px-3.5">
+      <Button asChild variant="outline" className="min-h-11 rounded-xl px-3.5">
         <a
           href={`https://wa.me/?text=${encodeURIComponent(`${title} - ${url}`)}`}
           target="_blank"
@@ -65,7 +65,7 @@ export function ShareBar({ title, text }: { title: string; text?: string }) {
           WhatsApp
         </a>
       </Button>
-      <Button asChild variant="ghost" className="min-h-11 rounded-control px-3.5">
+      <Button asChild variant="outline" className="min-h-11 rounded-xl px-3.5">
         <a
           href={`https://x.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encodeURIComponent(url)}`}
           target="_blank"
