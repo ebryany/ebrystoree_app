@@ -1161,6 +1161,7 @@ export async function runAiStaffAgentTask(params: {
         try {
           const payload: Record<string, unknown> = {
             model,
+            stream: false,
             temperature: 0.2,
             max_tokens: 900,
             messages,

@@ -168,6 +168,7 @@ describe("EbryOS AI Workforce 24/7, 9Router & Real n8n EbryFlow Engine (OWASP Ag
     expect(workerSrc).toContain("ai_staff_consume_budget_atomic");
     expect(workerSrc).toContain("NINE_ROUTER_INTERNAL_URL");
     expect(workerSrc).toContain("127\\.0\\.0\\.1:20128");
+    expect(workerSrc).toContain("stream: false");
     expect(workerSrc).not.toMatch(/\beval\s*\(|\bnew\s+Function\s*\(/);
 
     const flowEngSrc = readFileSync("src/lib/staff/ebryflow-engine.server.ts", "utf8");

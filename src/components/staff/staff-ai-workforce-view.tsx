@@ -82,8 +82,8 @@ export function StaffAiWorkforceView() {
   const [department, setDepartment] = useState<StaffDepartment>("growth");
   const [jobTitle, setJobTitle] = useState("AI Growth, SEO & Ads Copilot");
   const [brandScope, setBrandScope] = useState<"ebrystore" | "natagamestore" | "both">("both");
-  const [modelPrimary, setModelPrimary] = useState("gpt-4.1-mini");
-  const [modelFallback, setModelFallback] = useState("gemini-2.5-flash");
+  const [modelPrimary, setModelPrimary] = useState("cx/gpt-5.6-luna");
+  const [modelFallback, setModelFallback] = useState("ag/claude-sonnet-5-5-low");
   const [systemPrompt, setSystemPrompt] = useState(
     "Kamu adalah Karyawan AI spesialis startup Ebrystore & NataGamestore. Selalu gunakan tool nyata sebelum menyimpulkan data, bicara ringkas dalam Bahasa Indonesia, dan ajukan approval Owner untuk aksi berisiko.",
   );
@@ -226,8 +226,8 @@ export function StaffAiWorkforceView() {
     setDepartment("operations");
     setJobTitle("AI Operations Specialist");
     setBrandScope("both");
-    setModelPrimary(data?.routerStatus.models[0] || "gpt-4.1-mini");
-    setModelFallback(data?.routerStatus.models[1] || "gemini-2.5-flash");
+    setModelPrimary("cx/gpt-5.6-luna");
+    setModelFallback("ag/claude-sonnet-5-5-low");
     setSystemPrompt(
       "Kamu adalah Karyawan AI startup Ebrystore & NataGamestore. Gunakan tool nyata untuk memeriksa data sebelum menjawab. Gunakan Bahasa Indonesia yang singkat, faktual, dan selalu ajukan approval Owner untuk aksi finansial.",
     );
