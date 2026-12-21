@@ -2,6 +2,20 @@
 
 ## Belum dirilis
 
+### Hardening CVE Aktif 2026 (XSS `/_serverFn`, Vite RCE, Nodemailer, Node-Tar), Pembersihan CSP & Cloudflare WAF Rule #4 (`ebrystore-20261221-06`)
+
+- **Patch Dependensi CVE ([package.json](package.json), [package-lock.json](package-lock.json))**:
+  - Upgrade `vite` `8.3.5` → `8.4.4` (menutup **CVE-2026-140097 / GHSA-p4f5-76q4-ffq7 Critical** RCE dev server), upgrade `nodemailer` `10.2.1` → `10.6.8` (menutup **CVE-2026-156110**), dan menambahkan override `tar@^8.1.12` (menutup 20+ advisory **HIGH** symlink/PAX `node-tar`), menurunkan temuan `npm audit` ke **`0 critical, 0 high`**.
+- **Hardening Perimeter Anti-XSS `/_serverFn/*` & CSP ([src/server.ts](src/server.ts))**:
+  - Menambahkan `isServerFnPath()` (case-insensitive) & `isUnsafeServerFnNavigation()` agar navigasi dokumen `POST` lintas-situs (`Sec-Fetch-Mode: navigate` / `Sec-Fetch-Dest: document|iframe` tanpa `x-tsr-serverFn: true`) ke `/_serverFn/*` ditolak fail-closed **`403`** (melengkapi deterrent `404` untuk `GET`), serta memaksa header `Content-Security-Policy: default-src 'none'; sandbox; frame-ancestors 'none'` dan `X-Frame-Options: DENY` pada seluruh respons upstream `/_serverFn/*` sebagai defense-in-depth terhadap kelas bug **CVE-2026-102989**.
+  - Menghapus sisa `https://fonts.googleapis.com` dan `https://fonts.gstatic.com` dari CSP (seluruh font sudah 100% self-hosted `.woff2`) serta membersihkan fitur usang `interest-cohort=()` dari `Permissions-Policy`.
+- **Cloudflare Edge WAF Rule #4 (LIVE di Zona `ebrystore.com`)**:
+  - Menambahkan aturan custom WAF #4 (`1d7a2636d686429a847ff1261dd70a5b`) memblokir navigasi dokumen browser ke `/_serverFn/*` tanpa `x-tsr-serverFn: true`, sekaligus menambahkan `staff.ebrystore.com` ke seluruh cakupan aturan WAF custom (Rules 1–4).
+- **Kunci Regresi XSS & CVE Global ([xss-cve-hardening-20261221.test.ts](src/lib/__tests__/xss-cve-hardening-20261221.test.ts))**:
+  - Menambahkan suite regresi yang memindai seluruh >1.200 file `src/` untuk memastikan `0` `eval`/`new Function`/`innerHTML`, allowlist ketat `dangerouslySetInnerHTML` (`chart.tsx`) & `document.write` (cetak struk ber-`escapeHtml`), kewajiban `sandbox=""` pada seluruh `<iframe srcDoc>`, uji runtime `/_serverFn/*` `403` + sandbox CSP, kebersihan CSP, serta batas minimum versi paket CVE di `package.json`.
+- **Verifikasi & Status Rilis**:
+  - `npm audit` `0 critical, 0 high`, Vitest 18/18 suite 160/160 tes lulus, `tsc --noEmit` 0 error pada berkas tersentuh, build Nitro bersih di detached worktree (`vite v8.4.4`, `NITRO_PRESET=node-server`, 12 `.woff2`), push ke GitHub `origin/main`, Cloudflare WAF #4 aktif & terverifikasi live (`403` untuk navigasi `/_serverFn/*`, `200` untuk RPC nyata), dan deploy VPS rilis `ebrystore-20261221-06`.
+
 ### Pembersihan AI Slop Global & Full Redesain `/terasppob` Precision SaaS Adaptif Light/Dark (`ebrystore-20261221-05`)
 
 - **Pembersihan AI Slop Global pada 8 Komponen/Halaman ([sections.tsx](src/components/home/sections.tsx), [catalog-cards.tsx](src/components/home/catalog-cards.tsx), [cards.tsx](src/components/ebry/cards.tsx), [online-status.tsx](src/components/ebry/online-status.tsx), [promo.tsx](src/routes/as/scale/promo.tsx), [tarif.tsx](src/routes/as/scale/tarif.tsx), [platform-rating-section.tsx](src/components/home/platform-rating-section.tsx), [testimonial-proof-section.tsx](src/components/home/testimonial-proof-section.tsx))**:

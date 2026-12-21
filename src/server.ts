@@ -95,7 +95,7 @@ function isH3SwallowedErrorBody(body: string): boolean {
 
 // Security headers — diterapkan pada respons HTML (tidak menyentuh asset/API).
 // CSP diset permisif-tapi-terarah karena halaman memakai inline script SSR
-// (TanStack Start hydration) dan font dari Google Fonts.
+// (TanStack Start hydration); seluruh font kini 100% self-hosted (.woff2).
 // Host Supabase diambil dari environment agar pindah project tidak memblokir fetch.
 const supabaseOrigin = (() => {
   const url = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? "";
@@ -118,8 +118,8 @@ const lovableConnectSource = isProduction ? "" : "https://*.lovable.app";
 const CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' https://fonts.gstatic.com data:",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
   "img-src 'self' data: blob: https:",
   `media-src 'self' blob:${supabaseOrigin ? ` ${supabaseOrigin}` : ""}`,
   `connect-src 'self' https://challenges.cloudflare.com ${supabaseConnectSources} ${lovableConnectSource}`.replace(/\s+/g, " ").trim(),
@@ -130,6 +130,32 @@ const CSP = [
   "object-src 'none'",
   "upgrade-insecure-requests",
 ].join("; ");
+
+const SERVER_FN_SANDBOX_CSP = "default-src 'none'; sandbox; frame-ancestors 'none'";
+
+function isServerFnPath(pathname: string): boolean {
+  const lower = pathname.toLowerCase();
+  return lower === "/_serverfn" || lower.startsWith("/_serverfn/");
+}
+
+function isUnsafeServerFnNavigation(request: Request): boolean {
+  if (request.headers.get("x-tsr-serverfn")?.toLowerCase() === "true") return false;
+  const secFetchMode = (request.headers.get("sec-fetch-mode") ?? "").toLowerCase();
+  const secFetchDest = (request.headers.get("sec-fetch-dest") ?? "").toLowerCase();
+  if (
+    secFetchMode === "navigate" ||
+    secFetchDest === "document" ||
+    secFetchDest === "iframe"
+  ) {
+    return true;
+  }
+  const accept = (request.headers.get("accept") ?? "").toLowerCase();
+  return (
+    request.method === "GET" &&
+    accept.includes("text/html") &&
+    !accept.includes("application/json")
+  );
+}
 
 function isPrivatePortalPath(url: string, requestHost = ""): boolean {
   if (isIsolatedPortalHost(requestHost)) return true;
@@ -164,10 +190,18 @@ function applySecurityHeaders(
   requestId: string,
   requestUrl = "",
   requestHost = "",
+  opts?: { isDeterrentHtml?: boolean },
 ): Response {
   const contentType = response.headers.get("content-type") ?? "";
   const isHtml = contentType.includes("text/html");
   const isPrivatePortal = isPrivatePortalPath(requestUrl, requestHost);
+  let reqPath = "";
+  try {
+    reqPath = requestUrl ? new URL(requestUrl).pathname : "";
+  } catch {
+    reqPath = "";
+  }
+  const isServerFnUpstream = isServerFnPath(reqPath) && !opts?.isDeterrentHtml;
   const headers = new Headers(response.headers);
   // Request Reference ID unik untuk korelasi audit & security monitoring.
   if (!headers.has("X-Request-Id")) {
@@ -182,17 +216,12 @@ function applySecurityHeaders(
     headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
     headers.set("Cache-Control", "private, no-store, no-cache, must-revalidate");
   }
-  try {
-    const reqPath = requestUrl ? new URL(requestUrl).pathname : "";
-    if (reqPath === "/sw.js") {
-      headers.set("Cache-Control", "no-cache, must-revalidate");
-      headers.set("Service-Worker-Allowed", "/");
-    } else if (reqPath === "/manifest.webmanifest") {
-      headers.set("Content-Type", "application/manifest+json; charset=utf-8");
-      headers.set("Cache-Control", "public, max-age=3600");
-    }
-  } catch {
-    // Abaikan bila URL tidak valid
+  if (reqPath === "/sw.js") {
+    headers.set("Cache-Control", "no-cache, must-revalidate");
+    headers.set("Service-Worker-Allowed", "/");
+  } else if (reqPath === "/manifest.webmanifest") {
+    headers.set("Content-Type", "application/manifest+json; charset=utf-8");
+    headers.set("Cache-Control", "public, max-age=3600");
   }
   // Mencegah Cloudflare default-extension caching (Web Cache Deception pada rute
   // dinamis berakhiran .css/.js/.png) dan kebocoran cache lintas pengguna pada SSR,
@@ -202,14 +231,19 @@ function applySecurityHeaders(
   if (!headers.has("cache-control")) {
     headers.set("Cache-Control", isHtml ? "private, no-store" : "no-store");
   }
-  if (isHtml) {
+  // Defense-in-depth anti-XSS CVE-2026-102989: respons /_serverFn/* tidak boleh pernah
+  // mengeksekusi skrip di browser meski suatu saat terjadi kebocoran Content-Type HTML.
+  if (isServerFnUpstream) {
+    headers.set("Content-Security-Policy", SERVER_FN_SANDBOX_CSP);
+    headers.set("X-Frame-Options", "DENY");
+  } else if (isHtml) {
     headers.set("Content-Security-Policy", CSP);
     headers.set("X-Frame-Options", "SAMEORIGIN");
     headers.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
     headers.set("Cross-Origin-Resource-Policy", "same-origin");
     headers.set(
       "Permissions-Policy",
-      "camera=(), microphone=(self), geolocation=(self), payment=(self), usb=(), interest-cohort=()",
+      "camera=(), microphone=(self), geolocation=(self), payment=(self), usb=()",
     );
   }
   return new Response(response.body, {
@@ -425,9 +459,10 @@ export default {
       return applySecurityHeaders(response, requestId, request.url, requestHost);
     }
 
-    // 2c. Akses browser langsung (`GET` HTML) ke `/_serverFn/...`, cron jobs, dan webhook pembayaran
+    // 2c. Akses browser langsung (GET HTML atau POST form navigation tanpa x-tsr-serverFn)
+    // ke `/_serverFn/...`, cron jobs, dan webhook pembayaran (CVE-2026-102989 defense-in-depth)
     if (
-      (pathname.startsWith("/_serverFn") || isPostOnlyInternalApiPath(pathname)) &&
+      (isServerFnPath(pathname) || isPostOnlyInternalApiPath(pathname)) &&
       isDirectBrowserHtmlGet(request)
     ) {
       recordHttpRequestTelemetry({
@@ -445,7 +480,43 @@ export default {
         requestId,
         requestHost,
       );
-      return applySecurityHeaders(response, requestId, request.url, requestHost);
+      return applySecurityHeaders(response, requestId, request.url, requestHost, {
+        isDeterrentHtml: true,
+      });
+    }
+
+    if (isServerFnPath(pathname) && isUnsafeServerFnNavigation(request)) {
+      recordHttpRequestTelemetry({
+        ip: clientIp,
+        path: pathname,
+        method: request.method,
+        status: 403,
+        userAgent,
+        requestId,
+      });
+      return applySecurityHeaders(
+        new Response(
+          JSON.stringify({
+            ok: false,
+            error: {
+              code: "FORBIDDEN",
+              message: "Permintaan navigasi dokumen ke endpoint RPC ditolak.",
+              requestId,
+              status: 403,
+            },
+          }),
+          {
+            status: 403,
+            headers: {
+              "content-type": "application/json; charset=utf-8",
+              "cache-control": "no-store",
+            },
+          },
+        ),
+        requestId,
+        request.url,
+        requestHost,
+      );
     }
 
     // 3. Isolasi & redirect lintas subdomain portal internal + host white-label NataGamestore
