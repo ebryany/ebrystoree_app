@@ -7,7 +7,6 @@ import {
   RefreshCcw,
   ShieldCheck,
   ShoppingCart,
-  Sparkles,
   Store,
   Timer,
 } from "@/components/icons/lucide-compat";
@@ -560,7 +559,7 @@ export function ProductCard({ item }: { item: ProductCardItem }) {
         {item.thumbnail_url ? (
           <img
             src={optimizedMediaUrl(item.thumbnail_url, 480)}
-            alt={`${item.name} — produk digital Ebrystore`}
+            alt={`${item.name} - produk digital Ebrystore`}
             loading="lazy"
             decoding="async"
             className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
@@ -570,13 +569,8 @@ export function ProductCard({ item }: { item: ProductCardItem }) {
             <Download className="size-8" aria-hidden="true" />
           </span>
         )}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-foreground/25 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-        />
         {hasDiscount ? (
-          <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-[11px] font-bold text-accent-foreground shadow-card">
-            <Sparkles className="size-3" aria-hidden="true" />
+          <span className="absolute left-3 top-3 inline-flex items-center rounded-full bg-accent px-2.5 py-1 text-[11px] font-bold tabular-nums text-accent-foreground shadow-sm">
             Hemat {discountPct}%
           </span>
         ) : null}

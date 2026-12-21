@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, Check, Save, ShieldAlert, Sparkles } from "@/components/icons/lucide-compat";
+import { AlertTriangle, Check, Save, ShieldAlert, SlidersHorizontal } from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
 import { AdminError, AdminLoading } from "@/components/admin/admin-ui";
@@ -198,7 +198,7 @@ function ScaleTarifPage() {
               );
             }}
           >
-            <Sparkles className="size-4 text-primary" aria-hidden="true" />
+            <SlidersHorizontal className="size-4 text-primary" aria-hidden="true" />
             Muat Preset Anti-Boncos
           </Button>
         ) : null}

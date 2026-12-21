@@ -591,23 +591,21 @@ export function FaqSection() {
 export function FinalCtaSection() {
   return (
     <section className="mx-auto w-full max-w-6xl px-4 pb-20">
-      <div className="relative overflow-hidden rounded-3xl bg-hero-gradient p-8 text-primary-foreground shadow-lifted sm:flex sm:items-center sm:justify-between sm:gap-8 sm:p-10">
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-primary-foreground/10 blur-2xl"
-        />
-        <div className="relative min-w-0">
-          <h2 className="text-xl font-bold tracking-tight sm:text-2xl">Mulai dari satu pesanan</h2>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-primary-foreground/80">
+      <div className="rounded-2xl border border-border bg-card p-7 text-foreground shadow-[0_6px_24px_rgba(10,10,11,0.04)] dark:shadow-none sm:flex sm:items-center sm:justify-between sm:gap-8 sm:p-10">
+        <div className="min-w-0">
+          <h2 className="font-display text-xl font-bold tracking-[-0.025em] sm:text-2xl">
+            Mulai dari satu pesanan
+          </h2>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
             Buat akun untuk menyimpan pesanan, memantau progres, dan mengakses produk digital yang
             sudah kamu beli.
           </p>
         </div>
-        <div className="relative mt-6 flex shrink-0 flex-col gap-3 sm:mt-0 sm:flex-row">
+        <div className="mt-6 flex shrink-0 flex-col gap-2.5 sm:mt-0 sm:flex-row">
           <Button
             asChild
             size="lg"
-            className="bg-primary-foreground text-primary hover:bg-primary-foreground/90"
+            className="min-h-11 rounded-xl bg-[#C6F432] font-bold text-[#08090A] hover:bg-[#B8E622]"
           >
             <Link to="/auth">Buat akun</Link>
           </Button>
@@ -615,7 +613,7 @@ export function FinalCtaSection() {
             asChild
             size="lg"
             variant="outline"
-            className="border-primary-foreground/30 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"
+            className="min-h-11 rounded-xl border-border bg-background text-foreground hover:bg-muted"
           >
             <Link to="/bantuan">Pelajari alurnya</Link>
           </Button>

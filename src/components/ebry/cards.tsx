@@ -5,7 +5,6 @@ import type { ComponentType, ReactNode } from "react";
 
 import { InlineToasts } from "@/components/ebry/inline-toasts";
 import { StatusPill } from "@/components/ebry/status";
-import { LiquidGlassCard } from "@/components/ui/liquid-glass";
 import { Button } from "@/components/ui/button";
 import { cn, optimizedMediaUrl } from "@/lib/utils";
 export function formatIDR(value: number | null | undefined): string {
@@ -448,13 +447,7 @@ export function BankHeader({
   );
 }
 
-/**
- * Kartu saldo bergaya liquid glass.
- *
- * Efek kaca hanya terlihat bila ada sesuatu di belakangnya. Karena halaman
- * dashboard berlatar rata, kartu ini membawa latar dekoratif statis sendiri
- * (gradien token ink-teal, bukan gambar eksternal) sebagai bidang yang di-blur.
- */
+/** Kartu saldo Precision SaaS adaptif terang/gelap (tanpa blur orb dekoratif). */
 export function BalanceCard({
   label,
   credit,
@@ -473,42 +466,29 @@ export function BalanceCard({
   panel?: ReactNode;
 }) {
   return (
-    <div className="relative rounded-3xl shadow-[0_18px_40px_-16px_oklch(0.42_0.06_205/38%),0_4px_12px_-4px_oklch(0.22_0.03_205/18%)]">
-      {/* Bidang dekoratif terang yang di-blur kartu, diklip sendiri supaya tidak
-          ikut memotong bayangan luar kartu. Sengaja pucat agar teks tetap kontras. */}
-      <div aria-hidden="true" className="absolute inset-0 overflow-hidden rounded-3xl">
-        <div className="absolute inset-0 bg-[linear-gradient(150deg,oklch(0.97_0.02_195),oklch(0.94_0.03_190)_50%,oklch(0.96_0.02_205))]" />
-        <div className="absolute -left-10 -top-14 size-40 rounded-full bg-[oklch(0.86_0.07_190/70%)] blur-2xl" />
-        <div className="absolute -bottom-16 -right-8 size-48 rounded-full bg-[oklch(0.88_0.06_205/65%)] blur-2xl" />
-      </div>
-      <LiquidGlassCard
-        className="relative rounded-3xl p-4"
-        borderRadius="1.5rem"
-        shadowIntensity="md"
-        glowIntensity="none"
-        blurIntensity="lg"
-      >
-        <p className="text-[11px] font-medium text-muted-foreground">{label}</p>
-        <p className="mt-1 text-2xl font-bold leading-none tabular-nums text-foreground">
-          {credit.value}
-        </p>
-        <p className="mt-1.5 text-xs leading-snug text-muted-foreground">{credit.caption}</p>
-        {action || credit.to ? (
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-            {action}
-            {credit.to ? (
-              <Link
-                to={credit.to}
-                className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-accent underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {ActionIcon ? <ActionIcon className="size-4" aria-hidden="true" /> : null}
-                {actionLabel ?? "Lihat riwayat"}
-              </Link>
-            ) : null}
-          </div>
-        ) : null}
-        {panel}
-      </LiquidGlassCard>
+    <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-[0_2px_12px_rgba(10,10,11,0.04)] dark:shadow-none">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+        {label}
+      </p>
+      <p className="mt-1.5 font-display text-2xl font-bold leading-none tabular-nums text-foreground">
+        {credit.value}
+      </p>
+      <p className="mt-1.5 text-xs leading-snug text-muted-foreground">{credit.caption}</p>
+      {action || credit.to ? (
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border/75 pt-3">
+          {action}
+          {credit.to ? (
+            <Link
+              to={credit.to}
+              className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-accent underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {ActionIcon ? <ActionIcon className="size-4" aria-hidden="true" /> : null}
+              {actionLabel ?? "Lihat riwayat"}
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+      {panel}
     </div>
   );
 }

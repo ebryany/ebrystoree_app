@@ -76,10 +76,7 @@ export function OnlineLabel({ className }: { className?: string }) {
         className,
       )}
     >
-      <span aria-hidden="true" className="relative flex size-2 shrink-0">
-        <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" />
-        <span className="relative inline-flex size-2 rounded-full bg-success" />
-      </span>
+      <span aria-hidden="true" className="inline-flex size-2 shrink-0 rounded-full bg-success" />
       Online
     </span>
   );

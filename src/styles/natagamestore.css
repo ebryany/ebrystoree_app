@@ -1,13 +1,14 @@
 /* ==========================================================================
-   NATAGAMESTORE - Dark Precision SaaS Gaming & PPOB Design System
-   Mengadopsi kedisiplinan struktur Dark Precision SaaS (Obsidian #08090A,
-   hairline 1px, ruang napas lega, tipografi Manrope rapat + tabular-nums)
-   dengan identitas aksen tunggal NataGamestore Crimson (#E11D48) + Gold (#F59E0B).
-   Bebas AI Slop & Bebas Gradien Biru-Ungu.
+   NATAGAMESTORE x TERASPPOB - Precision SaaS Gaming & PPOB Design System
+   Mendukung dua tema penuh:
+   - Obsidian Dark (default untuk domain gaming natagamestore.com)
+   - Porcelain Light (`data-nata-theme="light"`, default untuk ebrystore.com/terasppob)
+   Bebas AI Slop, Bebas Gradien Biru-Ungu, seluruh pasangan warna lulus WCAG AA/AAA.
    Modern Web Guidance terapan:
    - component-specific-light-dark-theme (`color-scheme: only dark` + `.nata-qr-paper` `only light`)
    - carousel (scroll-snap-type: x mandatory, overscroll-behavior-x: contain, 24px+ hit targets)
-   - tabs (single-row scroll-snap, aria-selected shape indicator, zero layout shift)
+   - tabs (single-row scroll-snap, aria-selected shape underline indicator, zero layout shift)
+   - card (container-type: inline-size, hairline elevation hierarchy)
    - motion (compositor-only transform marquee, Pause button + prefers-reduced-motion opt-in)
    - validate-input-after-interaction (`:user-invalid` + `.nata-invalid`)
    - responsive-table (`@container` stacked cards + sticky thead)
@@ -17,23 +18,32 @@
 .nata-root {
   --nata-bg: #08090a;
   --nata-rail: #0b0c0e;
+  --nata-topbar: rgba(11, 12, 14, 0.92);
   --nata-surface: #0e0f11;
   --nata-surface-2: #141518;
   --nata-surface-3: #1b1d21;
   --nata-border: rgba(255, 255, 255, 0.08);
-  --nata-border-strong: rgba(255, 255, 255, 0.15);
+  --nata-border-strong: rgba(255, 255, 255, 0.16);
   --nata-text: #ededef;
-  --nata-muted: #8a8f98;
-  --nata-subtle: #686d76;
+  --nata-muted: #9ba1ab;
+  --nata-subtle: #787e89;
   --nata-accent: #e11d48;
   --nata-accent-hover: #f43f5e;
   --nata-accent-ink: #ffffff;
+  --nata-accent-soft: rgba(225, 29, 72, 0.14);
+  --nata-accent-soft-ink: #fda4af;
   --nata-gold: #f59e0b;
   --nata-gold-text: #fbbf24;
+  --nata-gold-soft: rgba(245, 158, 11, 0.14);
+  --nata-gold-soft-ink: #fde68a;
   --nata-emerald: #10b981;
+  --nata-emerald-soft: rgba(16, 185, 129, 0.14);
   --nata-rose: #fb7185;
-  --nata-radius: 14px;
-  --nata-radius-sm: 10px;
+  --nata-contrast-bg: #ededef;
+  --nata-contrast-ink: #08090a;
+  --nata-card-shadow: none;
+  --nata-radius: 16px;
+  --nata-radius-sm: 12px;
   --nata-rail-w: 72px;
   --nata-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
@@ -45,6 +55,40 @@
   min-height: 100dvh;
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Tema Porcelain Light Precision SaaS (default untuk ebrystore.com/terasppob + 1-klik toggle) */
+.nata-root[data-nata-theme="light"] {
+  --nata-bg: #fbfbfa;
+  --nata-rail: #ffffff;
+  --nata-topbar: rgba(255, 255, 255, 0.92);
+  --nata-surface: #ffffff;
+  --nata-surface-2: #f4f5f2;
+  --nata-surface-3: #eaebe7;
+  --nata-border: #e6e6e3;
+  --nata-border-strong: #d4d6d0;
+  --nata-text: #0a0a0b;
+  --nata-muted: #5b5e66;
+  --nata-subtle: #6e727c;
+  --nata-accent: #e11d48;
+  --nata-accent-hover: #be123c;
+  --nata-accent-ink: #ffffff;
+  --nata-accent-soft: #fff1f2;
+  --nata-accent-soft-ink: #be123c;
+  --nata-gold: #f59e0b;
+  --nata-gold-text: #92400e;
+  --nata-gold-soft: #fef3c7;
+  --nata-gold-soft-ink: #92400e;
+  --nata-emerald: #065f46;
+  --nata-emerald-soft: #ecfdf5;
+  --nata-rose: #be123c;
+  --nata-contrast-bg: #0a0a0b;
+  --nata-contrast-ink: #fbfbfa;
+  --nata-card-shadow: 0 1px 2px rgba(10, 10, 11, 0.03), 0 6px 20px rgba(10, 10, 11, 0.035);
+
+  color-scheme: only light;
+  background-color: var(--nata-bg);
+  color: var(--nata-text);
 }
 
 .nata-root h1,
@@ -64,18 +108,21 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Permukaan Precision SaaS: matte obsidian + garis hairline 1px bersih */
+/* Permukaan Precision SaaS: garis hairline 1px bersih + elevasi terukur */
 .nata-card {
   background-color: var(--nata-surface);
   border: 1px solid var(--nata-border);
   border-radius: var(--nata-radius);
+  box-shadow: var(--nata-card-shadow);
 }
 
 .nata-card-interactive {
   background-color: var(--nata-surface);
   border: 1px solid var(--nata-border);
   border-radius: var(--nata-radius);
-  transition: border-color 140ms var(--nata-ease), background-color 140ms var(--nata-ease);
+  box-shadow: var(--nata-card-shadow);
+  transition: border-color 140ms var(--nata-ease), background-color 140ms var(--nata-ease),
+    transform 160ms var(--nata-ease);
 }
 
 .nata-card-interactive:hover {
@@ -85,10 +132,10 @@
 
 .nata-card-selected {
   background-color: var(--nata-surface-2);
-  border: 1.5px solid var(--nata-accent);
+  border: 2px solid var(--nata-accent);
 }
 
-/* Pemisah antar seksi ala Precision SaaS (struktur datang dari garis hairline & ruang napas) */
+/* Pemisah antar seksi ala Precision SaaS */
 .nata-band {
   border-top: 1px solid var(--nata-border);
   padding-top: 2rem;
@@ -130,7 +177,7 @@
   gap: 0.25rem;
   padding: 0.45rem 0.25rem;
   font-size: 0.6875rem;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--nata-muted);
   transition: color 140ms var(--nata-ease), background-color 140ms var(--nata-ease);
   cursor: pointer;
@@ -138,11 +185,11 @@
 
 .nata-rail-item:hover {
   color: var(--nata-text);
-  background-color: rgba(255, 255, 255, 0.03);
+  background-color: var(--nata-surface-2);
 }
 
 .nata-rail-item[data-active="true"] {
-  color: var(--nata-text);
+  color: var(--nata-accent);
   font-weight: 700;
 }
 
@@ -151,7 +198,7 @@
   position: absolute;
   inset-block: 10px;
   inset-inline-start: 0;
-  width: 2.5px;
+  width: 3px;
   border-radius: 0 3px 3px 0;
   background-color: var(--nata-accent);
 }
@@ -162,14 +209,14 @@
   inset-inline: 0;
   inset-block-end: 0;
   z-index: 45;
-  background-color: rgba(11, 12, 14, 0.94);
+  background-color: var(--nata-topbar);
   backdrop-filter: blur(12px);
   border-top: 1px solid var(--nata-border);
   padding-bottom: env(safe-area-inset-bottom);
 }
 
 .nata-mobile-safe-pad {
-  padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  padding-bottom: calc(5.25rem + env(safe-area-inset-bottom));
 }
 
 @media (min-width: 1024px) {
@@ -210,7 +257,7 @@
   width: 24px;
   padding: 10px 2px;
   background-clip: content-box;
-  background-color: rgba(255, 255, 255, 0.16);
+  background-color: var(--nata-border-strong);
   border-radius: 999px;
   cursor: pointer;
   transition: width 180ms var(--nata-ease), background-color 180ms var(--nata-ease);
@@ -221,13 +268,13 @@
   background-color: var(--nata-accent);
 }
 
-/* Garis progress putih-putih pada Pop-up Member Desktop & Kartu Kanan Atas */
+/* Indikator progress pada Kartu Member */
 .nata-white-bar {
   height: 24px;
   flex: 1;
   padding: 10px 0;
   background-clip: content-box;
-  background-color: rgba(255, 255, 255, 0.22);
+  background-color: var(--nata-border-strong);
   border-radius: 999px;
   cursor: pointer;
   position: relative;
@@ -235,19 +282,19 @@
 }
 
 .nata-white-bar[aria-current="true"] {
-  background-color: #ededef;
+  background-color: var(--nata-accent);
 }
 
-/* Tablist Single-Row Scrollable (Modern Web Guidance: tabs) */
+/* Tablist Single-Row Scrollable dengan shape underline indicator (Modern Web Guidance: tabs) */
 .nata-tablist {
   display: flex;
   flex-wrap: nowrap;
   overflow-x: auto;
   scroll-snap-type: inline proximity;
   overscroll-behavior-x: contain;
-  gap: 0.4rem;
+  gap: 0.35rem;
   scrollbar-width: none;
-  padding-bottom: 2px;
+  border-bottom: 1px solid var(--nata-border);
 }
 
 .nata-tablist::-webkit-scrollbar {
@@ -258,49 +305,83 @@
   position: relative;
   flex: none;
   scroll-snap-align: start;
-  min-height: 36px;
-  padding: 0.42rem 0.9rem;
-  border-radius: 9999px;
-  border: 1px solid var(--nata-border);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 42px;
+  padding: 0.5rem 0.85rem 0.65rem;
   background-color: transparent;
   color: var(--nata-muted);
   font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
-  transition: color 130ms var(--nata-ease), border-color 130ms var(--nata-ease), background-color 130ms var(--nata-ease);
+  transition: color 130ms var(--nata-ease);
 }
 
 .nata-tab-btn:hover {
   color: var(--nata-text);
-  border-color: var(--nata-border-strong);
 }
 
 .nata-tab-btn[aria-selected="true"] {
-  color: #08090a;
-  border-color: #ededef;
-  background-color: #ededef;
+  color: var(--nata-text);
 }
 
-/* Widget TOP UP KILAT: Obsidian Precision header dengan garis aksen Crimson presisi */
+.nata-tab-btn[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 2.5px solid var(--nata-accent);
+  border-radius: 2px 2px 0 0;
+}
+
+/* Filter Pill Ringkas (untuk sub-filter game promo) */
+.nata-filter-pill {
+  flex: none;
+  scroll-snap-align: start;
+  min-height: 36px;
+  padding: 0.35rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--nata-border);
+  background-color: var(--nata-surface);
+  color: var(--nata-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 130ms var(--nata-ease), background-color 130ms var(--nata-ease),
+    color 130ms var(--nata-ease);
+}
+
+.nata-filter-pill:hover {
+  color: var(--nata-text);
+  border-color: var(--nata-border-strong);
+}
+
+.nata-filter-pill[aria-pressed="true"] {
+  border-color: var(--nata-accent);
+  background-color: var(--nata-accent-soft);
+  color: var(--nata-accent-soft-ink);
+}
+
+/* Widget TOP UP KILAT: adaptif Light/Dark dengan garis aksen Crimson presisi */
 .nata-kilat-header {
   background-color: var(--nata-surface-2);
-  border-top: 2px solid var(--nata-accent);
+  border-top: 2.5px solid var(--nata-accent);
   border-bottom: 1px solid var(--nata-border);
   color: var(--nata-text);
-  padding: 0.9rem 1rem 0.95rem;
+  padding: 1rem 1.05rem;
   border-radius: var(--nata-radius) var(--nata-radius) 0 0;
 }
 
 .nata-kilat-game-btn {
   position: relative;
-  flex: 1 0 50px;
+  flex: 1 0 52px;
   max-width: 60px;
   aspect-ratio: 1 / 1;
   border-radius: 12px;
   overflow: hidden;
-  border: 1.5px solid var(--nata-border-strong);
+  border: 2px solid transparent;
   cursor: pointer;
-  transition: transform 200ms var(--nata-ease), border-color 160ms ease, opacity 160ms ease;
+  transition: transform 180ms var(--nata-ease), border-color 150ms ease, opacity 150ms ease;
   opacity: 0.72;
 }
 
@@ -311,10 +392,14 @@
 
 .nata-kilat-game-btn[aria-selected="true"] {
   opacity: 1;
-  border: 2px solid #ffffff;
-  transform: translateY(-3px) scale(1.06);
+  border-color: var(--nata-accent);
+  transform: translateY(-2px) scale(1.04);
   z-index: 2;
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.55);
+}
+
+/* Container-aware grid untuk katalog game & PPOB */
+.nata-catalog-container {
+  container-type: inline-size;
 }
 
 /* Produk Digital Slide-Out Marquee (Compositor-Only + Reduced Motion Safe) */
@@ -378,14 +463,14 @@
 /* Input & validasi pasca-interaksi (`:user-invalid` + fallback) */
 .nata-input {
   width: 100%;
-  background-color: #0b0c0e;
+  background-color: var(--nata-surface-2);
   color: var(--nata-text);
   border: 1px solid var(--nata-border-strong);
   border-radius: var(--nata-radius-sm);
   padding: 0.65rem 0.85rem;
   font-size: 0.875rem;
   line-height: 1.45;
-  transition: border-color 120ms ease, box-shadow 120ms ease;
+  transition: border-color 120ms ease, background-color 120ms ease;
 }
 
 .nata-input::placeholder {
@@ -393,14 +478,15 @@
 }
 
 .nata-input:focus-visible {
-  outline: none;
-  border-color: rgba(255, 255, 255, 0.35);
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08);
+  outline: 2px solid var(--nata-accent);
+  outline-offset: 1px;
+  border-color: var(--nata-accent);
+  background-color: var(--nata-surface);
 }
 
 .nata-input:is(:user-invalid, .nata-invalid) {
   border-color: var(--nata-rose);
-  background-color: #1c1014;
+  background-color: var(--nata-accent-soft);
 }
 
 .nata-input:is(:user-invalid, .nata-invalid) + .nata-field-error {
@@ -409,16 +495,16 @@
 
 .nata-field-error {
   display: none;
-  color: #fda4af;
+  color: var(--nata-rose);
   font-size: 0.8125rem;
   margin-top: 0.35rem;
 }
 
-/* Focus ring yang selalu jelas untuk navigasi keyboard (R-32) */
+/* Focus ring jelas untuk navigasi keyboard (R-32) */
 .nata-root a:focus-visible,
 .nata-root button:focus-visible,
 .nata-root select:focus-visible {
-  outline: 2px solid #ededef;
+  outline: 2px solid var(--nata-accent);
   outline-offset: 2px;
 }
 
@@ -427,11 +513,11 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 42px;
+  min-height: 44px;
   background-color: var(--nata-accent);
   color: var(--nata-accent-ink);
   font-weight: 700;
-  border-radius: 9999px;
+  border-radius: 12px;
   padding: 0.6rem 1.25rem;
   font-size: 0.875rem;
   border: 1px solid transparent;
@@ -454,19 +540,19 @@
   justify-content: center;
   gap: 0.45rem;
   min-height: 40px;
-  background-color: #ededef;
-  color: #08090a;
+  background-color: var(--nata-contrast-bg);
+  color: var(--nata-contrast-ink);
   font-weight: 700;
-  border-radius: 9999px;
-  padding: 0.55rem 1.2rem;
-  font-size: 0.85rem;
+  border-radius: 12px;
+  padding: 0.55rem 1.15rem;
+  font-size: 0.825rem;
   border: 1px solid transparent;
   cursor: pointer;
-  transition: background-color 130ms var(--nata-ease);
+  transition: opacity 130ms var(--nata-ease);
 }
 
 .nata-btn-white:hover:not(:disabled) {
-  background-color: #ffffff;
+  opacity: 0.9;
 }
 
 .nata-btn-secondary {
@@ -475,10 +561,10 @@
   justify-content: center;
   gap: 0.45rem;
   min-height: 40px;
-  background-color: var(--nata-surface-2);
+  background-color: var(--nata-surface);
   color: var(--nata-text);
   font-weight: 600;
-  border-radius: 9999px;
+  border-radius: 12px;
   padding: 0.55rem 1.05rem;
   font-size: 0.825rem;
   border: 1px solid var(--nata-border-strong);
@@ -487,8 +573,8 @@
 }
 
 .nata-btn-secondary:hover:not(:disabled) {
-  background-color: var(--nata-surface-3);
-  border-color: rgba(255, 255, 255, 0.24);
+  background-color: var(--nata-surface-2);
+  border-color: var(--nata-text);
 }
 
 .nata-btn-secondary:disabled {
@@ -516,7 +602,6 @@ dialog.nata-dialog {
   max-width: min(560px, calc(100vw - 1.5rem));
   width: 100%;
   margin: auto;
-  color-scheme: only dark;
 }
 
 dialog.nata-dialog-wide {
@@ -528,7 +613,7 @@ dialog.nata-dialog:modal {
 }
 
 dialog.nata-dialog::backdrop {
-  background-color: rgba(4, 5, 6, 0.84);
+  background-color: rgba(4, 5, 6, 0.72);
   backdrop-filter: blur(4px);
   overflow: hidden;
   overscroll-behavior: contain;
@@ -578,7 +663,7 @@ dialog.nata-dialog::backdrop {
 }
 
 .nata-table tbody tr:hover td {
-  background-color: rgba(255, 255, 255, 0.02);
+  background-color: var(--nata-surface-2);
 }
 
 @container (width < 640px) {
@@ -640,7 +725,6 @@ dialog.nata-dialog::backdrop {
 /* ==========================================================================
    NATAGAMESTORE ADMIN CONSOLE - Modern Precision SaaS (DNA Home Ebrystore)
    Default Light Mode (Porcelain #FBFBFA) + 1-Klik Toggle Dark Obsidian (#08090A)
-   Hairline 1px, Manrope Variable rapat (-0.025em), tabular-nums, zero AI slop.
    ========================================================================== */
 
 .nata-root.nata-admin-precision {
@@ -720,7 +804,6 @@ dialog.nata-dialog::backdrop {
   background-color: var(--nata-surface-2);
 }
 
-/* Native <details> Accordion & Disclosure (modern-web-guidance: accordion + search-hidden-content) */
 .nata-adm-details summary {
   list-style: none;
   display: flex;
@@ -746,7 +829,6 @@ dialog.nata-dialog::backdrop {
   transform: rotate(90deg);
 }
 
-/* Penyesuaian warna semantik status agar lulus kontras WCAG AA di Mode Terang & Gelap */
 .nata-admin-precision:not([data-nata-admin-theme="dark"]) .text-emerald-300,
 .nata-admin-precision:not([data-nata-admin-theme="dark"]) .text-emerald-200 {
   color: #047857 !important;

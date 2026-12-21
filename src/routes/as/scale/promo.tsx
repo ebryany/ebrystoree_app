@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ShieldAlert, Sparkles, Tag, Wallet } from "@/components/icons/lucide-compat";
+import { ShieldAlert, Tag, TrendingUp, Wallet } from "@/components/icons/lucide-compat";
 
 import { AdminError, AdminLoading } from "@/components/admin/admin-ui";
 import {
@@ -131,7 +131,7 @@ function ScalePromoPage() {
           value={`${organicPct}%`}
           subtext={`${promo.organicOrders} order organik (${formatRupiah(promo.organicGmv)})`}
           tone="positive"
-          icon={<Sparkles className="size-4" aria-hidden="true" />}
+          icon={<TrendingUp className="size-4" aria-hidden="true" />}
         />
         <ScaleMetricTile
           label="GMV Order Berpromo"

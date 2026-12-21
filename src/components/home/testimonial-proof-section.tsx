@@ -228,7 +228,7 @@ function ProofLightboxDialog({
         }
         pressedOutsideRef.current = false;
       }}
-      className="testimonial-lightbox m-auto max-h-[92dvh] w-[min(56rem,calc(100dvw-1.5rem))] overflow-hidden rounded-2xl border border-[var(--home-border-strong)] bg-[var(--home-surface)] p-0 text-[var(--home-ink)] shadow-2xl"
+      className="testimonial-lightbox m-auto max-h-[92dvh] w-[min(56rem,calc(100dvw-1.5rem))] overflow-hidden rounded-2xl border border-[var(--home-border-strong)] bg-[var(--home-surface)] p-0 text-[var(--home-ink)] shadow-[0_18px_48px_rgba(10,10,11,0.16)]"
     >
       {activeItem && activeIndex !== null ? (
         <div className="grid max-h-[92dvh] grid-cols-1 overflow-y-auto md:grid-cols-[minmax(0,1.25fr)_minmax(17rem,0.75fr)]">

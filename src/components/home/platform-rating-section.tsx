@@ -330,7 +330,7 @@ function PlatformRatingModal({
         }
         pressedOutsideRef.current = false;
       }}
-      className="teras-sheet-dialog m-auto max-h-[92dvh] w-[min(34rem,calc(100dvw-1.25rem))] overflow-hidden rounded-2xl border border-[var(--home-border-strong)] bg-[var(--home-surface)] p-0 text-[var(--home-ink)] shadow-2xl"
+      className="teras-sheet-dialog m-auto max-h-[92dvh] w-[min(34rem,calc(100dvw-1.25rem))] overflow-hidden rounded-2xl border border-[var(--home-border-strong)] bg-[var(--home-surface)] p-0 text-[var(--home-ink)] shadow-[0_18px_48px_rgba(10,10,11,0.16)]"
     >
       <div className="flex max-h-[92dvh] flex-col">
         <div className="flex items-start justify-between gap-3 border-b border-[var(--home-border)] px-5 py-4 sm:px-6">
