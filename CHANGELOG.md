@@ -2,6 +2,13 @@
 
 ## Belum dirilis
 
+### 26 Desember 2026 | Beranda admin NataGamestore
+
+- Tata ulang beranda dan navigasi bersama agar antrean, pembayaran dan status pengiriman mudah dibedakan. Pisahkan status bayar dan kirim di tabel, tampilkan seluruh rentang grafik 7/30/90 hari, dan sediakan rincian harian. Tidak ada perubahan transaksi atau skema.
+- Build Nitro `node-server` dari checkout terisolasi berhasil. ESLint kedua komponen lulus. Chrome lokal dengan data sintetis: tujuh lebar, dua tema, filter periode, navigasi, pencarian, rincian, kondisi kosong dan gagal. Rute admin dan pesanan merespons 200 pada build lokal tanpa sesi produksi.
+- Verifikasi terarah: 140 tes lulus, dua tes kontrak tampilan checkout QRIS EbryStore gagal pada susunan pascabayar dan penanda lama. Typecheck checkout rilis melaporkan delapan error pada SEO dan runtime Digiflazz. File terkait di luar perubahan ini.
+- Status saat commit: belum di-deploy. Target rilis web `ebrystore-20261226-01`.
+
 ### EbryOS AI Workforce 24/7 + 9Router Tool-Calling Runtime + Real n8n-Grade EbryFlow Studio (`ebrystore-20261221-09`)
 
 - **Database AI Workforce, Shift 24/7 & Atomic RPC ([20261221220000_ebryos_ai_workforce_9router_engine.sql](supabase/migrations/20261221220000_ebryos_ai_workforce_9router_engine.sql))**:

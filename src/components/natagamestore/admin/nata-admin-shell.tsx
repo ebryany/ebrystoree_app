@@ -44,7 +44,10 @@ const DEFAULT_PINS = ["overview", "orders", "members", "settings", "notification
 const FREQ_BADGE: Record<NataAdminModuleDef["frequency"], { label: string; cls: string }> = {
   harian: { label: "Harian", cls: "bg-emerald-500/12 text-emerald-300 border-emerald-500/25" },
   mingguan: { label: "Mingguan", cls: "bg-amber-500/12 text-amber-300 border-amber-500/25" },
-  setup: { label: "Atur Sekali", cls: "bg-[var(--nata-surface-2)] text-[var(--nata-muted)] border-[var(--nata-border)]" },
+  setup: {
+    label: "Atur Sekali",
+    cls: "bg-[var(--nata-surface-2)] text-[var(--nata-muted)] border-[var(--nata-border)]",
+  },
   darurat: { label: "Saat Masalah", cls: "bg-rose-500/12 text-rose-300 border-rose-500/25" },
 };
 
@@ -103,7 +106,7 @@ export function NataAdminShell({
       const rawPins = window.localStorage.getItem(PINS_STORAGE_KEY);
       if (rawPins) {
         const parsed = JSON.parse(rawPins);
-        if (Array.isArray(parsed) && parsed.length > 0) setPins(parsed.slice(0, 8));
+        if (Array.isArray(parsed)) setPins(parsed.slice(0, 8));
       }
     } catch {
       // Abaikan
@@ -136,7 +139,8 @@ export function NataAdminShell({
   const togglePin = (key: string) => {
     setPins((prev) => {
       const next = prev.includes(key) ? prev.filter((k) => k !== key) : [key, ...prev].slice(0, 8);
-      if (typeof window !== "undefined") window.localStorage.setItem(PINS_STORAGE_KEY, JSON.stringify(next));
+      if (typeof window !== "undefined")
+        window.localStorage.setItem(PINS_STORAGE_KEY, JSON.stringify(next));
       return next;
     });
   };
@@ -152,7 +156,8 @@ export function NataAdminShell({
 
   const visibleModules = useMemo(() => {
     const role = auth?.admin?.role ?? "operator";
-    const perms = (auth?.admin as { permissions?: Record<string, boolean> } | undefined)?.permissions ?? { all: true };
+    const perms = (auth?.admin as { permissions?: Record<string, boolean> } | undefined)
+      ?.permissions ?? { all: true };
     return NATA_ADMIN_MODULES.filter((m) => {
       if (role === "owner") return true;
       if (m.ownerOnly) return false;
@@ -163,7 +168,9 @@ export function NataAdminShell({
 
   const cmdMatches = useMemo(() => {
     const allowed = new Set(visibleModules.map((m) => m.key));
-    return searchNataAdminModules(cmdQuery).filter((m) => allowed.has(m.key)).slice(0, 12);
+    return searchNataAdminModules(cmdQuery)
+      .filter((m) => allowed.has(m.key))
+      .slice(0, 12);
   }, [cmdQuery, visibleModules]);
 
   const launcherMatches = useMemo(() => {
@@ -207,7 +214,8 @@ export function NataAdminShell({
             Sesi Admin {auth?.brandName || "NataGamestore"} Diperlukan
           </h1>
           <p className="mt-2 text-sm text-[var(--nata-muted)]">
-            Silakan masuk melalui gerbang khusus admin untuk mengelola toko, pesanan, QRIS, Digiflazz, dan 40 modul operasional.
+            Silakan masuk melalui gerbang khusus admin untuk mengelola toko, pesanan, QRIS,
+            Digiflazz, dan 40 modul operasional.
           </p>
           <a href={resolveNataHref("/admin/masuk")} className="nata-btn-primary mt-5 w-full">
             Masuk ke Dashboard Admin
@@ -225,14 +233,16 @@ export function NataAdminShell({
   } as React.CSSProperties;
 
   const dailyModules = visibleModules.filter(
-    (m) => m.isDailyCore || m.key === "members" || m.key === "settings" || m.key === "notifications",
+    (m) =>
+      !pins.includes(m.key) &&
+      (m.isDailyCore || ["members", "settings", "notifications"].includes(m.key)),
   );
   const pinnedModules = pins
     .map((k) => visibleModules.find((m) => m.key === k))
     .filter((m): m is NataAdminModuleDef => Boolean(m));
 
   const renderLink = (mod: NataAdminModuleDef, onNavigate?: () => void) => {
-    const Icon = iconForDomain(mod.domain);
+    const Icon = mod.key === "overview" ? LayoutDashboard : iconForDomain(mod.domain);
     const isActive = mod.key === activeNav;
     return (
       <a
@@ -240,17 +250,17 @@ export function NataAdminShell({
         href={resolveNataHref(mod.href)}
         onClick={onNavigate}
         aria-current={isActive ? "page" : undefined}
-        className={`group flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-[13px] font-semibold transition-colors ${
+        className={`group flex min-h-11 items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
           isActive
-            ? "border border-[var(--nata-accent)]/35 bg-[var(--nata-accent)]/10 text-[var(--nata-accent)]"
+            ? "border border-transparent bg-[var(--nata-accent)]/10 text-[var(--nata-rose)]"
             : "border border-transparent text-[var(--nata-muted)] hover:bg-[var(--nata-surface-2)] hover:text-[var(--nata-text)]"
         }`}
       >
         <span className="flex min-w-0 items-center gap-2">
-          <Icon className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">{mod.label}</span>
+          <Icon className="size-4 shrink-0" />
+          <span className="break-words">{mod.label}</span>
         </span>
-        <span className="nata-mono text-[10px] opacity-55">#{mod.number}</span>
+        {isActive && <ChevronRight aria-hidden className="size-4 shrink-0" />}
       </a>
     );
   };
@@ -262,7 +272,8 @@ export function NataAdminShell({
         <button
           type="button"
           onClick={() => toggleSidebarMode("daily")}
-          className={`rounded-md px-2 py-1.5 text-[11px] font-bold transition-colors ${
+          aria-pressed={sidebarMode === "daily"}
+          className={`min-h-11 rounded-md px-2 py-1.5 text-xs font-bold transition-colors ${
             sidebarMode === "daily"
               ? "bg-[var(--nata-surface)] text-[var(--nata-text)] shadow-xs"
               : "text-[var(--nata-muted)] hover:text-[var(--nata-text)]"
@@ -273,13 +284,14 @@ export function NataAdminShell({
         <button
           type="button"
           onClick={() => toggleSidebarMode("full")}
-          className={`rounded-md px-2 py-1.5 text-[11px] font-bold transition-colors ${
+          aria-pressed={sidebarMode === "full"}
+          className={`min-h-11 rounded-md px-2 py-1.5 text-xs font-bold transition-colors ${
             sidebarMode === "full"
               ? "bg-[var(--nata-surface)] text-[var(--nata-text)] shadow-xs"
               : "text-[var(--nata-muted)] hover:text-[var(--nata-text)]"
           }`}
         >
-          Semua 40
+          Semua menu
         </button>
       </div>
 
@@ -288,19 +300,21 @@ export function NataAdminShell({
           {pinnedModules.length > 0 ? (
             <div className="space-y-1">
               <div className="flex items-center justify-between px-2 text-[10px] font-bold uppercase tracking-wider text-[var(--nata-subtle)]">
-                <span>Menu Favorit Anda</span>
+                <span>Favorit</span>
                 <Star className="h-3 w-3 text-amber-400" />
               </div>
               {pinnedModules.map((m) => renderLink(m, onNavigate))}
             </div>
           ) : null}
 
-          <div className="space-y-1 border-t border-[var(--nata-border)] pt-3">
-            <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-[var(--nata-subtle)]">
-              Operasional Inti
+          {dailyModules.length > 0 && (
+            <div className="space-y-1 border-t border-[var(--nata-border)] pt-3">
+              <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-[var(--nata-subtle)]">
+                Operasional Inti
+              </div>
+              {dailyModules.map((m) => renderLink(m, onNavigate))}
             </div>
-            {dailyModules.map((m) => renderLink(m, onNavigate))}
-          </div>
+          )}
 
           <button
             type="button"
@@ -312,7 +326,7 @@ export function NataAdminShell({
           >
             <span className="flex items-center gap-2">
               <LayoutGrid className="h-3.5 w-3.5 text-[var(--nata-accent)]" />
-              Buka Peta 40 Modul
+              Jelajahi modul
             </span>
             <ChevronRight className="h-3.5 w-3.5 text-[var(--nata-muted)]" />
           </button>
@@ -353,7 +367,7 @@ export function NataAdminShell({
       style={rootStyle}
     >
       {/* Sidebar Desktop Precision SaaS */}
-      <aside className="hidden w-68 shrink-0 flex-col border-r border-[var(--nata-border)] bg-[var(--nata-rail)] lg:flex">
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-[var(--nata-border)] bg-[var(--nata-rail)] lg:flex">
         <div className="flex h-14 items-center gap-2.5 border-b border-[var(--nata-border)] px-4">
           <span
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold"
@@ -365,7 +379,7 @@ export function NataAdminShell({
             <div className="nata-display truncate text-sm font-bold text-[var(--nata-text)]">
               {auth.brandName}
             </div>
-            <div className="text-[11px] text-[var(--nata-muted)]">Admin Console · 40 Modul</div>
+            <div className="text-xs text-[var(--nata-muted)]">Panel admin</div>
           </div>
         </div>
 
@@ -410,13 +424,14 @@ export function NataAdminShell({
       {/* Kolom Utama */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Sticky Topbar Ringkas (<12% viewport, ala Admin Ebrystore) */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-[var(--nata-border)] bg-[var(--nata-surface)]/95 px-4 backdrop-blur-xs sm:px-6">
+        <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-1 border-b border-[var(--nata-border)] bg-[var(--nata-surface)] px-2 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               onClick={() => setSidebarOpen((v) => !v)}
-              aria-label="Buka navigasi admin"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--nata-border)] bg-[var(--nata-surface-2)] text-[var(--nata-text)] lg:hidden"
+              aria-label={sidebarOpen ? "Tutup navigasi admin" : "Buka navigasi admin"}
+              aria-expanded={sidebarOpen}
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg bg-[var(--nata-surface-2)] text-[var(--nata-text)] lg:hidden"
             >
               {sidebarOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
@@ -436,15 +451,16 @@ export function NataAdminShell({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 [&>*]:min-h-11 [&>*]:min-w-11">
             {/* Tombol Pencarian Niat Ctrl+K */}
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
+              aria-label="Cari menu atau tindakan"
               className="flex items-center gap-2 rounded-lg border border-[var(--nata-border-strong)] bg-[var(--nata-surface-2)] px-3 py-1.5 text-xs text-[var(--nata-muted)] hover:text-[var(--nata-text)]"
             >
               <Search className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">Mau ngapain hari ini?</span>
+              <span className="hidden md:inline">Cari menu atau tindakan</span>
               <kbd className="nata-mono hidden rounded border border-[var(--nata-border)] bg-[var(--nata-surface)] px-1.5 py-0.5 text-[10px] sm:inline">
                 Ctrl+K
               </kbd>
@@ -453,11 +469,12 @@ export function NataAdminShell({
             <button
               type="button"
               onClick={() => setLauncherOpen(true)}
-              title="Peta Semua 40 Modul"
+              title="Jelajahi modul"
+              aria-label="Jelajahi modul"
               className="nata-btn-secondary !px-2.5 !py-1.5 !text-xs"
             >
               <LayoutGrid className="h-3.5 w-3.5 text-[var(--nata-accent)]" />
-              <span className="hidden sm:inline">40 Modul</span>
+              <span className="hidden sm:inline">Modul</span>
             </button>
 
             <a
@@ -471,7 +488,9 @@ export function NataAdminShell({
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label={theme === "light" ? "Ubah ke mode gelap Obsidian" : "Ubah ke mode terang Porcelain"}
+              aria-label={
+                theme === "light" ? "Ubah ke mode gelap Obsidian" : "Ubah ke mode terang Porcelain"
+              }
               title={theme === "light" ? "Mode Gelap Obsidian" : "Mode Terang Porcelain"}
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--nata-border)] bg-[var(--nata-surface)] text-[var(--nata-muted)] hover:text-[var(--nata-text)]"
             >
@@ -504,10 +523,18 @@ export function NataAdminShell({
           </div>
         ) : null}
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">
-          <div className="mx-auto max-w-6xl space-y-6">
+        <main className="min-w-0 flex-1 p-4 sm:p-6 xl:p-8">
+          <div
+            className={`mx-auto space-y-5 ${activeNav === "overview" ? "max-w-[90rem]" : "max-w-6xl"}`}
+          >
             {/* Header 4-Zona Seragam + Panduan 1-Klik <details> */}
-            <div className="space-y-3 border-b border-[var(--nata-border)] pb-5">
+            <div
+              className={
+                activeNav === "overview"
+                  ? ""
+                  : "space-y-3 border-b border-[var(--nata-border)] pb-5"
+              }
+            >
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
@@ -518,15 +545,23 @@ export function NataAdminShell({
                       <button
                         type="button"
                         onClick={() => togglePin(activeModule.key)}
-                        title={pins.includes(activeModule.key) ? "Lepas dari Menu Favorit" : "Sematkan ke Menu Favorit"}
-                        className="inline-flex items-center gap-1 rounded-full border border-[var(--nata-border)] bg-[var(--nata-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--nata-muted)] hover:text-[var(--nata-text)]"
+                        title={
+                          pins.includes(activeModule.key)
+                            ? "Lepas dari Menu Favorit"
+                            : "Sematkan ke Menu Favorit"
+                        }
+                        aria-pressed={pins.includes(activeModule.key)}
+                        aria-label="Sematkan ke favorit"
+                        className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg px-2 text-xs font-semibold text-[var(--nata-muted)] hover:bg-[var(--nata-surface-2)]"
                       >
                         <Star
                           className={`h-3 w-3 ${
                             pins.includes(activeModule.key) ? "text-amber-400 fill-amber-400" : ""
                           }`}
                         />
-                        {pins.includes(activeModule.key) ? "Favorit" : "Pin"}
+                        <span className="hidden sm:inline">
+                          {pins.includes(activeModule.key) ? "Favorit" : "Sematkan"}
+                        </span>
                       </button>
                     ) : null}
                   </div>
@@ -534,10 +569,12 @@ export function NataAdminShell({
                     <p className="mt-1 text-sm text-[var(--nata-muted)]">{subtitle}</p>
                   ) : null}
                 </div>
-                {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+                {actions ? (
+                  <div className="flex flex-wrap items-center gap-2">{actions}</div>
+                ) : null}
               </div>
 
-              {activeModule?.helpGuide ? (
+              {activeModule?.helpGuide && activeNav !== "overview" ? (
                 <details className="nata-adm-details rounded-lg border border-[var(--nata-border)] bg-[var(--nata-surface-2)] px-3.5 py-2 text-xs">
                   <summary className="font-semibold text-[var(--nata-muted)]">
                     <HelpCircle className="h-3.5 w-3.5 text-[var(--nata-accent)]" />
@@ -580,7 +617,8 @@ export function NataAdminShell({
           <div className="max-h-80 space-y-1 overflow-y-auto">
             {cmdMatches.length === 0 ? (
               <p className="py-6 text-center text-xs text-[var(--nata-muted)]">
-                Tidak ada modul cocok. Coba kata kunci seperti "pesanan", "harga", "qris", "wa", atau "seo".
+                Tidak ada modul cocok. Coba kata kunci seperti "pesanan", "harga", "qris", "wa",
+                atau "seo".
               </p>
             ) : (
               cmdMatches.map((m) => (
@@ -592,12 +630,16 @@ export function NataAdminShell({
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 text-xs font-bold text-[var(--nata-text)]">
-                      <span className="nata-mono text-[10px] text-[var(--nata-accent)]">#{m.number}</span>
+                      <span className="nata-mono text-[10px] text-[var(--nata-accent)]">
+                        #{m.number}
+                      </span>
                       <span>{m.label}</span>
                     </div>
                     <div className="mt-0.5 text-[11px] text-[var(--nata-muted)]">{m.shortDesc}</div>
                   </div>
-                  <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${FREQ_BADGE[m.frequency].cls}`}>
+                  <span
+                    className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${FREQ_BADGE[m.frequency].cls}`}
+                  >
                     {FREQ_BADGE[m.frequency].label}
                   </span>
                 </a>
@@ -655,7 +697,9 @@ export function NataAdminShell({
                               <span className="text-xs font-bold text-[var(--nata-text)] hover:underline">
                                 {m.label}
                               </span>
-                              <span className={`rounded-full border px-1.5 py-0.5 text-[9px] font-semibold ${FREQ_BADGE[m.frequency].cls}`}>
+                              <span
+                                className={`rounded-full border px-1.5 py-0.5 text-[9px] font-semibold ${FREQ_BADGE[m.frequency].cls}`}
+                              >
                                 {FREQ_BADGE[m.frequency].label}
                               </span>
                             </div>
@@ -669,7 +713,9 @@ export function NataAdminShell({
                             aria-label={pinned ? `Lepas pin ${m.label}` : `Sematkan ${m.label}`}
                             className="shrink-0 rounded-md p-1 text-[var(--nata-muted)] hover:bg-[var(--nata-surface)]"
                           >
-                            <Star className={`h-3.5 w-3.5 ${pinned ? "text-amber-400 fill-amber-400" : ""}`} />
+                            <Star
+                              className={`h-3.5 w-3.5 ${pinned ? "text-amber-400 fill-amber-400" : ""}`}
+                            />
                           </button>
                         </div>
                       );

@@ -1,495 +1,464 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  AlertTriangle,
-  ArrowUpRight,
-  CheckCircle2,
-  RefreshCw,
-  ShieldCheck,
-  TrendingUp,
-} from "@/components/icons/lucide-compat";
+import { AlertTriangle, ChevronRight, RefreshCw } from "@/components/icons/lucide-compat";
 import { getNataExecutiveDashboard } from "@/lib/natagamestore/admin-suite-ops.functions";
 import { formatIdr, resolveNataHref } from "@/lib/natagamestore/types";
 import { NataAdminShell } from "./nata-admin-shell";
+import "./nata-admin-overview.css";
+
+type Dashboard = Extract<
+  Awaited<ReturnType<typeof getNataExecutiveDashboard>>,
+  { unauthenticated: false }
+>;
+type Period = 7 | 30 | 90;
+
+const statuses: Record<string, [string, string]> = {
+  paid: ["Lunas", "good"],
+  waiting_payment: ["Menunggu bayar", "neutral"],
+  expired: ["Kedaluwarsa", "neutral"],
+  cancelled: ["Dibatalkan", "neutral"],
+  refunded: ["Dikembalikan", "neutral"],
+  queued: ["Dalam antrean", "neutral"],
+  pending: ["Menunggu", "warning"],
+  dispatching: ["Sedang dikirim", "warning"],
+  succeeded: ["Terkirim", "good"],
+  failed: ["Gagal", "bad"],
+  review: ["Perlu ditinjau", "warning"],
+};
+
+function Status({ value }: { value: string }) {
+  const [label, tone] = statuses[value] ?? [value || "Belum diketahui", "neutral"];
+  return (
+    <span className="no-status" data-tone={tone}>
+      {label}
+    </span>
+  );
+}
+
+const dateLabel = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
+function PaymentTrend({ ledger }: { ledger: Dashboard["ledger"] }) {
+  const [index, setIndex] = useState<number | null>(null);
+  const { daily } = ledger;
+  const peak = Math.max(0, ...daily.map((day) => day.revenue));
+  const active = daily[index ?? -1];
+  if (!peak) return <p className="no-empty">Belum ada pembayaran pada grafik harian.</p>;
+
+  return (
+    <figure>
+      <figcaption className="no-between">
+        <strong>Pembayaran harian</strong>
+        <span>
+          {active
+            ? `${dateLabel.format(new Date(active.date))} · ${active.count} lunas · ${formatIdr(active.revenue)}`
+            : `Tertinggi ${formatIdr(peak)}`}
+        </span>
+      </figcaption>
+      <div className="no-chart" onPointerLeave={() => setIndex(null)}>
+        {daily.map((day, i) => (
+          <div key={day.date} aria-hidden="true" onPointerEnter={() => setIndex(i)}>
+            <span style={{ height: `${(100 * day.revenue) / peak}%` }} />
+          </div>
+        ))}
+      </div>
+      <div className="no-between no-dates">
+        {[0, Math.floor(daily.length / 2), daily.length - 1].map((i) => (
+          <span key={i}>{dateLabel.format(new Date(daily[i].date))}</span>
+        ))}
+      </div>
+      <details>
+        <summary>Rincian harian (UTC)</summary>
+        <div className="no-scroll" role="region" aria-label="Pembayaran harian" tabIndex={0}>
+          <table>
+            <thead>
+              <tr>
+                <th>Tanggal</th>
+                <th>Lunas</th>
+                <th>Total</th>
+                <th>Laba</th>
+              </tr>
+            </thead>
+            <tbody>
+              {daily.map((day) => (
+                <tr key={day.date}>
+                  <th scope="row">{dateLabel.format(new Date(day.date))}</th>
+                  <td>{day.count}</td>
+                  <td>{formatIdr(day.revenue)}</td>
+                  <td>{formatIdr(day.profit)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </figure>
+  );
+}
+
+function Attention({ triage: t, days }: { triage: Dashboard["triage"]; days: Period }) {
+  const items = [
+    t.failedOrReview > 0 && {
+      title: `${t.failedOrReview} pesanan gagal atau perlu ditinjau`,
+      hint: `Buka antrean · ${days} hari`,
+      href: "/admin/m/order-queue",
+    },
+    t.pendingOrders > 0 && {
+      title: `${t.pendingOrders} pengiriman dalam proses`,
+      hint: `Pantau antrean · ${days} hari`,
+      href: "/admin/m/order-queue",
+    },
+    t.pendingRefundsCount > 0 && {
+      title: `${t.pendingRefundsCount} pengembalian dana menunggu`,
+      hint: "Periksa pengajuan",
+      href: "/admin/m/refunds",
+    },
+    t.qrisTokenBad && {
+      title: "Token QRIS kedaluwarsa",
+      hint: "Perbarui token ShopeePay",
+      href: "/admin/pembayaran",
+    },
+    t.depositBlocked && {
+      title: "Saldo pemasok di bawah batas",
+      hint: "Periksa deposit Digiflazz",
+      href: "/admin/digiflazz",
+    },
+    t.gangguanSkuCount > 0 && {
+      title: `${t.gangguanSkuCount} produk tidak tersedia`,
+      hint: "Periksa gangguan dan jam layanan",
+      href: "/admin/m/sku-health",
+    },
+  ].filter((item) => !!item);
+
+  return (
+    <section className="no-panel no-attention">
+      <h2>
+        {items.length > 0 && (
+          <AlertTriangle aria-hidden className="size-5 text-[var(--nata-gold-text)]" />
+        )}
+        {items.length ? "Perlu perhatian" : "Antrean toko"}
+      </h2>
+      {items.length === 0 && (
+        <p className="no-empty">Tidak ada peringatan pada data yang dimuat.</p>
+      )}
+      {items.map((item) => (
+        <a key={item.title} href={resolveNataHref(item.href)} className="no-row">
+          <span>
+            <strong>{item.title}</strong>
+            <small>{item.hint}</small>
+          </span>
+          <ChevronRight aria-hidden className="size-4 shrink-0" />
+        </a>
+      ))}
+      <a className="no-link" href={resolveNataHref("/admin/pesanan")}>
+        Kelola pesanan
+      </a>
+    </section>
+  );
+}
+
+type Order = {
+  id: string;
+  invoice_number: string;
+  product_name: string;
+  game_name: string;
+  target_combined: string;
+  guest_whatsapp: string;
+  payable_amount_idr: number;
+  payment_status: string;
+  fulfillment_status: string;
+};
+
+function RecentOrders({ orders }: { orders: Order[] }) {
+  return (
+    <section className="no-panel no-orders">
+      <div className="no-between">
+        <h2>Pesanan terbaru</h2>
+        <a className="no-link" href={resolveNataHref("/admin/pesanan")}>
+          Lihat semua
+        </a>
+      </div>
+      {orders.length === 0 ? (
+        <p className="no-empty">Belum ada pesanan masuk.</p>
+      ) : (
+        <div className="no-scroll" role="region" aria-label="Pesanan terbaru" tabIndex={0}>
+          <table>
+            <thead>
+              <tr>
+                <th>Produk dan invoice</th>
+                <th>Total</th>
+                <th>Pembayaran</th>
+                <th>Pengiriman</th>
+              </tr>
+            </thead>
+            <tbody>
+              {orders.map((order) => (
+                <tr key={order.id}>
+                  <th scope="row">
+                    {order.product_name || order.game_name}
+                    <small>{order.invoice_number}</small>
+                    <details>
+                      <summary>Tujuan</summary>
+                      <small>
+                        {order.game_name} · ID {order.target_combined} · WA {order.guest_whatsapp}
+                      </small>
+                    </details>
+                  </th>
+                  <td data-label="Total">
+                    <strong>{formatIdr(order.payable_amount_idr)}</strong>
+                  </td>
+                  <td data-label="Pembayaran">
+                    <Status value={order.payment_status} />
+                  </td>
+                  <td data-label="Pengiriman">
+                    <Status value={order.fulfillment_status} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function StoreTools({ data: d }: { data: Dashboard }) {
+  const health = d.serviceHealth;
+  const done = d.checklist.filter((item) => item.done).length;
+  return (
+    <aside className="no-stack" aria-label="Operasional toko">
+      <section className="no-panel">
+        <h2>Status layanan</h2>
+        {(
+          [
+            ["QRIS ShopeePay", health.qris],
+            ["Digiflazz", health.digiflazz],
+            ["Email", health.smtp],
+            ["WhatsApp", health.whatsapp],
+            ["Sinkronisasi", health.reconcile],
+          ] as const
+        ).map(([name, info]) => (
+          <a className="no-row" href={resolveNataHref(info.href)} key={name}>
+            <span>
+              <strong>{name}</strong>
+              <small>{info.label}</small>
+            </span>
+            {info === health.reconcile ||
+            (info === health.digiflazz && info.label === "Saldo belum dicek") ? (
+              <ChevronRight aria-hidden className="size-4" />
+            ) : (
+              <span className="no-status" data-tone={info.ok ? "good" : "warning"}>
+                {info.ok ? "Siap" : "Periksa"}
+              </span>
+            )}
+          </a>
+        ))}
+      </section>
+      <section className="no-panel">
+        <h2>Katalog dan pelanggan</h2>
+        {(
+          [
+            ["Game dan PPOB aktif", d.counts.activeGames, "/admin/katalog"],
+            ["Produk di katalog", d.counts.activeSkus, "/admin/m/sku-pricing"],
+            ["Member terdaftar", d.counts.registeredMembers, "/admin/m/members"],
+            [`Nomor pembeli (${d.days} hari)`, d.counts.uniqueGuests, "/admin/m/members"],
+          ] as const
+        ).map(([name, count, href]) => (
+          <a className="no-row" key={name} href={resolveNataHref(href)}>
+            {name}
+            <strong>{count}</strong>
+          </a>
+        ))}
+      </section>
+      <details className="no-panel">
+        <summary>
+          Persiapan toko ({done}/{d.checklist.length})
+        </summary>
+        {d.checklist.map((item) => (
+          <a key={item.id} className="no-row" href={resolveNataHref(item.href)}>
+            {item.id === "order" ? "Terima pembayaran pada periode ini" : item.label}
+            <span data-tone={item.done ? "good" : "neutral"} className="no-status">
+              {item.done ? "Selesai" : "Tinjau"}
+            </span>
+          </a>
+        ))}
+      </details>
+      <details className="no-panel">
+        <summary>Pintasan toko</summary>
+        {[
+          ["Cari nomor seri dan struk", "/admin/m/sn-lookup"],
+          ["Ubah harga massal", "/admin/m/bulk-reprice"],
+          ["Daftar pengguna", "/admin/m/members"],
+          ["Pengaturan toko", "/admin/pengaturan"],
+        ].map(([label, href]) => (
+          <a key={href} href={resolveNataHref(href)} className="no-row">
+            {label}
+          </a>
+        ))}
+      </details>
+    </aside>
+  );
+}
 
 export function NataAdminOverviewView() {
-  const [days, setDays] = useState<7 | 30 | 90>(30);
-  const { data, isLoading, refetch, isFetching } = useQuery({
+  const [days, setDays] = useState<Period>(30);
+  const { data, isPending, isError, isFetching, refetch } = useQuery({
     queryKey: ["nata-executive-dashboard", days],
     queryFn: () => getNataExecutiveDashboard({ data: { days } }),
     staleTime: 20_000,
   });
-
   const d = data && !data.unauthenticated ? data : null;
-
-  const urgentItems = d
-    ? [
-        d.triage.failedOrReview > 0
-          ? {
-              label: `${d.triage.failedOrReview} pesanan gagal / perlu review`,
-              cta: "Tangani antrean",
-              href: "/admin/m/order-queue",
-            }
-          : null,
-        d.triage.pendingRefundsCount > 0
-          ? {
-              label: `${d.triage.pendingRefundsCount} pengajuan refund menunggu`,
-              cta: "Buka refund",
-              href: "/admin/m/refunds",
-            }
-          : null,
-        d.triage.qrisTokenBad
-          ? {
-              label: "Token Shopee Partner kedaluwarsa",
-              cta: "Perbarui token",
-              href: "/admin/pembayaran",
-            }
-          : null,
-        d.triage.depositBlocked
-          ? {
-              label: "Saldo deposit Digiflazz di bawah batas kritis (Deposit Guard aktif)",
-              cta: "Cek saldo",
-              href: "/admin/digiflazz",
-            }
-          : null,
-        d.triage.gangguanSkuCount > 0
-          ? {
-              label: `${d.triage.gangguanSkuCount} produk sedang gangguan / jam cut-off`,
-              cta: "Pantau SKU",
-              href: "/admin/m/sku-health",
-            }
-          : null,
-      ].filter((x): x is { label: string; cta: string; href: string } => Boolean(x))
-    : [];
-
-  const checklistDone = d ? d.checklist.filter((c) => c.done).length : 0;
-  const maxDailyRev = d ? Math.max(1, ...d.ledger.daily.map((b) => b.revenue)) : 1;
 
   return (
     <NataAdminShell
       activeNav="overview"
       title="Beranda Toko"
-      subtitle="Pantau antrean mendesak, omzet & laba bersih riil, kesehatan QRIS/Digiflazz/SMTP/WhatsApp, dan transaksi terbaru."
       actions={
-        <button
-          type="button"
-          onClick={() => void refetch()}
-          disabled={isFetching}
-          className="nata-btn-secondary !text-xs"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
-          Perbarui Data
-        </button>
+        <>
+          <div className="no-period" role="group" aria-label="Periode ringkasan">
+            {([7, 30, 90] as const).map((p) => (
+              <button key={p} type="button" aria-pressed={p === days} onClick={() => setDays(p)}>
+                {p} hari
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            disabled={isFetching}
+            className="nata-btn-secondary min-h-11 min-w-11"
+            aria-label="Perbarui data"
+          >
+            <RefreshCw
+              aria-hidden
+              className={`size-4 ${isFetching ? "motion-safe:animate-spin" : ""}`}
+            />
+            <span className="hidden sm:inline">Perbarui</span>
+          </button>
+        </>
       }
     >
-      {isLoading || !d ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="nata-card h-28 animate-pulse" />
-          ))}
-        </div>
-      ) : (
-        <div className="space-y-6">
-          {/* ZONA 1: Triase Antrean Mendesak ala Dashboard Admin Ebrystore */}
-          <section className="space-y-3">
-            {urgentItems.length > 0 ? (
-              <div className="rounded-xl border border-amber-500/35 bg-amber-500/8 p-4">
-                <div className="flex items-center gap-2 text-xs font-extrabold text-amber-300">
-                  <AlertTriangle className="h-4 w-4 shrink-0" />
-                  <span>Perlu Dicek Sekarang ({urgentItems.length} item)</span>
-                </div>
-                <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {urgentItems.map((item) => (
-                    <a
-                      key={item.href}
-                      href={resolveNataHref(item.href)}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-[var(--nata-border)] bg-[var(--nata-surface)] px-3 py-2.5 text-xs hover:border-[var(--nata-accent)]"
-                    >
-                      <span className="font-semibold text-[var(--nata-text)]">{item.label}</span>
-                      <span className="shrink-0 font-bold text-[var(--nata-accent)]">{item.cta}</span>
-                    </a>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/8 px-4 py-3 text-xs">
-                <div className="flex items-center gap-2 font-semibold text-emerald-300">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  <span>Semua transaksi, QRIS, dan saldo supplier berjalan lancar tanpa antrean macet.</span>
-                </div>
-                <details className="nata-adm-details">
-                  <summary className="font-bold text-[var(--nata-muted)]">Pintasan Cepat</summary>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <a href={resolveNataHref("/admin/m/sn-lookup")} className="nata-btn-secondary !py-1 !px-2.5 !text-xs">
-                      Cari SN & Struk WA
-                    </a>
-                    <a href={resolveNataHref("/admin/m/bulk-reprice")} className="nata-btn-secondary !py-1 !px-2.5 !text-xs">
-                      Ubah Harga Massal
-                    </a>
-                    <a href={resolveNataHref("/admin/m/members")} className="nata-btn-secondary !py-1 !px-2.5 !text-xs">
-                      Daftar Pengguna
-                    </a>
-                    <a href={resolveNataHref("/admin/pengaturan")} className="nata-btn-secondary !py-1 !px-2.5 !text-xs">
-                      Pengaturan Website
+      <div className="no-overview" aria-busy={isFetching}>
+        {isPending ? (
+          <p role="status" className="no-panel">
+            Memuat ringkasan toko…
+          </p>
+        ) : !d ? (
+          <p role="alert" className="no-panel">
+            {data?.unauthenticated
+              ? "Sesi berakhir. Silakan masuk kembali."
+              : "Ringkasan gagal dimuat. Pilih Perbarui untuk mencoba lagi."}
+          </p>
+        ) : (
+          <>
+            {isError && (
+              <p role="alert">Gagal memperbarui data. Ringkasan terakhir masih ditampilkan.</p>
+            )}
+            <div className="no-columns">
+              <div className="no-stack">
+                <section className="no-panel no-finance">
+                  <div className="no-between">
+                    <h2>Ringkasan {days} hari</h2>
+                    <a className="no-link" href={resolveNataHref("/admin/m/pnl-report")}>
+                      Laporan keuangan
                     </a>
                   </div>
+                  <dl className="no-metrics">
+                    <div>
+                      <dt>Pembayaran diterima</dt>
+                      <dd>{formatIdr(d.ledger.revenue)}</dd>
+                      <small>Termasuk pesanan belum terkirim</small>
+                    </div>
+                    <div>
+                      <dt>Laba tercatat</dt>
+                      <dd>{formatIdr(d.ledger.profit)}</dd>
+                      <small>Dari pesanan lunas</small>
+                    </div>
+                    <div>
+                      <dt>Pesanan lunas</dt>
+                      <dd>
+                        {d.ledger.paidOrders} <span>/ {d.ledger.totalOrders}</span>
+                      </dd>
+                      <small>{d.ledger.conversionRate}% dari semua pesanan</small>
+                    </div>
+                  </dl>
+                  <PaymentTrend key={days} ledger={d.ledger} />
+                </section>
+                <RecentOrders orders={d.recentOrders} />
+                <section className="no-panel">
+                  <h2>Pembayaran per layanan · {days} hari</h2>
+                  {!d.topGames.length && <p className="no-empty">Belum ada pesanan lunas.</p>}
+                  {d.topGames.map((game) => (
+                    <div className="no-row" key={game.slug}>
+                      <span>
+                        <strong>{game.name}</strong>
+                        <small>{game.count} pembayaran</small>
+                      </span>
+                      <span className="text-right">
+                        <strong>{formatIdr(game.revenue)}</strong>
+                        <small>Laba {formatIdr(game.profit)}</small>
+                      </span>
+                    </div>
+                  ))}
+                </section>
+                <details className="no-panel">
+                  <summary>Aktivitas admin terbaru</summary>
+                  {!d.recentAudits.length && <p className="no-empty">Belum ada aktivitas.</p>}
+                  {d.recentAudits.map(
+                    (a: {
+                      id: string;
+                      action: string;
+                      admin_email: string | null;
+                      created_at: string;
+                    }) => (
+                      <div key={a.id} className="no-row">
+                        <span>
+                          {a.action}
+                          <small>{a.admin_email || "Sistem"}</small>
+                        </span>
+                        <time dateTime={a.created_at}>
+                          {new Date(a.created_at).toLocaleString("id-ID", {
+                            dateStyle: "short",
+                            timeStyle: "short",
+                          })}
+                        </time>
+                      </div>
+                    ),
+                  )}
+                  <a className="no-link" href={resolveNataHref("/admin/m/security")}>
+                    Semua aktivitas
+                  </a>
                 </details>
               </div>
-            )}
-          </section>
-
-          {/* ZONA 2: Asymmetric Financial Ledger & Grafik Tren (7H | 30H | 90H) */}
-          <section className="nata-card p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-extrabold text-[var(--nata-text)]">
-                  Ringkasan Keuangan & Tren Penjualan
-                </h2>
-                <p className="text-xs text-[var(--nata-muted)]">
-                  Omzet lunas, laba bersih riil (setelah modal Digiflazz & diskon), serta grafik harian.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="inline-flex rounded-lg border border-[var(--nata-border)] bg-[var(--nata-surface-2)] p-0.5">
-                  {([7, 30, 90] as const).map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => setDays(p)}
-                      className={`rounded-md px-2.5 py-1 text-xs font-bold transition-colors ${
-                        days === p
-                          ? "bg-[var(--nata-surface)] text-[var(--nata-text)] shadow-xs"
-                          : "text-[var(--nata-muted)] hover:text-[var(--nata-text)]"
-                      }`}
-                    >
-                      {p}H
-                    </button>
-                  ))}
-                </div>
-                <a
-                  href={resolveNataHref("/admin/m/pnl-report")}
-                  className="nata-btn-secondary !py-1.5 !px-3 !text-xs"
-                >
-                  Laporan Lengkap
-                  <ArrowUpRight className="h-3.5 w-3.5" />
-                </a>
+              <div className="no-stack">
+                <Attention triage={d.triage} days={days} />
+                <StoreTools data={d} />
               </div>
             </div>
-
-            <div className="grid gap-5 lg:grid-cols-[1.25fr_1.75fr]">
-              {/* Kiri: Hero KPI + 3 KPI Pendukung */}
-              <div className="space-y-3">
-                <div className="rounded-xl border border-[var(--nata-border)] bg-[var(--nata-surface-2)] p-4">
-                  <div className="text-xs font-semibold text-[var(--nata-muted)]">
-                    Pendapatan Bersih ({days} Hari)
-                  </div>
-                  <div className="nata-num mt-1.5 text-3xl font-extrabold text-[var(--nata-text)]">
-                    {formatIdr(d.ledger.netRevenue)}
-                  </div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                    <span className="nata-num font-bold text-emerald-300">
-                      Laba bersih riil: {formatIdr(d.ledger.profit)}
-                    </span>
-                    <span className="nata-num text-[var(--nata-muted)]">
-                      Kotor: {formatIdr(d.ledger.revenue)}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2.5">
-                  <div className="rounded-xl border border-[var(--nata-border)] bg-[var(--nata-surface)] p-3">
-                    <div className="text-[11px] font-semibold text-[var(--nata-muted)]">Pesanan</div>
-                    <div className="nata-num mt-1 text-lg font-extrabold text-[var(--nata-text)]">
-                      {d.ledger.totalOrders}
-                    </div>
-                    <div className="text-[11px] text-emerald-300">{d.ledger.paidOrders} lunas</div>
-                  </div>
-                  <div className="rounded-xl border border-[var(--nata-border)] bg-[var(--nata-surface)] p-3">
-                    <div className="text-[11px] font-semibold text-[var(--nata-muted)]">Rasio Lunas</div>
-                    <div className="nata-num mt-1 text-lg font-extrabold text-[var(--nata-text)]">
-                      {d.ledger.conversionRate}%
-                    </div>
-                    <div className="text-[11px] text-[var(--nata-muted)]">dari checkout</div>
-                  </div>
-                  <div className="rounded-xl border border-[var(--nata-border)] bg-[var(--nata-surface)] p-3">
-                    <div className="text-[11px] font-semibold text-[var(--nata-muted)]">Rata-Rata</div>
-                    <div className="nata-num mt-1 text-sm font-extrabold text-[var(--nata-text)]">
-                      {formatIdr(d.ledger.avgOrder)}
-                    </div>
-                    <div className="text-[11px] text-[var(--nata-muted)]">per order</div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Kanan: Grafik Tren Batang Harian Bersih */}
-              <div className="flex flex-col justify-between rounded-xl border border-[var(--nata-border)] bg-[var(--nata-surface-2)] p-4">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-[var(--nata-text)]">Tren Omzet Harian ({days} Hari)</span>
-                  <span className="nata-mono text-[11px] text-[var(--nata-muted)]">
-                    Puncak: {formatIdr(maxDailyRev)}
-                  </span>
-                </div>
-                <div className="mt-4 flex h-36 items-end gap-1" role="img" aria-label={`Grafik tren omzet ${days} hari`}>
-                  {d.ledger.daily.slice(-Math.min(days, 30)).map((b) => {
-                    const pct = Math.max(4, Math.round((b.revenue / maxDailyRev) * 100));
-                    return (
-                      <div
-                        key={b.date}
-                        title={`${b.date}: Omzet ${formatIdr(b.revenue)} · Laba ${formatIdr(b.profit)} (${b.count} trx)`}
-                        className="group relative flex flex-1 flex-col items-center justify-end h-full"
-                      >
-                        <div
-                          className="w-full rounded-t-sm transition-all"
-                          style={{
-                            height: `${pct}%`,
-                            backgroundColor: b.revenue > 0 ? "var(--nata-accent)" : "var(--nata-border-strong)",
-                            opacity: b.revenue > 0 ? 0.9 : 0.45,
-                          }}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-                <div className="mt-2 flex justify-between text-[10px] text-[var(--nata-subtle)] nata-mono">
-                  <span>{d.ledger.daily[Math.max(0, d.ledger.daily.length - Math.min(days, 30))]?.date ?? ""}</span>
-                  <span>Hari ini</span>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* ZONA 3: 2-Kolom Operasional ala Ebrystore (Kiri: Utama, Kanan: Rail 336px) */}
-          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_336px]">
-            {/* Kolom Utama Kiri */}
-            <div className="space-y-6 min-w-0">
-              {/* Checklist 5 Langkah Persiapan Owner Baru */}
-              <details
-                open={checklistDone < d.checklist.length}
-                className="nata-adm-details nata-card p-4"
-              >
-                <summary className="text-sm font-extrabold text-[var(--nata-text)]">
-                  <span>Checklist Siap Jualan Owner ({checklistDone}/{d.checklist.length})</span>
-                  <span className="ml-auto rounded-full border border-[var(--nata-border)] bg-[var(--nata-surface-2)] px-2 py-0.5 text-[11px] font-bold text-[var(--nata-accent)]">
-                    {checklistDone === d.checklist.length ? "Lengkap" : "Lanjutkan Setup"}
-                  </span>
-                </summary>
-                <div className="mt-3 grid gap-2 border-t border-[var(--nata-border)] pt-3 sm:grid-cols-2">
-                  {d.checklist.map((c, idx) => (
-                    <a
-                      key={c.id}
-                      href={resolveNataHref(c.href)}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-[var(--nata-border)] bg-[var(--nata-surface-2)] px-3 py-2 text-xs hover:border-[var(--nata-accent)]"
-                    >
-                      <span className="flex items-center gap-2">
-                        <span
-                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-extrabold ${
-                            c.done
-                              ? "bg-emerald-500/15 text-emerald-300"
-                              : "bg-[var(--nata-surface)] text-[var(--nata-muted)] border border-[var(--nata-border-strong)]"
-                          }`}
-                        >
-                          {c.done ? "✓" : idx + 1}
-                        </span>
-                        <span className={c.done ? "line-through text-[var(--nata-muted)]" : "font-semibold text-[var(--nata-text)]"}>
-                          {c.label}
-                        </span>
-                      </span>
-                      <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[var(--nata-muted)]" />
-                    </a>
-                  ))}
-                </div>
-              </details>
-
-              {/* Tabel Pesanan Terbaru */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-extrabold text-[var(--nata-text)]">Pesanan Terbaru</h2>
-                  <a
-                    href={resolveNataHref("/admin/pesanan")}
-                    className="text-xs font-bold text-[var(--nata-accent)] hover:underline"
-                  >
-                    Kelola Semua Pesanan
-                  </a>
-                </div>
-                <div tabIndex={0} role="region" aria-label="Pesanan terbaru" className="nata-table-wrap">
-                  <table className="nata-table nata-table-stackable">
-                    <thead>
-                      <tr>
-                        <th>Invoice</th>
-                        <th>Produk & Tujuan</th>
-                        <th>Total</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {d.recentOrders.length === 0 ? (
-                        <tr>
-                          <td colSpan={4} className="py-8 text-center text-xs text-[var(--nata-muted)]">
-                            Belum ada pesanan masuk. Setelah transaksi pertama masuk, status bayar & pengiriman otomatis muncul di sini.
-                          </td>
-                        </tr>
-                      ) : (
-                        d.recentOrders.map((o: any) => (
-                          <tr key={o.id}>
-                            <td data-label="Invoice" className="nata-mono text-xs font-bold text-[var(--nata-accent)]">
-                              {o.invoice_number}
-                            </td>
-                            <td data-label="Produk">
-                              <div className="text-xs font-bold text-[var(--nata-text)]">
-                                {o.game_name} · {o.product_name}
-                              </div>
-                              <div className="nata-mono text-[11px] text-[var(--nata-muted)]">
-                                {o.target_combined} · {o.guest_whatsapp}
-                              </div>
-                            </td>
-                            <td data-label="Total" className="nata-num text-xs font-bold text-[var(--nata-text)]">
-                              {formatIdr(o.payable_amount_idr)}
-                            </td>
-                            <td data-label="Status">
-                              <span className="rounded border border-[var(--nata-border)] bg-[var(--nata-surface-2)] px-2 py-0.5 text-[11px] font-semibold">
-                                {o.payment_status} / {o.fulfillment_status}
-                              </span>
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* Game Terlaris */}
-              <div className="nata-card p-5">
-                <div className="flex items-center gap-2">
-                  <TrendingUp className="h-4 w-4 text-[var(--nata-accent)]" />
-                  <h2 className="text-sm font-extrabold text-[var(--nata-text)]">Game & Layanan Terlaris</h2>
-                </div>
-                {d.topGames.length === 0 ? (
-                  <p className="mt-3 text-xs text-[var(--nata-muted)]">
-                    Belum ada transaksi lunas pada periode ini.
-                  </p>
-                ) : (
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                    {d.topGames.map((g) => (
-                      <div
-                        key={g.slug}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-[var(--nata-border)] bg-[var(--nata-surface-2)] px-3 py-2.5 text-xs"
-                      >
-                        <div className="min-w-0">
-                          <div className="truncate font-bold text-[var(--nata-text)]">{g.name}</div>
-                          <div className="text-[11px] text-[var(--nata-muted)]">{g.count} transaksi</div>
-                        </div>
-                        <div className="shrink-0 text-right">
-                          <div className="nata-num font-bold text-[var(--nata-text)]">{formatIdr(g.revenue)}</div>
-                          <div className="nata-num text-[11px] text-emerald-300">+{formatIdr(g.profit)}</div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Rail Konteks Kanan 336px (Kesehatan Layanan + Katalog & Pengguna + Audit Terkini) */}
-            <aside className="space-y-4">
-              <div className="nata-card p-4 space-y-3">
-                <h2 className="text-xs font-extrabold uppercase tracking-wider text-[var(--nata-muted)]">
-                  Kesehatan Layanan
-                </h2>
-                <div className="divide-y divide-[var(--nata-border)]">
-                  {(
-                    [
-                      ["QRIS ShopeePay (:3046)", d.serviceHealth.qris],
-                      ["Supplier Digiflazz", d.serviceHealth.digiflazz],
-                      ["Email SMTP / Mailgun", d.serviceHealth.smtp],
-                      ["WhatsApp Gateway", d.serviceHealth.whatsapp],
-                      ["Sinkron Otomatis", d.serviceHealth.reconcile],
-                    ] as const
-                  ).map(([name, info]) => (
-                    <a
-                      key={name}
-                      href={resolveNataHref(info.href)}
-                      className="flex items-center justify-between gap-2 py-2.5 text-xs hover:text-[var(--nata-accent)]"
-                    >
-                      <div className="min-w-0">
-                        <div className="font-bold text-[var(--nata-text)]">{name}</div>
-                        <div className="truncate text-[11px] text-[var(--nata-muted)]">{info.label}</div>
-                      </div>
-                      <span
-                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          info.ok
-                            ? "bg-emerald-500/12 text-emerald-300"
-                            : "bg-amber-500/12 text-amber-300"
-                        }`}
-                      >
-                        {info.ok ? "OK" : "Cek"}
-                      </span>
-                    </a>
-                  ))}
-                </div>
-              </div>
-
-              <div className="nata-card p-4 space-y-3">
-                <h2 className="text-xs font-extrabold uppercase tracking-wider text-[var(--nata-muted)]">
-                  Katalog & Pengguna
-                </h2>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <a href={resolveNataHref("/admin/katalog")} className="rounded-lg border border-[var(--nata-border)] bg-[var(--nata-surface-2)] p-2.5">
-                    <div className="text-[11px] text-[var(--nata-muted)]">Game & PPOB</div>
-                    <div className="nata-num mt-0.5 text-lg font-extrabold">{d.counts.activeGames}</div>
-                  </a>
-                  <a href={resolveNataHref("/admin/m/sku-pricing")} className="rounded-lg border border-[var(--nata-border)] bg-[var(--nata-surface-2)] p-2.5">
-                    <div className="text-[11px] text-[var(--nata-muted)]">SKU Tayang</div>
-                    <div className="nata-num mt-0.5 text-lg font-extrabold">{d.counts.activeSkus}</div>
-                  </a>
-                  <a href={resolveNataHref("/admin/m/members")} className="rounded-lg border border-[var(--nata-border)] bg-[var(--nata-surface-2)] p-2.5">
-                    <div className="text-[11px] text-[var(--nata-muted)]">Member Daftar</div>
-                    <div className="nata-num mt-0.5 text-lg font-extrabold">{d.counts.registeredMembers}</div>
-                  </a>
-                  <a href={resolveNataHref("/admin/m/members")} className="rounded-lg border border-[var(--nata-border)] bg-[var(--nata-surface-2)] p-2.5">
-                    <div className="text-[11px] text-[var(--nata-muted)]">Pembeli Guest</div>
-                    <div className="nata-num mt-0.5 text-lg font-extrabold">{d.counts.uniqueGuests}</div>
-                  </a>
-                </div>
-              </div>
-
-              <div className="nata-card p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h2 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--nata-muted)]">
-                    <ShieldCheck className="h-3.5 w-3.5 text-[var(--nata-accent)]" />
-                    Aktivitas Admin Terkini
-                  </h2>
-                  <a href={resolveNataHref("/admin/m/security")} className="text-[11px] font-bold text-[var(--nata-accent)]">
-                    Semua
-                  </a>
-                </div>
-                <div className="space-y-2 text-xs">
-                  {d.recentAudits.length === 0 ? (
-                    <p className="text-[var(--nata-muted)]">Belum ada aktivitas tercatat.</p>
-                  ) : (
-                    d.recentAudits.map((a: any) => (
-                      <div key={a.id} className="border-b border-[var(--nata-border)] pb-2 last:border-none last:pb-0">
-                        <div className="nata-mono truncate text-[11px] font-bold text-[var(--nata-text)]">
-                          {a.action}
-                        </div>
-                        <div className="flex justify-between text-[10px] text-[var(--nata-muted)]">
-                          <span className="truncate">{a.admin_email || "Sistem"}</span>
-                          <span>
-                            {new Date(a.created_at).toLocaleTimeString("id-ID", {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </span>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            </aside>
-          </div>
-        </div>
-      )}
+            <details className="no-panel">
+              <summary>Cara membaca ringkasan</summary>
+              <p>
+                Periode mengikuti tanggal pesanan dibuat. Pembayaran lunas belum tentu sudah
+                terkirim. Periksa kolom pengiriman sebelum menindaklanjuti pesanan.
+              </p>
+              <p>
+                Pesanan terbaru menampilkan hingga delapan pesanan lintas periode. Status layanan
+                dan pengajuan pengembalian dana tidak mengikuti filter hari.
+              </p>
+              <p>
+                Rata-rata pembayaran per pesanan lunas: {formatIdr(d.ledger.avgOrder)}. Nilai
+                setelah pengembalian dana: {formatIdr(d.ledger.netRevenue)}. Pengembalian yang
+                dikurangkan ({formatIdr(d.ledger.refundedTotal)}) tidak dibatasi periode, sehingga
+                angka ini tidak mewakili pendapatan bersih periode tersebut.
+              </p>
+            </details>
+          </>
+        )}
+      </div>
     </NataAdminShell>
   );
 }
