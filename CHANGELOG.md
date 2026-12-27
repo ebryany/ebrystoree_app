@@ -1,5 +1,11 @@
 # Catatan pembaruan EBRYSTORE
 
+### 27 Desember 2026 | Perbaikan Gerbang Cek PLN NataGamestore: RC 02 Bukan Nomor Salah (`ebrystore-20261227-10`)
+
+- **Temuan (uji langsung endpoint `/inquiry-pln` dari VPS, read-only)**: nomor meter `50018267802` (meter Cannet milik pelanggan) dibalas RC 02 "Transaksi Gagal" lalu beberapa detik kemudian RC 00 Sukses lengkap dengan nama dan daya; nomor kontrol yang pernah sukses justru dibalas RC 02. Artinya RC 02 dari `/inquiry-pln` adalah gangguan sementara Digiflazz, bukan nomor salah.
+- **Perbaikan ([pln-inquiry.server.ts](src/lib/natagamestore/pln-inquiry.server.ts))**: gerbang rilis `-08` menganggap respons tanpa nama sebagai "tidak ditemukan" sehingga meter valid ikut terblokir dan di-cache 30 menit. Kini hanya RC 14/54 atau pesan "nomor salah / tidak ditemukan" yang memblokir; RC 02 dicoba ulang 1x (jeda 1,2 detik), lalu dianggap gangguan sementara (pembeli tetap bisa lanjut, tidak di-cache). Cache "tidak ditemukan" dipersingkat ke 10 menit.
+- **Verifikasi & Status Rilis**: ESLint file terdampak `0` error; build Nitro `node-server` dari detached worktree `HEAD`, push ke `origin/main`, deploy VPS rilis `ebrystore-20261227-10`.
+
 ### 27 Desember 2026 | Redesain Beranda NataGamestore "Konter Voucher" + Motion (`ebrystore-20261227-09`)
 
 - **Beranda baru `/nata` ([nata-home-counter-view.tsx](src/components/natagamestore/nata-home-counter-view.tsx), [index.tsx](src/routes/nata/index.tsx), [natagamestore.css](src/styles/natagamestore.css))**:
