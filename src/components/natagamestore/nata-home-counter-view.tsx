@@ -1112,7 +1112,17 @@ function NataHomeCounterInner({
           trackRef={promoTrackRef}
           onScrollBy={(d) => scrollTrackBy(promoTrackRef, d)}
         />
-      ) : null}
+      ) : (
+        <section id="promo" className="nh-kiosk" aria-labelledby="nh-empty-promo">
+          <h2 id="nh-empty-promo" className="nh-section-title">Promo</h2>
+          <p className="mt-2 text-sm text-[var(--nata-muted)]" role="status">
+            {isLoading ? (en ? "Loading offers…" : "Memuat promo…")
+              : isError ? (en ? "Could not load offers." : "Promo gagal dimuat.")
+              : (en ? "No offers available right now." : "Belum ada promo yang tersedia.")}
+          </p>
+          <a className="nh-text-link mt-3" href="#topup">{en ? "Browse products" : "Lihat etalase"}</a>
+        </section>
+      )}
 
       {/* ================================================================
           RUANG KOMUNITAS: artikel bernomor, papan skor, kanal resmi

@@ -793,7 +793,7 @@ export function NataInvoiceView({
         {liveAnnouncement}
       </div>
 
-      <div className="mx-auto max-w-5xl px-4 py-6 sm:py-8">
+      <div className="nata-invoice mx-auto max-w-5xl px-4 py-6 sm:py-8">
         {loading ? (
           <div className="space-y-5" aria-busy="true" aria-label="Memuat detail invoice">
             <div className="space-y-2.5">

@@ -77,7 +77,7 @@ interface NataShellProps {
   embeddedInEbrystore?: boolean;
   onQuickSearch?: (query: string) => void;
   searchValue?: string;
-  activeNav?: "topup" | "promo" | "explore" | "reward" | "profile";
+  activeNav?: "topup" | "promo" | "explore" | "reward" | "profile" | "track";
   hideMobileBottomNav?: boolean;
   hideFloatingCs?: boolean;
 }
@@ -357,6 +357,16 @@ export function NataShell({
   const priceHref = resolveNataHref("/daftar-harga");
   const loginHref = resolveNataHref("/masuk");
   const rewardsHref = `${loginHref}?tab=rewards`;
+  const [fragment, setFragment] = useState("");
+  useEffect(() => {
+    const sync = () => setFragment(window.location.hash);
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+  const current = memberModalOpen
+    ? memberModalTab === "rewards" ? "reward" : "profile"
+    : activeNav === "topup" && fragment === "#promo" ? "promo" : activeNav;
   const articlesHref = resolveNataHref("/artikel");
   const safeSupportEmail = isValidSupportEmail(brand.support_email) ? brand.support_email.trim() : null;
 
@@ -394,56 +404,38 @@ export function NataShell({
     >
       <div
         data-nata-theme={theme}
+        data-storefront={embeddedInEbrystore ? "teras" : "nata"}
         className={`nata-root flex min-h-dvh flex-col ${
           hideMobileBottomNav ? "nata-mobile-safe-pad-checkout" : "nata-mobile-safe-pad"
         }`}
         style={rootStyle}
       >
-        {/* Sidebar Rail Kiri Desktop (Top Up, Promo, Explore, Reward, Profile) */}
-        <aside aria-label="Navigasi samping" className="nata-left-rail nata-no-print">
-          <a
-            href={homeHref}
-            data-active={activeNav === "topup" ? "true" : undefined}
-            className="nata-rail-item"
-          >
-            <ShoppingBag className="h-[18px] w-[18px]" aria-hidden="true" />
-            <span>Top Up</span>
+        <nav aria-label={lang === "en" ? "Main" : "Utama"}
+          className="nata-shop-nav nata-no-print" data-checkout={hideMobileBottomNav}>
+          {([
+            ["topup", homeHref, ShoppingBag, "Top Up"],
+            ["promo", `${homeHref}#promo`, Ticket, "Promo"],
+            ["explore", articlesHref, Globe, "Explore"],
+            ["reward", rewardsHref, Gift, "Reward"],
+            ["profile", loginHref, User, lang === "en" ? "Profile" : "Profil"],
+          ] as const).map(([key, href, Icon, label]) => (
+            <a key={key} href={href} aria-current={current === key ? "page" : undefined}
+              onClick={(event) => {
+                if (key !== "profile" && key !== "reward") return;
+                if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
+                    !window.matchMedia("(min-width: 1024px)").matches) return;
+                event.preventDefault();
+                openMemberAuth(key === "reward" ? "rewards" : "orders");
+              }}>
+              <Icon aria-hidden="true" className="size-5" />
+              <span>{label}</span>
+            </a>
+          ))}
+          <a className="nata-shop-track" href={trackHref} aria-current={current === "track" ? "page" : undefined}>
+            <Receipt aria-hidden="true" className="size-5" />
+            <span>{lang === "en" ? "Track" : "Lacak"}</span>
           </a>
-          <a
-            href={`${homeHref}#promo`}
-            data-active={activeNav === "promo" ? "true" : undefined}
-            className="nata-rail-item"
-          >
-            <Ticket className="h-[18px] w-[18px]" aria-hidden="true" />
-            <span>Promo</span>
-          </a>
-          <a
-            href={articlesHref}
-            data-active={activeNav === "explore" ? "true" : undefined}
-            className="nata-rail-item"
-          >
-            <Globe className="h-[18px] w-[18px]" aria-hidden="true" />
-            <span>Explore</span>
-          </a>
-          <button
-            type="button"
-            onClick={() => openMemberAuth("rewards")}
-            data-active={activeNav === "reward" ? "true" : undefined}
-            className="nata-rail-item"
-          >
-            <Gift className="h-[18px] w-[18px]" aria-hidden="true" />
-            <span>Reward</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => openMemberAuth("orders")}
-            data-active={activeNav === "profile" ? "true" : undefined}
-            className="nata-rail-item"
-          >
-            <User className="h-[18px] w-[18px]" aria-hidden="true" />
-            <span>{member ? member.displayName.slice(0, 8) : "Profile"}</span>
-          </button>
-        </aside>
+        </nav>
 
         {/* Wrapper Sejajar dengan Left Rail */}
         <div className="nata-with-rail flex min-h-dvh flex-1 flex-col">
@@ -493,7 +485,7 @@ export function NataShell({
               </div>
 
               {/* Search Bar Lebar Precision dengan shortcut `/` */}
-              <form onSubmit={handleSearchSubmit} className="max-w-xl flex-1">
+              <form role="search" onSubmit={handleSearchSubmit} className="min-w-0 max-w-xl flex-1">
                 <div className="relative w-full">
                   <Search
                     className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--nata-subtle)]"
@@ -880,60 +872,6 @@ export function NataShell({
             </div>
           </footer>
         </div>
-
-        {/* Mobile Bottom Navigation (disembunyikan pada halaman Checkout agar tidak menutupi bar Bayar) */}
-        {!hideMobileBottomNav ? (
-          <nav
-            aria-label="Navigasi bawah mobile"
-            className="nata-mobile-bottom-nav nata-no-print grid grid-cols-5 lg:hidden"
-          >
-            <a
-              href={homeHref}
-              className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
-                activeNav === "topup" ? "text-[var(--nata-accent)]" : "text-[var(--nata-muted)]"
-              }`}
-            >
-              <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-              <span>Top Up</span>
-            </a>
-            <a
-              href={`${homeHref}#promo`}
-              className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
-                activeNav === "promo" ? "text-[var(--nata-accent)]" : "text-[var(--nata-muted)]"
-              }`}
-            >
-              <Ticket className="h-4 w-4" aria-hidden="true" />
-              <span>Promo</span>
-            </a>
-            <a
-              href={articlesHref}
-              className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
-                activeNav === "explore" ? "text-[var(--nata-accent)]" : "text-[var(--nata-muted)]"
-              }`}
-            >
-              <Globe className="h-4 w-4" aria-hidden="true" />
-              <span>Explore</span>
-            </a>
-            <a
-              href={rewardsHref}
-              className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
-                activeNav === "reward" ? "text-[var(--nata-accent)]" : "text-[var(--nata-muted)]"
-              }`}
-            >
-              <Gift className="h-4 w-4" aria-hidden="true" />
-              <span>Reward</span>
-            </a>
-            <a
-              href={loginHref}
-              className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ${
-                activeNav === "profile" ? "text-[var(--nata-accent)]" : "text-[var(--nata-muted)]"
-              }`}
-            >
-              <User className="h-4 w-4" aria-hidden="true" />
-              <span>Profile</span>
-            </a>
-          </nav>
-        ) : null}
 
         {/* Tombol Bantuan CS Melayang Kanan Bawah (disembunyikan pada checkout/profile agar tak menutupi tombol aksi) */}
         {!hideFloatingCs ? (

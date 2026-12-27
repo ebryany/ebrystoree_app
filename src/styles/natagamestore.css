@@ -160,34 +160,50 @@
 }
 
 /* Sidebar Icon Rail Kiri Desktop */
-.nata-left-rail {
+.nata-shop-nav {
   position: fixed;
-  inset-block: 0;
-  inset-inline-start: 0;
-  width: var(--nata-rail-w);
+  inset: auto 0 0;
   background-color: var(--nata-rail);
-  border-inline-end: 1px solid var(--nata-border);
+  border-top: 1px solid var(--nata-border);
   z-index: 45;
-  display: none;
-  flex-direction: column;
-  align-items: center;
-  padding-block: 1rem;
-  gap: 0.35rem;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
+  gap: 2px;
+}
+
+@media (max-width: 1023px) {
+  .nata-shop-nav[data-checkout="true"], .nata-shop-nav a.nata-shop-track {
+    display: none;
+  }
 }
 
 @media (min-width: 1024px) {
-  .nata-left-rail {
+  .nata-shop-nav {
+    inset: 0 auto 0 0;
+    width: var(--nata-rail-w);
     display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 6px;
+    border-top: 0;
+    border-right: 1px solid var(--nata-border);
+    overflow-y: auto;
+  }
+  .nata-shop-track {
+    margin-top: auto;
   }
   .nata-with-rail {
     padding-inline-start: var(--nata-rail-w);
   }
 }
 
-.nata-rail-item {
+.nata-shop-nav a {
   position: relative;
   width: 100%;
-  min-height: 54px;
+  min-height: 52px;
+  border-radius: 10px;
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -201,36 +217,25 @@
   cursor: pointer;
 }
 
-.nata-rail-item:hover {
+.nata-shop-nav a:hover {
   color: var(--nata-text);
   background-color: var(--nata-surface-2);
 }
 
-.nata-rail-item[data-active="true"] {
-  color: var(--nata-accent);
-  font-weight: 700;
+.nata-shop-nav a[aria-current] {
+  color: var(--nata-accent-soft-ink);
+  background: var(--nata-accent-soft);
+  font-weight: 800;
 }
 
-.nata-rail-item[data-active="true"]::before {
-  content: "";
-  position: absolute;
-  inset-block: 10px;
-  inset-inline-start: 0;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background-color: var(--nata-accent);
+.nata-shop-nav a[aria-current] svg {
+  color: var(--nata-accent-soft-ink);
+  stroke-width: 2;
+  transform: scale(1.13);
 }
 
-/* Mobile Bottom Nav dengan kompensasi ruang bawah agar konten tidak tertutup */
-.nata-mobile-bottom-nav {
-  position: fixed;
-  inset-inline: 0;
-  inset-block-end: 0;
-  z-index: 45;
-  background-color: var(--nata-topbar);
-  backdrop-filter: blur(12px);
-  border-top: 1px solid var(--nata-border);
-  padding-bottom: env(safe-area-inset-bottom);
+@media (forced-colors: active) {
+  .nata-shop-nav a[aria-current] { outline: 2px solid Highlight; }
 }
 
 .nata-mobile-safe-pad {
@@ -2528,5 +2533,310 @@ a.nh-sku-row:hover .nh-sku-price {
 
   .nh-seg-thumb {
     border-color: Highlight;
+  }
+}
+
+/* Public shop only: admin and the embedded Teras catalog share this stylesheet. */
+@media screen {
+  [data-storefront="nata"] {
+    --nata-radius: 12px;
+    --nata-radius-sm: 9px;
+    --nata-subtle: #a3a5ac;
+    --nata-rail-w: 80px;
+    --nata-border: #292b30;
+    --nata-surface: #121316;
+    --nata-rail: #101114;
+    --nata-surface-2: #1b1c20;
+    --nata-accent-hover: color-mix(in srgb, var(--nata-accent), black 12%);
+    --nata-accent-soft: color-mix(in srgb, var(--nata-accent) 11%, var(--nata-surface));
+    --nata-accent-soft-ink: color-mix(in srgb, var(--nata-accent) 49%, white);
+    --shop-gutter: clamp(16px, 2.6vw, 32px);
+    --shop-width: 1260px;
+    --shop-line: 1px solid var(--nata-border);
+    --shop-panel: clamp(16px, 2vw, 24px);
+  }
+  [data-storefront="nata"][data-nata-theme="light"] {
+    --nata-bg: #fbfbfa;
+    --nata-rail: #fff;
+    --nata-surface: #fff;
+    --nata-surface-2: #f4f5f4;
+    --nata-subtle: #60636a;
+    --nata-border: #e2e3e1;
+    --nata-accent-soft: color-mix(in srgb, var(--nata-accent) 7%, white);
+    --nata-accent-soft-ink: color-mix(in srgb, var(--nata-accent) 78%, black);
+  }
+  [data-storefront="nata"] :is(.nata-with-rail > header, footer) > .mx-auto,
+  [data-storefront="nata"] main > .mx-auto:not(.max-w-xl) {
+    max-width: var(--shop-width);
+    padding-inline: var(--shop-gutter);
+  }
+  [data-storefront="nata"] main > .mx-auto:not(.max-w-xl) {
+    padding-top: var(--shop-panel);
+    min-width: 0;
+  }
+  [data-storefront="nata"] main > .mx-auto:has([data-account]),
+  [data-storefront="nata"] main > .mx-auto:has(form.nata-card) {
+    max-width: 1060px;
+  }
+  [data-storefront="nata"] :is(h1, h2, .nata-display) {
+    font-family: inherit;
+    letter-spacing: -.032em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  [data-storefront="nata"] :is(.nata-num, .nata-table, .nata-account) {
+    font-variant-numeric: tabular-nums;
+  }
+  [data-storefront="nata"] :is(.nata-card, .nata-card-interactive, .nata-elevated-panel, .nata-dialog) {
+    border-radius: var(--nata-radius);
+    border-color: var(--nata-border);
+    background: var(--nata-surface);
+    box-shadow: none;
+  }
+  [data-storefront="nata"] :is(.nata-input,.nata-btn-primary,.nata-btn-secondary,.nata-btn-white,.nata-filter-pill) {
+    border-radius: var(--nata-radius-sm);
+    min-height: 44px;
+  }
+  [data-storefront="nata"] .nata-input {
+    background-color: var(--nata-bg);
+    border-color: var(--nata-border-strong);
+  }
+  [data-storefront="nata"] :is(a,button,input,select,summary,textarea,[tabindex]):focus-visible {
+    outline: 2px solid var(--nata-accent-soft-ink);
+    outline-offset: 2px;
+  }
+  [data-storefront="nata"] :is(#promo,#topup,#etalase,#explore,:focus-visible) {
+    scroll-margin-block: 5rem;
+  }
+  [data-storefront="nata"] .nata-with-rail > header {
+    background: var(--nata-rail) !important;
+    backdrop-filter: none;
+  }
+  [data-storefront="nata"] .nata-with-rail > header :is(button,a).h-10 {
+    border-color: transparent;
+    background: transparent;
+    min-height: 44px;
+    min-width: 44px;
+    border-radius: var(--nata-radius-sm);
+  }
+  [data-storefront="nata"] .nata-with-rail > header :is(button,a).h-10:hover {
+    background: var(--nata-surface-2);
+  }
+  [data-storefront="nata"] .nata-shop-nav a[aria-current] {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nata-accent) 32%, transparent);
+  }
+  [data-storefront="nata"] .nh-hero-title {
+    font-size: clamp(1.875rem, 1.35rem + 2vw, 2.75rem);
+    line-height: 1.13;
+    letter-spacing: -.045em;
+  }
+  [data-storefront="nata"] .nh-mark {
+    text-decoration-thickness: .075em;
+    text-underline-offset: .16em;
+  }
+  [data-storefront="nata"] .nh-counter { gap: var(--shop-panel); }
+  [data-storefront="nata"] :is(.nh-banner,.nh-ticket,.nh-stub,.nh-lead,.nh-board,.nh-quick-art) {
+    border-radius: var(--nata-radius);
+    box-shadow: none;
+  }
+  [data-storefront="nata"] .nh-ticket-head {
+    border-radius: 11px 11px 0 0;
+    background: var(--nata-surface-2);
+    border-bottom: var(--shop-line);
+  }
+  [data-storefront="nata"] .nh-section-title {
+    font-size: clamp(1.25rem, 1rem + .75vw, 1.625rem);
+    line-height: 1.25;
+  }
+  [data-storefront="nata"] .nh-tiles { gap: clamp(10px, 1.2vw, 16px); }
+  [data-storefront="nata"] .nh-tile {
+    height: 100%;
+    border-radius: var(--nata-radius);
+    border: var(--shop-line);
+    padding: 6px 6px 12px;
+    background: var(--nata-surface);
+  }
+  [data-storefront="nata"] .nh-tile-art { border-radius: 8px; }
+  [data-storefront="nata"] .nh-tile > span:not(.nh-tile-art) {
+    padding-inline: 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  [data-storefront="nata"] .nh-rail-tab[aria-selected="true"] {
+    background: var(--nata-accent-soft);
+    color: var(--nata-accent-soft-ink);
+    border-radius: 8px;
+  }
+  [data-storefront="nata"] .nh-kiosk {
+    padding-block: var(--shop-panel);
+    border-block: var(--shop-line);
+  }
+  [data-storefront="nata"] .nata-explore > header {
+    padding-bottom: var(--shop-panel);
+  }
+  [data-storefront="nata"] .nata-explore > article > a.grid {
+    padding: var(--shop-panel);
+    background: var(--nata-surface);
+    border: var(--shop-line);
+    border-radius: var(--nata-radius);
+  }
+  [data-storefront="nata"] .nata-tab-btn,
+  [data-storefront="nata"] .nh-seg-btn { min-height: 44px; }
+  [data-storefront="nata"] .nata-table th {
+    background: var(--nata-surface-2);
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: 700;
+  }
+  [data-storefront="nata"] .nata-table td { padding-block: 14px; }
+  [data-storefront="nata"] dialog:has([data-account]) { max-width: min(960px, 96vw); }
+  [data-storefront="nata"] [data-account] > div { min-width: 0; }
+  [data-storefront="nata"] .nata-identity {
+    padding-bottom: 18px;
+    border-bottom: var(--shop-line);
+  }
+  [data-storefront="nata"] .nata-identity > div:first-child {
+    border-radius: 12px;
+    background: var(--nata-accent-soft);
+    color: var(--nata-accent-soft-ink);
+  }
+  [data-storefront="nata"] .nata-balances {
+    gap: 0;
+    border-block: var(--shop-line);
+    background: var(--nata-bg);
+  }
+  [data-storefront="nata"] .nata-balances > div {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  [data-storefront="nata"] .nata-balances p:first-child {
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: .8125rem;
+  }
+  [data-storefront="nata"] .nata-balances :is(button,.nata-num) { color: var(--nata-text); }
+  [data-storefront="nata"] .nata-balances > div:first-child button { color: var(--nata-accent-ink); }
+  [data-storefront="nata"] .nata-balances button { min-height: 44px; }
+  .nata-account-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--nata-border);
+  }
+  .nata-account-tabs button {
+    font-size: .8125rem;
+    min-height: 44px;
+    border-radius: 0;
+    background: transparent;
+    border-bottom: 2px solid transparent;
+  }
+  .nata-account-tabs [aria-pressed="true"] { border-color: var(--nata-accent); }
+  [data-storefront="nata"] .nata-account ul.nata-thin-scroll {
+    max-height: min(40dvh, 25rem);
+    background: var(--nata-surface);
+    border-inline: 0;
+    border-radius: 0;
+  }
+  [data-storefront="nata"] .nata-account ul.nata-thin-scroll > li {
+    padding-block: 14px;
+    overflow-wrap: anywhere;
+  }
+  [data-storefront="nata"] .nata-checkout section[aria-labelledby^="nata-sec-"] {
+    margin-block-start: 16px;
+    border: var(--shop-line);
+    border-radius: var(--nata-radius);
+    background: var(--nata-surface);
+    padding: var(--shop-panel);
+  }
+  .nata-step-number {
+    display: inline-grid;
+    place-items: center;
+    width: 1.75rem;
+    aspect-ratio: 1;
+    margin-inline-end: .4rem;
+    border-radius: 8px;
+    background: var(--nata-accent-soft);
+    color: var(--nata-accent-soft-ink);
+    font-size: .875rem;
+    letter-spacing: 0;
+  }
+  [data-storefront="nata"] .nata-sku-tile[aria-pressed="true"] {
+    background: var(--nata-accent-soft);
+    border-color: var(--nata-accent);
+    box-shadow: inset 0 0 0 1px var(--nata-accent);
+  }
+  [data-storefront="nata"] .nata-invoice header > nav {
+    padding: 18px 8px;
+    border-radius: var(--nata-radius);
+  }
+  [data-storefront="nata"] .nata-step-item[aria-current] {
+    font-weight: 800;
+    color: var(--nata-accent-soft-ink);
+  }
+  [data-storefront="nata"] aside[aria-label="Ringkasan pesanan"] .nata-card {
+    border-color: var(--nata-border-strong);
+  }
+}
+@media screen and (min-width: 1024px) {
+  [data-storefront="nata"] .nata-shop-nav a { min-height: 64px; gap: 6px; }
+  [data-storefront="nata"] .nh-counter { grid-template-columns: minmax(0, 7fr) minmax(368px, 5fr); }
+  [data-storefront="nata"] .nh-etalase-grid { grid-template-columns: 192px minmax(0,1fr); gap: 24px; }
+  [data-storefront="nata"] .nh-rail { padding: 6px; border: var(--shop-line); border-radius: 12px; background: var(--nata-surface); }
+}
+@media screen and (min-width: 1280px) {
+  [data-storefront="nata"] .nh-tiles { grid-template-columns: repeat(6,minmax(0,1fr)); }
+}
+@media screen and (max-width: 1023px) {
+  [data-storefront="nata"] main [data-account] > div:first-child { order: 2; }
+  [data-storefront="nata"] .nata-input { font-size: 1rem; }
+}
+@media screen and (max-width: 639px) {
+  [data-storefront="nata"] .nata-with-rail > header > div {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    height: auto;
+    padding-block: 8px;
+    gap: 8px;
+  }
+  [data-storefront="nata"] header [role="search"] {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+  [data-storefront="nata"] .nata-with-rail > header a > .leading-tight {
+    display: block;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  [data-storefront="nata"] .nata-with-rail > header a > .leading-tight span:last-child { display: none; }
+  [data-storefront="nata"] .nata-with-rail > header > div > div:first-child { min-width: 0; }
+  [data-storefront="nata"] .nata-with-rail > header a > .leading-tight span:first-child {
+    font-size: .8125rem;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  [data-storefront="nata"] .nata-with-rail > header a { min-width: 0; }
+  [data-storefront="nata"] .nata-with-rail > header a > :is(img,svg) { flex-shrink: 0; }
+  [data-storefront="nata"] :is(#promo,#topup,#etalase,#explore,:focus-visible) { scroll-margin-top: 8rem; }
+  [data-storefront="nata"] .nata-balances > div + div { border-top: var(--shop-line); }
+  [data-storefront="nata"] .nata-account-tabs button { padding-inline: 6px; font-size: .75rem; }
+  [data-storefront="nata"] .nata-invoice .nata-step-item { min-width: 0; overflow-wrap: anywhere; }
+  [data-storefront="nata"] .nata-invoice .nata-elevated-panel:not(.overflow-hidden) { padding: 16px; }
+}
+@media screen and (max-width: 419px) {
+  [data-storefront="nata"] .nh-tiles { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nata-shop-nav svg, [data-storefront="nata"] .nh-tile {
+    transition: transform 160ms var(--nata-ease), border-color 160ms ease;
+  }
+  @media (hover: hover) {
+    [data-storefront="nata"] .nh-tile:hover {
+      transform: translateY(-2px);
+      border-color: var(--nata-border-strong);
+    }
   }
 }

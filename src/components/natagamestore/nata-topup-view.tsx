@@ -913,7 +913,7 @@ function NataTopupCheckoutBody({
             </a>
           </div>
         ) : (
-          <form onSubmit={handleSubmitOrder} noValidate className="mt-3 grid gap-8 lg:grid-cols-12">
+          <form onSubmit={handleSubmitOrder} noValidate className="nata-checkout mt-3 grid gap-6 lg:grid-cols-12">
             {/* KOLOM KIRI: Header Ringkas + Kanvas Checkout Editorial */}
             <div className="min-w-0 lg:col-span-8">
               {serviceUnavailableNotice ? (
@@ -1019,7 +1019,7 @@ function NataTopupCheckoutBody({
                       id="nata-sec-target"
                       className="text-[15px] font-bold text-[var(--nata-text)] sm:text-base"
                     >
-                      Data Tujuan
+                      <span className="nata-step-number">1</span> Data tujuan
                     </h2>
                     <p className="mt-0.5 text-xs text-[var(--nata-muted)]">
                       Periksa kembali sebelum bayar karena pesanan dikirim otomatis ke tujuan ini.
@@ -1261,10 +1261,10 @@ function NataTopupCheckoutBody({
                       id="nata-sec-nominal"
                       className="text-[15px] font-bold text-[var(--nata-text)] sm:text-base"
                     >
-                      Pilih Paket & Nominal
+                      <span className="nata-step-number">2</span> Pilih paket dan nominal
                     </h2>
                     <p className="mt-0.5 text-xs text-[var(--nata-muted)]">
-                      Harga final transparan tanpa mark-up tersembunyi.
+                      Pilih satu paket lalu periksa total pesanan.
                     </p>
                   </div>
 
@@ -1473,7 +1473,7 @@ function NataTopupCheckoutBody({
                       id="nata-sec-payment"
                       className="text-[15px] font-bold text-[var(--nata-text)] sm:text-base"
                     >
-                      Pembayaran & Kontak
+                      <span className="nata-step-number">3</span> Pembayaran dan kontak
                     </h2>
                     <p className="mt-0.5 text-xs text-[var(--nata-muted)]">
                       QRIS tanpa login atau potong langsung Saldo Member (0% admin).
@@ -1770,8 +1770,9 @@ function NataTopupCheckoutBody({
             </div>
 
             {/* KOLOM KANAN: Tiket Ringkasan Pesanan Sticky (Desktop) */}
-            <aside className="lg:col-span-4">
+            <aside aria-label="Ringkasan pesanan" className="min-w-0 lg:col-span-4">
               <div className="nata-card sticky top-20 overflow-hidden">
+                <h2 className="px-5 py-4 text-base font-extrabold">Ringkasan pesanan</h2>
                 {/* Kepala Tiket: Mini Identitas Produk */}
                 <div className="flex items-center gap-3 border-b border-[var(--nata-border)] bg-[var(--nata-surface-2)]/60 px-5 py-3.5">
                   <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-[var(--nata-border-strong)]">

@@ -68,7 +68,7 @@ function NataArticlesIndexInner({
   const rest = filtered.slice(1);
 
   return (
-    <div className="mx-auto max-w-5xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
+    <div className="nata-explore mx-auto max-w-5xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
       <header className="border-b border-[var(--nata-border)] pb-8">
         <a
           href={resolveNataHref("/")}

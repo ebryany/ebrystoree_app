@@ -365,7 +365,7 @@ export function NataTrackView() {
   });
 
   return (
-    <NataShell brand={brand}>
+    <NataShell brand={brand} activeNav="track">
       <NataTrackInner />
     </NataShell>
   );

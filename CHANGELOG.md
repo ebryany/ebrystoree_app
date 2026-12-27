@@ -1,5 +1,12 @@
 # Catatan pembaruan EBRYSTORE
 
+### 27 Desember 2026 | NataGamestore: navigasi pembeli, profil dan checkout
+
+- Sidebar dan navigasi bawah memakai tautan yang sama agar status Promo, Explore, Reward dan Profil terbaca konsisten. Promo tetap punya tujuan saat daftar kosong. Lacak tersedia di sidebar desktop.
+- Tema Porcelain dan Obsidian memakai aksen toko untuk pilihan aktif. Grid katalog menyesuaikan lebar layar, dengan jarak dan tipografi Manrope yang sama dari etalase hingga invoice. Panel akun mendahulukan formulir atau profil di ponsel dan memisahkan aktivitas transaksi, mutasi, dan reward.
+- Tiga langkah checkout dan ringkasan pesanan menegaskan urutan pengisian. Tidak ada perubahan API, harga, pembayaran, pengiriman atau data admin.
+- Verifikasi: `git diff --cached --check` bersih. Build Nitro `node-server` berhasil, 12 font WOFF2 dan `natagamestore-DEx6Z9Bo.css` terkemas. Tanpa transaksi nyata atau rangkaian tes panjang.
+
 ### 27 Desember 2026 | Perbaikan Gerbang Cek PLN NataGamestore: RC 02 Bukan Nomor Salah (`ebrystore-20261227-10`)
 
 - **Temuan (uji langsung endpoint `/inquiry-pln` dari VPS, read-only)**: nomor meter `50018267802` (meter Cannet milik pelanggan) dibalas RC 02 "Transaksi Gagal" lalu beberapa detik kemudian RC 00 Sukses lengkap dengan nama dan daya; nomor kontrol yang pernah sukses justru dibalas RC 02. Artinya RC 02 dari `/inquiry-pln` adalah gangguan sementara Digiflazz, bukan nomor salah.

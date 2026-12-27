@@ -544,6 +544,7 @@ export function NataMemberAuthPanel({
 
   return (
     <div
+      data-account={member ? "member" : "guest"}
       className={
         variant === "page"
           ? "grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start"
@@ -638,8 +639,8 @@ export function NataMemberAuthPanel({
         ) : null}
 
         {member ? (
-          <div className="space-y-5">
-            <div className="flex items-center gap-3.5">
+          <div className="nata-account space-y-5">
+            <div className="nata-identity flex items-center gap-3.5">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--nata-accent)] text-sm font-extrabold text-white">
                 {member.displayName.slice(0, 2).toUpperCase()}
               </div>
@@ -655,12 +656,12 @@ export function NataMemberAuthPanel({
             </div>
 
             {/* Kartu Dompet Saldo + Nata Poin */}
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="nata-balances grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <div className="flex flex-col justify-between rounded-xl border border-[var(--nata-border-strong)] bg-[var(--nata-surface-2)] px-4 py-3.5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--nata-muted)]">
-                      Saldo Dompet
+                      {lang === "en" ? "Wallet balance" : "Saldo dompet"}
                     </p>
                     <p className="nata-num mt-0.5 text-xl font-extrabold text-[var(--nata-text)]">
                       {formatIdr(liveBalanceIdr)}
@@ -685,7 +686,7 @@ export function NataMemberAuthPanel({
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--nata-muted)]">
-                      Saldo Nata Poin
+                      {lang === "en" ? "Nata points" : "Nata Poin"}
                     </p>
                     <p className="nata-num mt-0.5 text-xl font-extrabold text-[var(--nata-gold-text)]">
                       {livePoints.toLocaleString("id-ID")} Poin
@@ -699,7 +700,7 @@ export function NataMemberAuthPanel({
                   className="mt-3 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--nata-border-strong)] bg-[var(--nata-surface)] px-3 text-xs font-bold text-[var(--nata-text)] transition-colors hover:border-[var(--nata-accent)]"
                 >
                   <Gift className="h-3.5 w-3.5 text-[var(--nata-gold-text)]" />
-                  Tukar Poin Reward
+                  {lang === "en" ? "Redeem points" : "Tukar poin"}
                 </button>
               </div>
             </div>
@@ -889,9 +890,10 @@ export function NataMemberAuthPanel({
             {/* Tab Riwayat Transaksi vs Mutasi Saldo vs Reward Poin */}
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex flex-wrap rounded-lg border border-[var(--nata-border)] bg-[var(--nata-bg)] p-0.5">
+                <div className="nata-account-tabs" role="group" aria-label={lang === "en" ? "Account activity" : "Aktivitas akun"}>
                   <button
                     type="button"
+                    aria-pressed={memberTab === "orders"}
                     onClick={() => setMemberTab("orders")}
                     className={`min-h-8 rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
                       memberTab === "orders"
@@ -899,10 +901,11 @@ export function NataMemberAuthPanel({
                         : "text-[var(--nata-muted)] hover:text-[var(--nata-text)]"
                     }`}
                   >
-                    Transaksi ({recentOrders.length})
+                    {lang === "en" ? "Orders" : "Transaksi"} ({recentOrders.length})
                   </button>
                   <button
                     type="button"
+                    aria-pressed={memberTab === "wallet"}
                     onClick={() => setMemberTab("wallet")}
                     className={`inline-flex min-h-8 items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
                       memberTab === "wallet"
@@ -911,10 +914,11 @@ export function NataMemberAuthPanel({
                     }`}
                   >
                     <History className="h-3 w-3" />
-                    Mutasi ({walletLedger.length})
+                    {lang === "en" ? "Ledger" : "Mutasi"} ({walletLedger.length})
                   </button>
                   <button
                     type="button"
+                    aria-pressed={memberTab === "rewards"}
                     onClick={() => setMemberTab("rewards")}
                     className={`inline-flex min-h-8 items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
                       memberTab === "rewards"
