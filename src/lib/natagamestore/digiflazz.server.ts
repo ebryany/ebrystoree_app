@@ -18,6 +18,7 @@ import {
   classifySkuSubGroup,
   computeCustomSkuSellingPrice,
   computeSellingPrice,
+  isDigiflazzSkuOutageSignal,
   isInternalInquiryDigiflazzSku,
   isWithinWibCutoffNow,
   parseNataCustomProfitStore,
@@ -200,7 +201,8 @@ export async function loadNataResolvedCatalog(opts?: { includeInactive?: boolean
 }> {
   const includeInactive = Boolean(opts?.includeInactive);
   const loader = async () => {
-    const [cfg, overridesRes, flashRes] = await Promise.all([
+    const outageCutoffIso = new Date(Date.now() - 30 * 60_000).toISOString();
+    const [cfg, overridesRes, flashRes, recentLogsRes] = await Promise.all([
       loadNataDigiflazzConfig(),
       sb().from("nata_sku_overrides").select("*"),
       sb()
@@ -209,7 +211,38 @@ export async function loadNataResolvedCatalog(opts?: { includeInactive?: boolean
         .eq("is_active", true)
         .lte("starts_at", new Date().toISOString())
         .gte("ends_at", new Date().toISOString()),
+      sb()
+        .from("nata_supplier_logs")
+        .select("buyer_sku_code, provider_rc, provider_status, provider_message, created_at")
+        .gte("created_at", outageCutoffIso)
+        .order("created_at", { ascending: false })
+        .limit(200)
+        .then((r: any) => r, () => ({ data: [] })),
     ]);
+
+    // Auto-Quarantine per-SKU (TTL 30 menit): bila respons terbaru Digiflazz untuk SKU adalah Gangguan
+    // (mis. RC 43 / RC 55 / RC 60 / RC 66 / RC 68), langsung tandai `outage` walau price-list belum ikut update.
+    // Otomatis pulih segera bila ada transaksi sukses RC 00 lebih baru untuk SKU tersebut.
+    const latestSignalBySku = new Map<
+      string,
+      { isOutage: boolean; reason: string; at: string }
+    >();
+    for (const lg of recentLogsRes?.data ?? []) {
+      const code = String(lg.buyer_sku_code ?? "").trim();
+      if (!code || latestSignalBySku.has(code)) continue;
+      const rc = String(lg.provider_rc ?? "").trim();
+      const statusStr = String(lg.provider_status ?? "").trim().toLowerCase();
+      const msg = String(lg.provider_message ?? "").trim();
+      if (rc === "00" || statusStr === "sukses") {
+        latestSignalBySku.set(code, { isOutage: false, reason: "", at: String(lg.created_at ?? "") });
+      } else if (isDigiflazzSkuOutageSignal(rc, msg)) {
+        latestSignalBySku.set(code, {
+          isOutage: true,
+          reason: "Produk sedang gangguan dari server penyedia.",
+          at: String(lg.created_at ?? ""),
+        });
+      }
+    }
 
     const overrideMap = new Map<string, any>();
     for (const row of overridesRes.data ?? []) {
@@ -412,13 +445,24 @@ export async function loadNataResolvedCatalog(opts?: { includeInactive?: boolean
           }
         : null;
 
+      const liveOutage = latestSignalBySku.get(row.buyer_sku_code);
       let availability: NataSkuAvailabilityReason = "ready";
+      let availabilityNote: string | null = null;
       if (row.in_cutoff) {
         availability = "cutoff";
+        availabilityNote =
+          row.start_cut_off && row.end_cut_off
+            ? `Jam cut-off harian ${row.start_cut_off}-${row.end_cut_off} WIB.`
+            : "Produk sedang dalam jam cut-off harian.";
       } else if (depositBlocked) {
         availability = "low_deposit";
+        availabilityNote = "Stok saldo server sedang diisi ulang rutin.";
+      } else if (liveOutage?.isOutage) {
+        availability = "outage";
+        availabilityNote = liveOutage.reason;
       } else if (!row.provider_ready) {
         availability = "unavailable";
+        availabilityNote = "Produk sedang gangguan atau stok kosong di penyedia.";
       }
 
       items.push({
@@ -433,6 +477,7 @@ export async function loadNataResolvedCatalog(opts?: { includeInactive?: boolean
         strike_price_idr: strikePrice,
         badge_text: typeof ov?.badge_text === "string" && ov.badge_text.trim() ? ov.badge_text.trim() : null,
         availability,
+        availability_note: availabilityNote,
         start_cut_off: row.start_cut_off,
         end_cut_off: row.end_cut_off,
         multi: row.multi,
@@ -709,7 +754,7 @@ export async function dispatchNataOrderToDigiflazz(orderId: string): Promise<{
       })
       .eq("id", orderId);
 
-    // Catat log respons Digiflazz (best-effort)
+    // Catat log respons Digiflazz (best-effort) + aktifkan auto-quarantine SKU jika terdeteksi gangguan
     try {
       await sb().from("nata_supplier_logs").insert({
         log_kind: "dispatch",
@@ -722,6 +767,9 @@ export async function dispatchNataOrderToDigiflazz(orderId: string): Promise<{
       });
     } catch {
       // Abaikan bila tabel log tidak tersedia
+    }
+    if (isDigiflazzSkuOutageSignal(res.rc, res.message) || nextFulfillment === "succeeded") {
+      clearNataCatalogCache();
     }
 
     // Auto-refund penuh ke Saldo Member secara atomik & idempoten bila transaksi provider gagal permanen
@@ -850,6 +898,25 @@ export async function pollNataPendingDigiflazzOrder(
       })
       .eq("id", orderId)
       .in("fulfillment_status", ["dispatching", "pending", "review"]);
+
+    // Catat sinyal gangguan/pemulihan dari polling status agar SKU otomatis dikarantina atau pulih
+    if (isDigiflazzSkuOutageSignal(res.rc, res.message) || nextFulfillment === "succeeded") {
+      try {
+        const custNo = String(ord.target_combined ?? "");
+        await sb().from("nata_supplier_logs").insert({
+          log_kind: "poll",
+          ref_id: String(ord.digiflazz_ref_id),
+          buyer_sku_code: String(ord.buyer_sku_code),
+          customer_no_masked: custNo.length > 6 ? `${custNo.slice(0, 3)}****${custNo.slice(-3)}` : "***",
+          provider_rc: String(res.rc ?? ""),
+          provider_status: String(res.status ?? ""),
+          provider_message: typeof res.message === "string" ? res.message.slice(0, 240) : "",
+        });
+      } catch {
+        // Best-effort log
+      }
+      clearNataCatalogCache();
+    }
 
     let finalStatus = nextFulfillment;
     if (nextFulfillment === "failed") {
@@ -987,6 +1054,9 @@ export async function applyNataDigiflazzWebhookUpdate(tx: {
     });
   } catch {
     // Abaikan kegagalan log non-kritis
+  }
+  if (isDigiflazzSkuOutageSignal(tx.rc, tx.message) || nextFulfillment === "succeeded") {
+    clearNataCatalogCache();
   }
 
   let finalStatus = nextFulfillment;

@@ -29,8 +29,10 @@ import {
   computeSellingPrice,
   formatNataFulfillmentStatusLabel,
   formatNataPaymentStatusLabel,
+  formatNataSkuAvailabilityLabel,
   formatNataSkuCardTitle,
   formatPlnToken20,
+  isDigiflazzSkuOutageSignal,
   isInternalInquiryDigiflazzSku,
   isNataSpotlightSku,
   isValidIndonesianWhatsapp,
@@ -829,5 +831,46 @@ describe("NataGamestore SQL migration & UI Anti-Slop invariants", () => {
     expect(homeSrc).not.toContain("nata-marquee-track");
     expect(homeSrc).not.toContain("MEMBER_TEASER_SLIDES");
     expect(homeSrc).not.toContain("INSTAN 24 JAM");
+  });
+
+  it("Auto-Quarantine Produk Gangguan Digiflazz (RC 43/55/60/66) & Label Keterangan Jelas", () => {
+    // Sinyal gangguan / nonaktif / cut-off / stok habis harus memicu auto-quarantine
+    expect(isDigiflazzSkuOutageSignal("43", "Produk sedang Gangguan (Non Aktif)")).toBe(true);
+    expect(isDigiflazzSkuOutageSignal("55", "Produk Sedang Gangguan")).toBe(true);
+    expect(isDigiflazzSkuOutageSignal("60", "Transaksi di luar jam operasional")).toBe(true);
+    expect(isDigiflazzSkuOutageSignal("66", "Cut off seller")).toBe(true);
+    expect(isDigiflazzSkuOutageSignal("02", "Produk sedang gangguan sementara")).toBe(true);
+
+    // Sukses, Pending, salah ID pembeli (RC 14/50), dan multi-guard (RC 63) TIDAK boleh mengkarantina SKU
+    expect(isDigiflazzSkuOutageSignal("00", "Transaksi Sukses")).toBe(false);
+    expect(isDigiflazzSkuOutageSignal("03", "Transaksi Pending")).toBe(false);
+    expect(isDigiflazzSkuOutageSignal("14", "Nomor tujuan salah")).toBe(false);
+    expect(isDigiflazzSkuOutageSignal("63", "Tidak support transaksi multi")).toBe(false);
+
+    // Label ketersediaan yang eksplisit bagi pembeli
+    expect(
+      formatNataSkuAvailabilityLabel({ availability: "ready", start_cut_off: "", end_cut_off: "" }),
+    ).toBeNull();
+    expect(
+      formatNataSkuAvailabilityLabel({ availability: "outage", start_cut_off: "", end_cut_off: "" }),
+    ).toBe("Gangguan");
+    expect(
+      formatNataSkuAvailabilityLabel({ availability: "unavailable", start_cut_off: "", end_cut_off: "" }),
+    ).toBe("Gangguan / Kosong");
+    expect(
+      formatNataSkuAvailabilityLabel({ availability: "cutoff", start_cut_off: "23:40", end_cut_off: "0:15" }),
+    ).toBe("Cut-off 23:40-0:15 WIB");
+
+    // Kontrak integrasi server & storefront
+    const dfzSrc = readFileSync("src/lib/natagamestore/digiflazz.server.ts", "utf8");
+    expect(dfzSrc).toContain("isDigiflazzSkuOutageSignal");
+    expect(dfzSrc).toContain('availability = "outage"');
+    const rtSrc = readFileSync("src/lib/digiflazz-runtime.server.ts", "utf8");
+    expect(rtSrc).toContain('clearServerCache("nata-dfz")');
+    const sfSrc = readFileSync("src/lib/natagamestore/storefront.functions.ts", "utf8");
+    expect(sfSrc).toContain('sku.availability === "outage"');
+    const topupSrc = readFileSync("src/components/natagamestore/nata-topup-view.tsx", "utf8");
+    expect(topupSrc).toContain("Sedang Gangguan / Tidak Tersedia");
+    expect(topupSrc).toContain("initialBlockedSkuNotice");
   });
 });

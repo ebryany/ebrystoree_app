@@ -1,5 +1,18 @@
 # Catatan pembaruan EBRYSTORE
 
+### 27 Desember 2026 | NataGamestore Auto-Quarantine Real-Time Produk Gangguan Digiflazz & Label Keterangan Jelas (`ebrystore-20261227-03`)
+
+- **Deteksi Sinyal Gangguan Digiflazz & Auto-Quarantine 30 Menit per SKU ([types.ts](src/lib/natagamestore/types.ts), [digiflazz.server.ts](src/lib/natagamestore/digiflazz.server.ts), [digiflazz-runtime.server.ts](src/lib/digiflazz-runtime.server.ts))**:
+  - Menambahkan status ketersediaan `"outage"`, helper `isDigiflazzSkuOutageSignal(rc, message)` (menangkap RC gangguan Digiflazz `43/55/60/66/68/70/73/84/99` dan pesan gangguan tanpa salah blokir `RC 00/03/63` atau salah ID pembeli `RC 14/50`), serta `formatNataSkuAvailabilityLabel()` (`Gangguan`, `Gangguan / Kosong`, `Cut-off HH:MM-HH:MM WIB`, `Stok disesuaikan`).
+  - `loadNataResolvedCatalog()` kini memeriksa sinyal terbaru `nata_supplier_logs` (jendela 30 menit) per `buyer_sku_code` sehingga SKU yang gagal gangguan dari engine transaksi Digiflazz langsung dikarantina sebagai `outage` meski API `price-list` Digiflazz masih terlambat mengembalikan `seller_product_status: true`, dan otomatis pulih begitu ada `RC 00` terbaru atau melewati 30 menit.
+  - `dispatchNataOrderToDigiflazz`, `pollNataPendingDigiflazzOrder`, dan `applyNataDigiflazzWebhookUpdate` langsung memanggil `clearNataCatalogCache()` saat terjadi outage/pemulihan, dan `syncDigiflazzPrepaidCatalog()` ikut membersihkan cache `"nata-dfz"`.
+- **Blokir Checkout Fail-Closed Server & Label Jelas Etalase ([storefront.functions.ts](src/lib/natagamestore/storefront.functions.ts), [nata-topup-view.tsx](src/components/natagamestore/nata-topup-view.tsx), [nata-home-view.tsx](src/components/natagamestore/nata-home-view.tsx), [nata-pricelist-view.tsx](src/components/natagamestore/nata-pricelist-view.tsx), [natagamestore.test.ts](src/lib/__tests__/natagamestore.test.ts))**:
+  - `createNataGuestOrder()` (jalur QRIS & Saldo Member) menolak keras SKU `outage`/`cutoff`/non-`ready` sebelum membuat QRIS, memotong saldo, atau mengklaim kuota promo/voucher.
+  - Halaman Top-Up menampilkan seksi terbuka **"Sedang Gangguan / Tidak Tersedia (N)"** dengan tile terkunci berbadge merah **`Gangguan`** / **`Gangguan / Kosong`** atau amber **`Cut-off`**, banner peringatan untuk deep-link `?sku=...` yang gangguan, serta guard penuh saat semua SKU suatu game gangguan.
+  - Beranda (`Top Up Kilat` & Katalog) mengunci baris non-ready menjadi `aria-disabled="true"` berbadge **`Gangguan`** dan menandai kartu game saat `ready_sku_count === 0`; Daftar Harga memperjelas badge merah **`Gangguan`** dan teks **"Tidak tersedia"**.
+- **Verifikasi & Status Rilis**:
+  - ESLint `0` error pada 8 file terdampak, `tsc --noEmit` `0` error pada modul NataGamestore, Vitest `5/5` suite `64/64` tes lulus (termasuk uji auto-quarantine `RC 43/55/60/66` & label ketersediaan), `0` em-dash, `0` secret leak, build Nitro `node-server` dari detached worktree `HEAD` (termasuk `VITE_SUPABASE_*`), push ke `origin/main`, dan deploy VPS rilis `ebrystore-20261227-03`.
+
 ### 27 Desember 2026 | NataGamestore Full Security Hardening, Algoritma Top-Up Digiflazz/QRIS, Admin Studio Keuntungan Custom & Redesain Anti-Slop Storefront (`ebrystore-20261227-01`)
 
 - **Hardening Keamanan Anti Vibe-Coding & OWASP Top 10 ([src/server.ts](src/server.ts), [storefront.functions.ts](src/lib/natagamestore/storefront.functions.ts), [admin.functions.ts](src/lib/natagamestore/admin.functions.ts), [auth.server.ts](src/lib/natagamestore/auth.server.ts), [admin-modules.ts](src/lib/natagamestore/admin-modules.ts), [admin-suite-system.functions.ts](src/lib/natagamestore/admin-suite-system.functions.ts), [email.server.ts](src/lib/natagamestore/email.server.ts))**:

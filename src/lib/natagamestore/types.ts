@@ -23,7 +23,12 @@ export type NataFulfillmentStatus =
   | "refunded"
   | "review";
 
-export type NataSkuAvailabilityReason = "ready" | "cutoff" | "low_deposit" | "unavailable";
+export type NataSkuAvailabilityReason =
+  | "ready"
+  | "outage"
+  | "cutoff"
+  | "low_deposit"
+  | "unavailable";
 
 export interface NataBrandSettings {
   brand_name: string;
@@ -115,6 +120,7 @@ export interface NataGameItem {
   is_active: boolean;
   sort_order: number;
   sku_count?: number;
+  ready_sku_count?: number;
   min_price_idr?: number | null;
 }
 
@@ -159,6 +165,7 @@ export interface NataPublicSku {
   strike_price_idr: number | null;
   badge_text: string | null;
   availability: NataSkuAvailabilityReason;
+  availability_note?: string | null;
   start_cut_off: string;
   end_cut_off: string;
   multi: boolean;
@@ -909,4 +916,49 @@ export function isNataSpotlightSku(
   return /\b(weekly|twilight|starlight|welkin|blessing|pass|membership|member|battle\s*pass)\b/i.test(
     sku.display_name,
   );
+}
+
+const DIGIFLAZZ_SKU_OUTAGE_RCS = new Set([
+  "43", // SKU tidak ditemukan / tidak aktif (Produk sedang Gangguan / Non Aktif)
+  "55", // Produk sedang gangguan
+  "60", // Transaksi di luar jam operasional / cut-off
+  "66", // Gangguan / cut-off seller
+  "68", // Stok habis / gangguan sementara
+  "70", // Timeout / gangguan biller
+  "73", // Layanan produk sedang bermasalah
+  "84", // Produk tidak valid / nonaktif
+  "99", // Gangguan sistem router Digiflazz
+]);
+
+/**
+ * Deteksi apakah respons Digiflazz menandakan produk/SKU sedang gangguan atau nonaktif
+ * (bukan salah nomor tujuan pembeli / RC 14 / RC 50-54 / RC 63 multi-guard).
+ */
+export function isDigiflazzSkuOutageSignal(
+  rc: string | null | undefined,
+  message?: string | null,
+): boolean {
+  const cleanRc = String(rc ?? "").trim();
+  if (cleanRc === "00" || cleanRc === "03" || cleanRc === "63") return false;
+  if (DIGIFLAZZ_SKU_OUTAGE_RCS.has(cleanRc)) return true;
+  const msg = String(message ?? "").trim();
+  if (!msg) return false;
+  return /gangguan|non\s*aktif|cut\s*off|stok\s*(kosong|habis)|tidak\s*tersedia|sedang\s*(tutup|maintenance|perbaikan|offline)/i.test(
+    msg,
+  );
+}
+
+/** Label keterangan status ketersediaan SKU yang jelas bagi pembeli (ID). */
+export function formatNataSkuAvailabilityLabel(
+  sku: Pick<NataPublicSku, "availability" | "start_cut_off" | "end_cut_off">,
+): string | null {
+  if (sku.availability === "ready") return null;
+  if (sku.availability === "outage") return "Gangguan";
+  if (sku.availability === "cutoff") {
+    return sku.start_cut_off && sku.end_cut_off
+      ? `Cut-off ${sku.start_cut_off}-${sku.end_cut_off} WIB`
+      : "Jam cut-off";
+  }
+  if (sku.availability === "low_deposit") return "Stok disesuaikan";
+  return "Gangguan / Kosong";
 }

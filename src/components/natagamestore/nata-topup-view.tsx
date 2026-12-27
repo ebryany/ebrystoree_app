@@ -29,6 +29,7 @@ import {
   combineGameTarget,
   computeNataTieredAdminFee,
   formatIdr,
+  formatNataSkuAvailabilityLabel,
   formatNataSkuCardTitle,
   isNataSpotlightSku,
   isValidIndonesianWhatsapp,
@@ -66,17 +67,6 @@ function createIdempotencyKey(): string {
     return `nata_${crypto.randomUUID().replace(/-/g, "").slice(0, 28)}`;
   }
   return `nata_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
-}
-
-function availabilityLabel(sku: NataPublicSku): string | null {
-  if (sku.availability === "ready") return null;
-  if (sku.availability === "cutoff") {
-    return sku.start_cut_off && sku.end_cut_off
-      ? `Cut-off ${sku.start_cut_off}-${sku.end_cut_off} WIB`
-      : "Jam cut-off";
-  }
-  if (sku.availability === "low_deposit") return "Stok disesuaikan";
-  return "Sementara kosong";
 }
 
 function smoothScrollAndFocus(el: HTMLElement | null) {
@@ -202,11 +192,28 @@ function NataTopupCheckoutBody({
   const allSkus = data?.found ? data.skus : [];
 
   // Sinkronkan pre-seleksi SKU dari query `?sku=...` (misalnya klik dari TOP UP KILAT / Promo Fest / Beli Lagi)
+  const initialBlockedSkuNotice = useMemo(() => {
+    if (!initialSku || allSkus.length === 0 || !game) return null;
+    const match = allSkus.find((s) => s.buyer_sku_code === initialSku);
+    if (!match || match.availability === "ready") return null;
+    const label = formatNataSkuAvailabilityLabel(match) ?? "Gangguan";
+    const shortName = formatNataSkuCardTitle(
+      match.display_name,
+      game.name,
+      game.slug,
+      match.brand,
+      match.sub_group,
+    );
+    return `Paket ${shortName} sedang tidak dapat dipesan (${label}). Silakan pilih nominal lain yang tersedia.`;
+  }, [initialSku, allSkus, game]);
+
   useEffect(() => {
     if (!initialSku || allSkus.length === 0) return;
     const target = allSkus.find((s) => s.buyer_sku_code === initialSku && s.availability === "ready");
     if (target) {
       setSelectedSkuCode(target.buyer_sku_code);
+    } else {
+      setSelectedSkuCode((prev) => (prev === initialSku ? null : prev));
     }
   }, [initialSku, allSkus]);
 
@@ -241,10 +248,12 @@ function NataTopupCheckoutBody({
   // Metadata nyata dari katalog live (zero angka rekaan)
   const catalogStats = useMemo(() => {
     const ready = carrierFilteredSkus.filter((s) => s.availability === "ready");
+    const disrupted = carrierFilteredSkus.length - ready.length;
     const minPrice =
       ready.length > 0 ? Math.min(...ready.map((s) => getEffectiveSkuPrice(s))) : null;
     return {
       readyCount: ready.length,
+      disruptedCount: disrupted,
       totalCount: carrierFilteredSkus.length,
       minPrice,
     };
@@ -388,12 +397,15 @@ function NataTopupCheckoutBody({
           : null
       : null;
 
+  const allSkusDisrupted = catalogStats.totalCount > 0 && catalogStats.readyCount === 0;
   const serviceUnavailableNotice =
     data?.found && !data.serviceActive
       ? "Layanan pemrosesan otomatis sedang dijeda sementara oleh admin."
       : data?.found && data.depositBlocked
         ? "Saldo server sedang diisi ulang rutin. Pemesanan baru akan segera dibuka kembali."
-        : null;
+        : allSkusDisrupted
+          ? `Seluruh paket untuk ${game?.name ?? "produk ini"} sedang gangguan atau dalam jam cut-off dari server penyedia. Pemesanan sementara ditutup.`
+          : null;
 
   // Evaluasi kesiapan tiap bagian form secara real-time
   const targetValidation = useMemo(() => {
@@ -431,6 +443,8 @@ function NataTopupCheckoutBody({
     !data?.found ||
       !data.serviceActive ||
       data.depositBlocked ||
+      allSkusDisrupted ||
+      Boolean(selectedSku && selectedSku.availability !== "ready") ||
       (!isBalanceMethod && !data.qrisReady) ||
       Boolean(qrisRangeError),
   );
@@ -654,8 +668,9 @@ function NataTopupCheckoutBody({
   const renderSkuTile = (sku: NataPublicSku, variant: "regular" | "spotlight") => {
     if (!game) return null;
     const selected = selectedSkuCode === sku.buyer_sku_code;
-    const unavail = availabilityLabel(sku);
+    const unavail = formatNataSkuAvailabilityLabel(sku);
     const disabled = sku.availability !== "ready";
+    const isOutageBadge = sku.availability === "outage" || sku.availability === "unavailable";
     const displayPrice = getEffectiveSkuPrice(sku);
     const strikePrice = sku.flash_sale ? sku.flash_sale.original_price_idr : sku.strike_price_idr;
     const shortTitle = formatNataSkuCardTitle(
@@ -671,14 +686,16 @@ function NataTopupCheckoutBody({
         key={sku.buyer_sku_code}
         type="button"
         disabled={disabled}
+        title={disabled ? sku.availability_note || unavail || "Sedang gangguan" : undefined}
         onClick={() => {
+          if (disabled) return;
           setSelectedSkuCode(sku.buyer_sku_code);
           setAppliedVoucher(null);
           setVoucherError(null);
           setSubmitError(null);
         }}
         aria-pressed={selected}
-        aria-label={`${sku.display_name}, ${unavail ?? formatIdr(displayPrice)}`}
+        aria-label={`${sku.display_name}, ${unavail ? `tidak tersedia: ${unavail}` : formatIdr(displayPrice)}`}
         className={`nata-sku-tile ${variant === "spotlight" ? "!min-h-[5.5rem] !p-3.5" : ""}`}
       >
         <div className="flex items-start justify-between gap-2">
@@ -711,8 +728,18 @@ function NataTopupCheckoutBody({
 
         <div className="mt-2.5 flex flex-wrap items-end justify-between gap-1.5">
           {unavail ? (
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--nata-warn-ink)]">
-              <Clock className="h-3 w-3" />
+            <span
+              className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10.5px] font-bold ${
+                isOutageBadge
+                  ? "border-[var(--nata-bad-border)] bg-[var(--nata-bad-bg)] text-[var(--nata-bad-ink)]"
+                  : "border-[var(--nata-warn-border)] bg-[var(--nata-warn-bg)] text-[var(--nata-warn-ink)]"
+              }`}
+            >
+              {isOutageBadge ? (
+                <AlertCircle className="h-3 w-3 shrink-0" />
+              ) : (
+                <Clock className="h-3 w-3 shrink-0" />
+              )}
               {unavail}
             </span>
           ) : (
@@ -889,6 +916,21 @@ function NataTopupCheckoutBody({
                           ·
                         </span>
                         <span className="nata-num">{catalogStats.readyCount} paket siap</span>
+                      </>
+                    ) : catalogStats.totalCount > 0 ? (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-[var(--nata-bad-border)] bg-[var(--nata-bad-bg)] px-2 py-0.5 text-[11px] font-bold text-[var(--nata-bad-ink)]">
+                        <AlertCircle className="h-3 w-3" />
+                        Sedang gangguan
+                      </span>
+                    ) : null}
+                    {catalogStats.disruptedCount > 0 && catalogStats.readyCount > 0 ? (
+                      <>
+                        <span aria-hidden="true" className="text-[var(--nata-border-strong)]">
+                          ·
+                        </span>
+                        <span className="nata-num font-semibold text-[var(--nata-warn-ink)]">
+                          {catalogStats.disruptedCount} gangguan
+                        </span>
                       </>
                     ) : null}
                     {game.id_guide ? (
@@ -1231,6 +1273,17 @@ function NataTopupCheckoutBody({
                   </div>
                 ) : null}
 
+                {/* Peringatan bila tautan ?sku=... mengarah ke produk yang sedang gangguan */}
+                {initialBlockedSkuNotice ? (
+                  <div
+                    role="alert"
+                    className="mt-3.5 flex items-start gap-2 rounded-xl border border-[var(--nata-bad-border)] bg-[var(--nata-bad-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--nata-bad-ink)]"
+                  >
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{initialBlockedSkuNotice}</span>
+                  </div>
+                ) : null}
+
                 {/* Daftar Nominal Container-Aware */}
                 <div className="nata-sku-grid-container mt-4">
                   {carrierFilteredSkus.length === 0 ? (
@@ -1291,26 +1344,19 @@ function NataTopupCheckoutBody({
                               </div>
                             ) : null}
 
-                            {/* Paket sedang kosong/cut-off: langsung tampil jika semua kosong, atau lipat rapi agar paket aktif di atas */}
+                            {/* Paket sedang gangguan / cut-off tampil jelas dengan keterangan & terkunci tidak bisa diorder */}
                             {unavailableSkus.length > 0 ? (
-                              regularReadySkus.length === 0 && spotlightSkus.length === 0 ? (
+                              <div className="space-y-2.5 pt-2">
+                                <div className="flex items-center gap-2 text-xs font-semibold text-[var(--nata-muted)]">
+                                  <AlertCircle className="h-3.5 w-3.5 text-[var(--nata-bad-ink)]" />
+                                  <span>
+                                    Sedang Gangguan / Tidak Tersedia ({unavailableSkus.length})
+                                  </span>
+                                </div>
                                 <div className="nata-sku-grid">
                                   {unavailableSkus.map((sku) => renderSkuTile(sku, "regular"))}
                                 </div>
-                              ) : (
-                                <details className="nata-disclosure">
-                                  <summary className="text-xs text-[var(--nata-muted)]">
-                                    <span>
-                                      {unavailableSkus.length} paket sedang kosong atau jam cut-off
-                                    </span>
-                                  </summary>
-                                  <div className="px-3 pb-3 pt-1">
-                                    <div className="nata-sku-grid">
-                                      {unavailableSkus.map((sku) => renderSkuTile(sku, "regular"))}
-                                    </div>
-                                  </div>
-                                </details>
-                              )
+                              </div>
                             ) : null}
                           </div>
                         ),

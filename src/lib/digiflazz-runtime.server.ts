@@ -323,6 +323,7 @@ export async function syncDigiflazzPrepaidCatalog(
   }
 
   clearServerCache("terasppob");
+  clearServerCache("nata-dfz");
 
   const summary = z
     .object({
@@ -376,6 +377,7 @@ export async function syncDigiflazzPrepaidCatalog(
           _deposit_idr: depositIdr,
         });
         clearServerCache("terasppob");
+        clearServerCache("nata-dfz");
       } catch {
         // Jangan gagalkan cron sync bila cek saldo sementara gagal
       }

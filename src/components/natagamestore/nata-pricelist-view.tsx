@@ -9,7 +9,7 @@ import {
   Search,
 } from "@/components/icons/lucide-compat";
 import { listNataPublicPriceList } from "@/lib/natagamestore/storefront.functions";
-import { formatIdr, resolveNataHref } from "@/lib/natagamestore/types";
+import { formatIdr, formatNataSkuAvailabilityLabel, resolveNataHref } from "@/lib/natagamestore/types";
 import { NataShell, useNataShell } from "./nata-shell";
 
 const PAGE_SIZE = 50;
@@ -257,7 +257,7 @@ function NataPriceListInner({
                         </span>
                       ) : null}
                     </td>
-                    <td data-label="Harga" className="nata-num font-bold text-[var(--nata-accent)]">
+                    <td data-label="Harga" className="nata-num font-bold text-[var(--nata-rose)]">
                       {formatIdr(row.selling_price_idr)}
                     </td>
                     <td data-label="Status">
@@ -265,17 +265,13 @@ function NataPriceListInner({
                         <span className="inline-flex items-center gap-1 rounded-md border border-[var(--nata-good-border)] bg-[var(--nata-good-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--nata-good-ink)]">
                           Tersedia
                         </span>
-                      ) : row.availability === "cutoff" ? (
+                      ) : row.availability === "cutoff" || row.availability === "low_deposit" ? (
                         <span className="inline-flex items-center gap-1 rounded-md border border-[var(--nata-warn-border)] bg-[var(--nata-warn-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--nata-warn-ink)]">
-                          Cut-off {row.start_cut_off}-{row.end_cut_off}
-                        </span>
-                      ) : row.availability === "low_deposit" ? (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-[var(--nata-warn-border)] bg-[var(--nata-warn-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--nata-warn-ink)]">
-                          Stok Disesuaikan
+                          {formatNataSkuAvailabilityLabel(row)}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded-md border border-[var(--nata-bad-border)] bg-[var(--nata-bad-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--nata-bad-ink)]">
-                          Kosong
+                          {formatNataSkuAvailabilityLabel(row) ?? "Gangguan"}
                         </span>
                       )}
                     </td>
@@ -289,7 +285,9 @@ function NataPriceListInner({
                           <ArrowRight className="h-3 w-3" aria-hidden="true" />
                         </a>
                       ) : (
-                        <span className="text-xs text-[var(--nata-subtle)]">-</span>
+                        <span className="text-xs font-medium text-[var(--nata-subtle)]">
+                          Tidak tersedia
+                        </span>
                       )}
                     </td>
                   </tr>

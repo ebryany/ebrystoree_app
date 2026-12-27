@@ -23,6 +23,7 @@ import {
 import { getNataStorefrontHome } from "@/lib/natagamestore/storefront.functions";
 import {
   formatIdr,
+  formatNataSkuAvailabilityLabel,
   formatNataSkuCardTitle,
   normalizeWhatsappNumber,
   readLocalNataOrders,
@@ -856,6 +857,12 @@ function NataHomeInner({
               ) : (
                 <ul className="divide-y divide-[var(--nata-border)] overflow-hidden rounded-xl border border-[var(--nata-border)] bg-[var(--nata-bg)]">
                   {kilatVisibleSkus.map((sku) => {
+                    const isReady = sku.availability === "ready";
+                    const unavailLabel = formatNataSkuAvailabilityLabel({
+                      availability: sku.availability,
+                      start_cut_off: "",
+                      end_cut_off: "",
+                    });
                     const href = resolveNataHref(
                       `/topup/${activeKilatGame.slug}?sku=${encodeURIComponent(sku.buyer_sku_code)}`,
                     );
@@ -868,32 +875,54 @@ function NataHomeInner({
                     );
                     return (
                       <li key={sku.buyer_sku_code}>
-                        <a
-                          href={href}
-                          className="group flex min-h-12 items-center justify-between gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-[var(--nata-surface-2)]"
-                        >
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            <NataItemCurrencyIcon
-                              gameSlug={activeKilatGame.slug}
-                              skuName={sku.display_name}
-                              alt=""
-                              size={24}
-                            />
-                            <span className="truncate text-[13px] font-semibold text-[var(--nata-text)]">
-                              {cleanLabel}
-                            </span>
-                          </div>
+                        {isReady ? (
+                          <a
+                            href={href}
+                            className="group flex min-h-12 items-center justify-between gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-[var(--nata-surface-2)]"
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <NataItemCurrencyIcon
+                                gameSlug={activeKilatGame.slug}
+                                skuName={sku.display_name}
+                                alt=""
+                                size={24}
+                              />
+                              <span className="truncate text-[13px] font-semibold text-[var(--nata-text)]">
+                                {cleanLabel}
+                              </span>
+                            </div>
 
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            <span className="nata-num text-[13px] font-extrabold text-[var(--nata-text)] group-hover:text-[var(--nata-rose)]">
-                              {formatIdr(sku.selling_price_idr)}
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <span className="nata-num text-[13px] font-extrabold text-[var(--nata-text)] group-hover:text-[var(--nata-rose)]">
+                                {formatIdr(sku.selling_price_idr)}
+                              </span>
+                              <ChevronRight
+                                className="h-3.5 w-3.5 text-[var(--nata-subtle)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--nata-text)]"
+                                aria-hidden="true"
+                              />
+                            </div>
+                          </a>
+                        ) : (
+                          <div
+                            aria-disabled="true"
+                            className="flex min-h-12 cursor-not-allowed items-center justify-between gap-2.5 px-3.5 py-2.5 opacity-65"
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <NataItemCurrencyIcon
+                                gameSlug={activeKilatGame.slug}
+                                skuName={sku.display_name}
+                                alt=""
+                                size={24}
+                              />
+                              <span className="truncate text-[13px] font-semibold text-[var(--nata-muted)]">
+                                {cleanLabel}
+                              </span>
+                            </div>
+                            <span className="shrink-0 rounded-md border border-[var(--nata-bad-border)] bg-[var(--nata-bad-bg)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--nata-bad-ink)]">
+                              {unavailLabel ?? "Gangguan"}
                             </span>
-                            <ChevronRight
-                              className="h-3.5 w-3.5 text-[var(--nata-subtle)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--nata-text)]"
-                              aria-hidden="true"
-                            />
                           </div>
-                        </a>
+                        )}
                       </li>
                     );
                   })}
@@ -1054,6 +1083,9 @@ function NataHomeInner({
             <div className="mt-6 grid grid-cols-3 gap-x-3.5 gap-y-5 sm:grid-cols-4 sm:gap-x-4 md:grid-cols-5 lg:grid-cols-6">
               {visibleCatalogGames.map((game) => {
                 const hasRealPromo = gameSlugsWithPromo.has(game.slug);
+                const isAllDisrupted = Boolean(
+                  game.sku_count && game.sku_count > 0 && game.ready_sku_count === 0,
+                );
                 return (
                   <a
                     key={game.id}
@@ -1062,7 +1094,11 @@ function NataHomeInner({
                   >
                     <article>
                       <div className="nata-store-tile-art">
-                        {hasRealPromo ? (
+                        {isAllDisrupted ? (
+                          <span className="absolute top-2 right-2 z-10 rounded-md border border-[var(--nata-bad-border)] bg-[var(--nata-bad-bg)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--nata-bad-ink)]">
+                            Gangguan
+                          </span>
+                        ) : hasRealPromo ? (
                           <span className="absolute top-2 right-2 z-10 rounded-md bg-[var(--nata-accent)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--nata-accent-ink)]">
                             Promo
                           </span>
@@ -1078,10 +1114,16 @@ function NataHomeInner({
                       <h3 className="mt-2.5 line-clamp-1 text-[13px] font-bold leading-snug text-[var(--nata-text)] group-hover:text-[var(--nata-rose)]">
                         {game.name}
                       </h3>
-                      <p className="nata-num mt-0.5 truncate text-[11.5px] text-[var(--nata-muted)]">
-                        {game.min_price_idr
-                          ? `Mulai ${formatIdr(game.min_price_idr)}`
-                          : game.publisher}
+                      <p
+                        className={`nata-num mt-0.5 truncate text-[11.5px] ${
+                          isAllDisrupted ? "font-semibold text-[var(--nata-bad-ink)]" : "text-[var(--nata-muted)]"
+                        }`}
+                      >
+                        {isAllDisrupted
+                          ? "Sedang gangguan"
+                          : game.min_price_idr
+                            ? `Mulai ${formatIdr(game.min_price_idr)}`
+                            : game.publisher}
                       </p>
                     </article>
                   </a>

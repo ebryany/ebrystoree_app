@@ -69,6 +69,7 @@ function toPublicSku(sku: any): NataPublicSku {
     strike_price_idr: sku.strike_price_idr,
     badge_text: sku.badge_text,
     availability: sku.availability,
+    availability_note: sku.availability_note ?? null,
     start_cut_off: sku.start_cut_off,
     end_cut_off: sku.end_cut_off,
     multi: sku.multi,
@@ -234,7 +235,12 @@ export const getNataStorefrontHome = createServerFn({ method: "GET" }).handler(a
             ...pricePool.map((s) => (s.flash_sale ? s.flash_sale.promo_price_idr : s.selling_price_idr)),
           )
         : null;
-    const hydrated: NataGameItem = { ...game, sku_count: matched.length, min_price_idr: minPrice };
+    const hydrated: NataGameItem = {
+      ...game,
+      sku_count: matched.length,
+      ready_sku_count: readyMatched.length,
+      min_price_idr: minPrice,
+    };
     gameBySlug.set(game.slug, hydrated);
     return hydrated;
   });
@@ -754,6 +760,12 @@ export const createNataGuestOrder = createServerFn({ method: "POST" })
     if (!sku) {
       return { ok: false as const, error: "Produk yang dipilih tidak tersedia pada katalog ini." };
     }
+    if (sku.availability === "outage") {
+      return {
+        ok: false as const,
+        error: "Produk ini sedang mengalami gangguan dari server penyedia. Pilih nominal lain atau coba lagi beberapa saat lagi.",
+      };
+    }
     if (sku.availability === "cutoff") {
       return {
         ok: false as const,
@@ -763,7 +775,7 @@ export const createNataGuestOrder = createServerFn({ method: "POST" })
     if (sku.availability !== "ready") {
       return {
         ok: false as const,
-        error: "Nominal ini sedang tidak tersedia dari server penyedia. Pilih nominal lain.",
+        error: "Nominal ini sedang gangguan atau stok kosong dari server penyedia. Pilih nominal lain.",
       };
     }
 
