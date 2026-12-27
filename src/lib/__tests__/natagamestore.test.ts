@@ -873,4 +873,24 @@ describe("NataGamestore SQL migration & UI Anti-Slop invariants", () => {
     expect(topupSrc).toContain("Sedang Gangguan / Tidak Tersedia");
     expect(topupSrc).toContain("initialBlockedSkuNotice");
   });
+
+  it("Katalog Mandiri Admin NataGamestore (Terpisah dari Kurasi Admin Ebrystore + E-Money + Toggle 1-Klik)", () => {
+    const dfzSrc = readFileSync("src/lib/natagamestore/digiflazz.server.ts", "utf8");
+    expect(dfzSrc).toContain("export async function mirrorDigiflazzItemsToNataCatalogCache");
+    expect(dfzSrc).toContain("nata_dedicated_catalog_cache");
+    expect(dfzSrc).toContain("const costKnown = row.cost_idr > 0;");
+
+    const rtSrc = readFileSync("src/lib/digiflazz-runtime.server.ts", "utf8");
+    expect(rtSrc).toContain("mirrorDigiflazzItemsToNataCatalogCache");
+
+    const studioSrc = readFileSync(
+      "src/components/natagamestore/admin/nata-sku-pricing-studio.tsx",
+      "utf8",
+    );
+    expect(studioSrc).toContain("selectedCategory");
+    expect(studioSrc).toContain("handleQuickToggleActive");
+    expect(studioSrc).toContain("Tayangkan");
+    expect(studioSrc).toContain("Sembunyikan");
+    expect(studioSrc).not.toContain("\u2014");
+  });
 });

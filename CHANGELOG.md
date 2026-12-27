@@ -1,5 +1,16 @@
 # Catatan pembaruan EBRYSTORE
 
+### 27 Desember 2026 | Katalog Mandiri Admin NataGamestore (Terpisah dari Kurasi Ebrystore + E-Money/E-Wallet + Toggle 1-Klik) (`ebrystore-20261227-04`)
+
+- **Pemisahan Katalog NataGamestore dari Kurasi Admin Ebrystore ([digiflazz.server.ts](src/lib/natagamestore/digiflazz.server.ts), [digiflazz-runtime.server.ts](src/lib/digiflazz-runtime.server.ts), [admin-suite-ops.functions.ts](src/lib/natagamestore/admin-suite-ops.functions.ts))**:
+  - Menambahkan `mirrorDigiflazzItemsToNataCatalogCache()` yang menyalin seluruh daftar produk mentah Digiflazz (semua kategori termasuk `E-Money` DANA/GoPay/ShopeePay, Games, Pulsa, Data, PLN beserta modal asli `price_idr`) langsung ke `nata_dedicated_catalog_cache`, mencatat perubahan modal ke `nata_cost_history`, dan memangkas SKU yang sudah dihapus dari Digiflazz.
+  - `loadNataResolvedCatalog()` kini membaca langsung dari `nata_dedicated_catalog_cache` untuk mode `shared_ebrystore` maupun `dedicated_nata` dengan aturan margin/override milik NataGamestore sendiri (tidak lagi bergantung pada publikasi `sku_offerings` di `/admin/settings/digiflazz`), serta memetakan status `outage` ke filter gangguan admin.
+  - `syncNataDigiflazzCatalogNow()` dilengkapi fallback cepat saat Digiflazz dalam jeda cooldown 5 menit (`rc 83`) agar klik **Sinkron Katalog** di Admin NataGamestore langsung menyegarkan produk baru, dan `syncDigiflazzPrepaidCatalog()` ikut menyinkronkan katalog mandiri NataGamestore setiap kali cron 20 menit berjalan.
+- **Filter Kategori & Toggle 1-Klik `Tayangkan` / `Sembunyikan` di `/nata/admin/katalog` ([nata-sku-pricing-studio.tsx](src/components/natagamestore/admin/nata-sku-pricing-studio.tsx), [nata-admin-digiflazz.tsx](src/components/natagamestore/admin/nata-admin-digiflazz.tsx), [natagamestore.test.ts](src/lib/__tests__/natagamestore.test.ts))**:
+  - Menambahkan dropdown filter kategori (`Semua Kategori`, `E-Money`, `Games`, `Pulsa`, `Data`, `PLN`, dll.) dan tombol 1-klik `Tayangkan` / `Sembunyikan` langsung di setiap baris SKU Admin NataGamestore, serta memperbarui tampilan kolom **Modal Digiflazz** asli dan deskripsi mode koneksi.
+- **Verifikasi & Status Rilis**:
+  - ESLint `0` error pada 6 file terdampak, `tsc --noEmit` `0` error pada modul NataGamestore, Vitest `5/5` suite `65/65` tes lulus (termasuk uji katalog mandiri & toggle 1-klik), `0` em-dash, `0` secret leak, build Nitro `node-server` dari detached worktree `HEAD` (`VITE_SUPABASE_*` + `12` `.woff2`), push ke `origin/main`, dan deploy VPS rilis `ebrystore-20261227-04`.
+
 ### 27 Desember 2026 | NataGamestore Auto-Quarantine Real-Time Produk Gangguan Digiflazz & Label Keterangan Jelas (`ebrystore-20261227-03`)
 
 - **Deteksi Sinyal Gangguan Digiflazz & Auto-Quarantine 30 Menit per SKU ([types.ts](src/lib/natagamestore/types.ts), [digiflazz.server.ts](src/lib/natagamestore/digiflazz.server.ts), [digiflazz-runtime.server.ts](src/lib/digiflazz-runtime.server.ts))**:

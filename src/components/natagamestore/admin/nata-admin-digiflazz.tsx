@@ -263,7 +263,7 @@ export function NataAdminDigiflazzView() {
                       Pakai Akun Digiflazz Aktif Server
                     </strong>
                     <span className="mt-1 block text-[var(--nata-muted)]">
-                      Memakai katalog & saldo Digiflazz yang aktif di server. Override harga jual NataGamestore tetap terpisah.
+                      Memakai koneksi API & saldo Digiflazz aktif server, namun seluruh katalog produk (termasuk E-Wallet), aktivasi SKU, dan margin dikelola 100% mandiri di Admin NataGamestore.
                     </span>
                   </span>
                 </label>

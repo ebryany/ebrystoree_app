@@ -277,55 +277,8 @@ export async function loadNataResolvedCatalog(opts?: { includeInactive?: boolean
     let serviceActive = cfg.enabled && !cfg.paused;
     let depositIdr: number | null = cfg.lastDepositIdr;
 
-    if (cfg.sourceMode === "shared_ebrystore") {
-      // Baca katalog aktif dari shared Digiflazz + info saldo deposit
-      const [pubRes, credRes] = await Promise.all([
-        sb().rpc("digiflazz_public_catalog"),
-        sb().rpc("digiflazz_read_credentials"),
-      ]);
-      const pubData = pubRes?.data as { service_active?: boolean; items?: any[] } | null;
-      const creds = credRes?.data as {
-        enabled?: boolean;
-        paused?: boolean;
-        last_deposit_idr?: number | string | null;
-      } | null;
-
-      if (creds && creds.last_deposit_idr != null) {
-        depositIdr = Number(creds.last_deposit_idr);
-      }
-      serviceActive = Boolean(serviceActive && (pubData?.service_active ?? (creds?.enabled && !creds?.paused)));
-
-      const pubItems = Array.isArray(pubData?.items) ? pubData.items : [];
-      rawRows = pubItems.map((it: any) => {
-        const sell = Number.parseInt(String(it.selling_price_idr ?? "0"), 10) || 0;
-        return {
-          buyer_sku_code: String(it.buyer_sku_code ?? ""),
-          display_name: String(it.display_name ?? it.buyer_sku_code ?? ""),
-          brand: String(it.brand ?? ""),
-          category: String(it.category ?? ""),
-          type: String(it.type ?? "Umum"),
-          cost_idr: 0, // modal asli dijaga oleh max_cost di shared mode atau dihitung ulang saat dispatch
-          base_selling_idr: sell,
-          base_max_cost_idr: sell,
-          provider_ready: Boolean(it.provider_ready),
-          in_cutoff: Boolean(it.in_cutoff),
-          start_cut_off: String(it.start_cut_off ?? ""),
-          end_cut_off: String(it.end_cut_off ?? ""),
-          multi: it.multi !== false,
-          description: String(it.description ?? ""),
-          sort_order: Number(it.sort_order ?? 100),
-        };
-      });
-    } else {
-      // Mode dedicated_nata: baca langsung dari `nata_dedicated_catalog_cache`
-      const { data: dedRows } = await sb()
-        .from("nata_dedicated_catalog_cache")
-        .select("*")
-        .order("category", { ascending: true })
-        .order("brand", { ascending: true })
-        .order("price_idr", { ascending: true });
-
-      rawRows = (dedRows ?? []).map((it: any) => {
+    const mapCachedRows = (dedRows: any[]) =>
+      dedRows.map((it: any) => {
         const cost = Number(it.price_idr ?? 0);
         const sell = computeSellingPrice(
           cost,
@@ -359,6 +312,72 @@ export async function loadNataResolvedCatalog(opts?: { includeInactive?: boolean
           sort_order: 100,
         };
       });
+
+    if (cfg.sourceMode === "shared_ebrystore") {
+      // Katalog NataGamestore mandiri: utamakan cache katalog Digiflazz milik NataGamestore sendiri
+      // (`nata_dedicated_catalog_cache`) agar seluruh produk (termasuk E-Money/E-Wallet), aktivasi SKU,
+      // dan margin dikelola 100% dari Admin NataGamestore tanpa bergantung kurasi Admin Ebrystore.
+      const [dedRes, credRes] = await Promise.all([
+        sb()
+          .from("nata_dedicated_catalog_cache")
+          .select("*")
+          .order("category", { ascending: true })
+          .order("brand", { ascending: true })
+          .order("price_idr", { ascending: true }),
+        sb().rpc("digiflazz_read_credentials"),
+      ]);
+      const creds = credRes?.data as {
+        enabled?: boolean;
+        paused?: boolean;
+        last_deposit_idr?: number | string | null;
+      } | null;
+
+      if (creds && creds.last_deposit_idr != null) {
+        depositIdr = Number(creds.last_deposit_idr);
+      }
+      const dedRows = Array.isArray(dedRes?.data) ? dedRes.data : [];
+
+      if (dedRows.length > 0) {
+        serviceActive = Boolean(serviceActive && creds?.enabled && !creds?.paused);
+        rawRows = mapCachedRows(dedRows);
+      } else {
+        // Fallback aman sebelum sinkronisasi katalog pertama mengisi `nata_dedicated_catalog_cache`
+        const pubRes = await sb().rpc("digiflazz_public_catalog");
+        const pubData = pubRes?.data as { service_active?: boolean; items?: any[] } | null;
+        serviceActive = Boolean(serviceActive && (pubData?.service_active ?? (creds?.enabled && !creds?.paused)));
+
+        const pubItems = Array.isArray(pubData?.items) ? pubData.items : [];
+        rawRows = pubItems.map((it: any) => {
+          const sell = Number.parseInt(String(it.selling_price_idr ?? "0"), 10) || 0;
+          return {
+            buyer_sku_code: String(it.buyer_sku_code ?? ""),
+            display_name: String(it.display_name ?? it.buyer_sku_code ?? ""),
+            brand: String(it.brand ?? ""),
+            category: String(it.category ?? ""),
+            type: String(it.type ?? "Umum"),
+            cost_idr: 0,
+            base_selling_idr: sell,
+            base_max_cost_idr: sell,
+            provider_ready: Boolean(it.provider_ready),
+            in_cutoff: Boolean(it.in_cutoff),
+            start_cut_off: String(it.start_cut_off ?? ""),
+            end_cut_off: String(it.end_cut_off ?? ""),
+            multi: it.multi !== false,
+            description: String(it.description ?? ""),
+            sort_order: Number(it.sort_order ?? 100),
+          };
+        });
+      }
+    } else {
+      // Mode dedicated_nata: baca langsung dari `nata_dedicated_catalog_cache`
+      const { data: dedRows } = await sb()
+        .from("nata_dedicated_catalog_cache")
+        .select("*")
+        .order("category", { ascending: true })
+        .order("brand", { ascending: true })
+        .order("price_idr", { ascending: true });
+
+      rawRows = mapCachedRows(dedRows ?? []);
     }
 
     const depositBlocked =
@@ -375,11 +394,11 @@ export async function loadNataResolvedCatalog(opts?: { includeInactive?: boolean
       if (!includeInactive && !isRowActive) continue;
 
       const displayName = (ov?.display_name?.trim() || row.display_name).trim();
-      // Sembunyikan SKU inquiry internal Digiflazz (Cek Nama PLN, Cek Status Voucher) dari etalase publik
-      if (!includeInactive && isInternalInquiryDigiflazzSku(displayName, row.buyer_sku_code)) {
+      // Sembunyikan SKU inquiry internal Digiflazz (Cek Nama PLN/DANA/GoPay, Cek Status Voucher) dari etalase
+      if (isInternalInquiryDigiflazzSku(displayName, row.buyer_sku_code)) {
         continue;
       }
-      const costKnown = cfg.sourceMode === "dedicated_nata" && row.cost_idr > 0;
+      const costKnown = row.cost_idr > 0;
       const baseRef = costKnown ? row.cost_idr : row.base_selling_idr;
       const brandKey = row.brand.trim().toUpperCase();
       const skuRule = skuRules[row.buyer_sku_code];
@@ -1098,7 +1117,133 @@ export async function applyNataDigiflazzWebhookUpdate(tx: {
   };
 }
 
-/** Sinkronisasi daftar harga Digiflazz (hanya saat `dedicated_nata`, atau memicu sinkronisasi shared). */
+export interface NataDigiflazzCatalogMirrorInput {
+  buyer_sku_code: string;
+  product_name: string;
+  category: string;
+  brand: string;
+  type?: string;
+  price_idr: number;
+  buyer_product_status: boolean;
+  seller_product_status: boolean;
+  unlimited_stock: boolean;
+  stock: number;
+  multi: boolean;
+  start_cut_off?: string;
+  end_cut_off?: string;
+  description?: string;
+}
+
+/**
+ * Salin daftar produk mentah Digiflazz ke `nata_dedicated_catalog_cache` secara mandiri
+ * (terpisah dari kurasi etalase Dashboard Admin Ebrystore), catat perubahan modal ke
+ * `nata_cost_history`, dan bersihkan SKU usang yang sudah dihapus dari Digiflazz.
+ */
+export async function mirrorDigiflazzItemsToNataCatalogCache(
+  items: NataDigiflazzCatalogMirrorInput[],
+): Promise<{ ok: true; syncedCount: number } | { ok: false; error: string }> {
+  if (!Array.isArray(items) || items.length === 0) {
+    return { ok: false, error: "Daftar produk Digiflazz kosong." };
+  }
+
+  const nowIso = new Date().toISOString();
+  const mapped = items
+    .map((r) => ({
+      buyer_sku_code: String(r.buyer_sku_code ?? "").trim(),
+      product_name: String(r.product_name ?? "").trim(),
+      category: String(r.category ?? "").trim(),
+      brand: String(r.brand ?? "").trim(),
+      type: String(r.type ?? "Umum").trim() || "Umum",
+      price_idr: Math.max(0, Math.round(Number(r.price_idr ?? 0))),
+      buyer_product_status: Boolean(r.buyer_product_status),
+      seller_product_status: Boolean(r.seller_product_status),
+      unlimited_stock: Boolean(r.unlimited_stock),
+      stock: Math.max(0, Math.round(Number(r.stock ?? 0))),
+      multi: Boolean(r.multi),
+      start_cut_off: String(r.start_cut_off ?? "").trim(),
+      end_cut_off: String(r.end_cut_off ?? "").trim(),
+      description: String(r.description ?? "").trim().slice(0, 300),
+      synced_at: nowIso,
+    }))
+    .filter((r) => r.buyer_sku_code.length > 0 && r.product_name.length > 0);
+
+  if (mapped.length === 0) {
+    return { ok: false, error: "Tidak ada SKU valid untuk disimpan." };
+  }
+
+  // Rekam selisih perubahan harga modal ke `nata_cost_history` (best-effort)
+  const prevCodes: string[] = [];
+  try {
+    const { data: prevRows } = await sb()
+      .from("nata_dedicated_catalog_cache")
+      .select("buyer_sku_code, price_idr");
+    const prevMap = new Map<string, number>();
+    for (const r of prevRows ?? []) {
+      const code = String(r.buyer_sku_code);
+      prevCodes.push(code);
+      prevMap.set(code, Number(r.price_idr ?? 0));
+    }
+    const deltas: Array<Record<string, unknown>> = [];
+    for (const item of mapped) {
+      const oldPrice = prevMap.get(item.buyer_sku_code);
+      if (oldPrice !== undefined && oldPrice > 0 && item.price_idr !== oldPrice) {
+        const deltaIdr = item.price_idr - oldPrice;
+        const deltaPercent = Number(((deltaIdr / oldPrice) * 100).toFixed(2));
+        deltas.push({
+          buyer_sku_code: item.buyer_sku_code,
+          product_name: item.product_name,
+          old_cost_idr: oldPrice,
+          new_cost_idr: item.price_idr,
+          delta_idr: deltaIdr,
+          delta_percent: deltaPercent,
+          recorded_at: nowIso,
+        });
+        if (deltas.length >= 100) break;
+      }
+    }
+    if (deltas.length > 0) {
+      await sb().from("nata_cost_history").insert(deltas);
+    }
+  } catch {
+    // Abaikan bila tabel nata_cost_history belum tersedia
+  }
+
+  for (let i = 0; i < mapped.length; i += 300) {
+    const chunk = mapped.slice(i, i + 300);
+    const { error } = await sb()
+      .from("nata_dedicated_catalog_cache")
+      .upsert(chunk, { onConflict: "buyer_sku_code" });
+    if (error) {
+      return { ok: false, error: "Sebagian katalog gagal disimpan ke database NataGamestore." };
+    }
+  }
+
+  // Pangkas SKU usang yang sudah tidak ada di daftar Digiflazz (hanya jika snapshot penuh >= 20 SKU)
+  if (mapped.length >= 20 && prevCodes.length > 0) {
+    const incomingSet = new Set(mapped.map((m) => m.buyer_sku_code));
+    const staleCodes = prevCodes.filter((code) => !incomingSet.has(code));
+    for (let i = 0; i < staleCodes.length; i += 200) {
+      try {
+        await sb()
+          .from("nata_dedicated_catalog_cache")
+          .delete()
+          .in("buyer_sku_code", staleCodes.slice(i, i + 200));
+      } catch {
+        // Best-effort pruning
+      }
+    }
+  }
+
+  await sb()
+    .from("nata_digiflazz_config")
+    .update({ last_catalog_synced_at: nowIso, updated_at: nowIso })
+    .eq("singleton", true);
+
+  clearNataCatalogCache();
+  return { ok: true, syncedCount: mapped.length };
+}
+
+/** Sinkronisasi penuh katalog Digiflazz langsung ke cache mandiri NataGamestore (termasuk E-Money, Games, PPOB). */
 export async function syncNataDigiflazzCatalogNow(): Promise<
   { ok: true; syncedCount: number; sourceMode: string } | { ok: false; error: string }
 > {
@@ -1107,12 +1252,57 @@ export async function syncNataDigiflazzCatalogNow(): Promise<
     const { syncDigiflazzPrepaidCatalog } = await import("../digiflazz-runtime.server");
     const res = await syncDigiflazzPrepaidCatalog(null, { source: "manual" });
     clearNataCatalogCache();
-    if (!res.ok) return { ok: false, error: res.error };
-    await sb()
-      .from("nata_digiflazz_config")
-      .update({ last_catalog_synced_at: new Date().toISOString() })
-      .eq("singleton", true);
-    return { ok: true, syncedCount: res.syncedCount, sourceMode: "shared_ebrystore" };
+    if (res.ok) {
+      await sb()
+        .from("nata_digiflazz_config")
+        .update({ last_catalog_synced_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+        .eq("singleton", true);
+      return { ok: true, syncedCount: res.syncedCount, sourceMode: "shared_ebrystore" };
+    }
+
+    // Bila Digiflazz masih dalam cooldown 5 menit (rc 83), tarik snapshot katalog mentah terbaru dari server
+    // agar seluruh produk baru (termasuk E-Money/E-Wallet) langsung masuk ke Admin NataGamestore tanpa menunggu.
+    if ("cooldownSeconds" in res && typeof res.cooldownSeconds === "number" && res.cooldownSeconds > 0) {
+      try {
+        const { data: adminRoles } = await sb()
+          .from("user_roles")
+          .select("user_id")
+          .eq("role", "super_admin")
+          .limit(1);
+        const actorId = Array.isArray(adminRoles) ? adminRoles[0]?.user_id : null;
+        if (actorId) {
+          const { data: state } = await sb().rpc("digiflazz_admin_state", { _actor_id: actorId });
+          const cachedItems = Array.isArray((state as any)?.catalog) ? (state as any).catalog : [];
+          if (cachedItems.length > 0) {
+            const mirrored = await mirrorDigiflazzItemsToNataCatalogCache(
+              cachedItems.map((c: any) => ({
+                buyer_sku_code: String(c.buyer_sku_code ?? ""),
+                product_name: String(c.product_name ?? ""),
+                category: String(c.category ?? ""),
+                brand: String(c.brand ?? ""),
+                type: String(c.type ?? "Umum"),
+                price_idr: Number(c.price_idr ?? 0),
+                buyer_product_status: Boolean(c.buyer_product_status),
+                seller_product_status: Boolean(c.seller_product_status),
+                unlimited_stock: Boolean(c.unlimited_stock),
+                stock: Number(c.stock ?? 0),
+                multi: Boolean(c.multi),
+                start_cut_off: String(c.start_cut_off ?? ""),
+                end_cut_off: String(c.end_cut_off ?? ""),
+                description: String(c.description ?? ""),
+              })),
+            );
+            if (mirrored.ok) {
+              return { ok: true, syncedCount: mirrored.syncedCount, sourceMode: "shared_ebrystore" };
+            }
+          }
+        }
+      } catch {
+        // Jatuh ke pesan cooldown di bawah
+      }
+    }
+
+    return { ok: false, error: res.error };
   }
 
   const conn = await resolveNataDigiflazzClient({ allowWhileDisabled: true });
@@ -1126,77 +1316,27 @@ export async function syncNataDigiflazzCatalogNow(): Promise<
       return { ok: false, error: "Digiflazz mengembalikan daftar harga kosong." };
     }
 
-    const nowIso = new Date().toISOString();
-    const mapped = rows.map((r) => ({
-      buyer_sku_code: r.buyer_sku_code,
-      product_name: r.product_name,
-      category: r.category,
-      brand: r.brand,
-      type: r.type || "Umum",
-      price_idr: Math.max(0, Math.round(r.price)),
-      buyer_product_status: Boolean(r.buyer_product_status),
-      seller_product_status: Boolean(r.seller_product_status),
-      unlimited_stock: Boolean(r.unlimited_stock),
-      stock: Number(r.stock ?? 0),
-      multi: Boolean(r.multi),
-      start_cut_off: r.start_cut_off || "",
-      end_cut_off: r.end_cut_off || "",
-      description: (r.desc || "").slice(0, 300),
-      synced_at: nowIso,
-    }));
+    const mirrored = await mirrorDigiflazzItemsToNataCatalogCache(
+      rows.map((r) => ({
+        buyer_sku_code: r.buyer_sku_code,
+        product_name: r.product_name,
+        category: r.category,
+        brand: r.brand,
+        type: r.type || "Umum",
+        price_idr: Math.max(0, Math.round(r.price)),
+        buyer_product_status: Boolean(r.buyer_product_status),
+        seller_product_status: Boolean(r.seller_product_status),
+        unlimited_stock: Boolean(r.unlimited_stock),
+        stock: Number(r.stock ?? 0),
+        multi: Boolean(r.multi),
+        start_cut_off: r.start_cut_off || "",
+        end_cut_off: r.end_cut_off || "",
+        description: (r.desc || "").slice(0, 300),
+      })),
+    );
+    if (!mirrored.ok) return mirrored;
 
-    // Rekam selisih perubahan harga modal ke `nata_cost_history` (best-effort) agar Modul #14 selalu akurat
-    try {
-      const { data: prevRows } = await sb()
-        .from("nata_dedicated_catalog_cache")
-        .select("buyer_sku_code, price_idr");
-      const prevMap = new Map<string, number>();
-      for (const r of prevRows ?? []) {
-        prevMap.set(String(r.buyer_sku_code), Number(r.price_idr ?? 0));
-      }
-      const deltas: Array<Record<string, unknown>> = [];
-      for (const item of mapped) {
-        const oldPrice = prevMap.get(item.buyer_sku_code);
-        if (oldPrice !== undefined && oldPrice > 0 && item.price_idr !== oldPrice) {
-          const deltaIdr = item.price_idr - oldPrice;
-          const deltaPercent = Number(((deltaIdr / oldPrice) * 100).toFixed(2));
-          deltas.push({
-            buyer_sku_code: item.buyer_sku_code,
-            product_name: item.product_name,
-            old_cost_idr: oldPrice,
-            new_cost_idr: item.price_idr,
-            delta_idr: deltaIdr,
-            delta_percent: deltaPercent,
-            recorded_at: nowIso,
-          });
-          if (deltas.length >= 100) break;
-        }
-      }
-      if (deltas.length > 0) {
-        await sb().from("nata_cost_history").insert(deltas);
-      }
-    } catch {
-      // Abaikan bila tabel nata_cost_history belum tersedia
-    }
-
-    // Batch upsert 300 baris per panggilan agar cepat dan aman
-    for (let i = 0; i < mapped.length; i += 300) {
-      const chunk = mapped.slice(i, i + 300);
-      const { error } = await sb()
-        .from("nata_dedicated_catalog_cache")
-        .upsert(chunk, { onConflict: "buyer_sku_code" });
-      if (error) {
-        return { ok: false, error: "Sebagian katalog gagal disimpan ke database." };
-      }
-    }
-
-    await sb()
-      .from("nata_digiflazz_config")
-      .update({ last_catalog_synced_at: nowIso, updated_at: nowIso })
-      .eq("singleton", true);
-
-    clearNataCatalogCache();
-    return { ok: true, syncedCount: mapped.length, sourceMode: "dedicated_nata" };
+    return { ok: true, syncedCount: mirrored.syncedCount, sourceMode: "dedicated_nata" };
   } catch (err) {
     console.error("[nata-digiflazz] sync catalog gagal:", err instanceof Error ? err.message : err);
     return {

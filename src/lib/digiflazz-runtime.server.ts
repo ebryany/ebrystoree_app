@@ -322,6 +322,19 @@ export async function syncDigiflazzPrepaidCatalog(
     return { ok: false as const, error: "Snapshot katalog gagal disimpan ke database." };
   }
 
+  // Salin juga snapshot produk mentah Digiflazz ke cache katalog mandiri NataGamestore
+  // agar NataGamestore (termasuk E-Money/E-Wallet) tidak bergantung pada kurasi Admin Ebrystore.
+  if (!process.env.VITEST && normalized.length > 0) {
+    try {
+      const { mirrorDigiflazzItemsToNataCatalogCache } = await import(
+        "./natagamestore/digiflazz.server"
+      );
+      await mirrorDigiflazzItemsToNataCatalogCache(normalized);
+    } catch {
+      // Best-effort agar sinkronisasi utama Ebrystore tidak pernah terganggu
+    }
+  }
+
   clearServerCache("terasppob");
   clearServerCache("nata-dfz");
 

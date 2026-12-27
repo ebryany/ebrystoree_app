@@ -1244,7 +1244,7 @@ export const getNataCatalogHealthAndCost = createServerFn({ method: "GET" }).han
       : Number(s.base_catalog_price_idr ?? 0);
     const estProfit = Number(s.selling_price_idr ?? 0) - baseRef;
     let health: "ready" | "cutoff" | "buyer_off" | "seller_off" | "low_margin" = "ready";
-    if (s.availability === "unavailable") health = "seller_off";
+    if (s.availability === "outage" || s.availability === "unavailable") health = "seller_off";
     else if (cutoff || s.availability === "cutoff") health = "cutoff";
     else if (
       (s.cost_known && estProfit <= 0) ||

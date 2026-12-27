@@ -59,6 +59,7 @@ export function NataSkuPricingStudio() {
   const qc = useQueryClient();
 
   const [search, setSearch] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [selectedBrand, setSelectedBrand] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [page, setPage] = useState(1);
@@ -100,18 +101,34 @@ export function NataSkuPricingStudio() {
     ? data.defaultMargin
     : { mode: "percent" as const, value: 4, roundTo: 100 as NataProfitRoundStep, minProfitIdr: 0 };
   const isShared = data?.ok && data.sourceMode === "shared_ebrystore";
+  const hasAnyCostKnown = useMemo(() => allSkus.some((s) => Boolean(s.cost_known)), [allSkus]);
+
+  // Category directory with SKU counts (Games, E-Money, Pulsa, Data, PLN, dll.)
+  const categoryOptions = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const s of allSkus) {
+      const c = String(s.category || "Lainnya").trim();
+      map.set(c, (map.get(c) ?? 0) + 1);
+    }
+    return Array.from(map.entries())
+      .map(([category, count]) => ({ category, count }))
+      .sort((a, b) => b.count - a.count || a.category.localeCompare(b.category));
+  }, [allSkus]);
 
   // Brand directory with SKU counts sorted by volume
   const brandOptions = useMemo(() => {
     const map = new Map<string, number>();
     for (const s of allSkus) {
+      if (selectedCategory !== "ALL" && String(s.category || "Lainnya").trim() !== selectedCategory) {
+        continue;
+      }
       const b = String(s.brand || "LAINNYA").trim().toUpperCase();
       map.set(b, (map.get(b) ?? 0) + 1);
     }
     return Array.from(map.entries())
       .map(([brand, count]) => ({ brand, count, rule: brandRules[brand] ?? null }))
       .sort((a, b) => b.count - a.count || a.brand.localeCompare(b.brand));
-  }, [allSkus, brandRules]);
+  }, [allSkus, brandRules, selectedCategory]);
 
   const activeBrandRuleEntries = useMemo(
     () =>
@@ -122,6 +139,9 @@ export function NataSkuPricingStudio() {
   const filteredSkus = useMemo(() => {
     const q = search.trim().toLowerCase();
     return allSkus.filter((s) => {
+      if (selectedCategory !== "ALL" && String(s.category || "Lainnya").trim() !== selectedCategory) {
+        return false;
+      }
       const skuBrand = String(s.brand || "").trim().toUpperCase();
       if (selectedBrand !== "ALL" && skuBrand !== selectedBrand) return false;
       if (statusFilter === "custom" && s.profit_source === "global_default") return false;
@@ -138,7 +158,7 @@ export function NataSkuPricingStudio() {
         String(s.category || "").toLowerCase().includes(q)
       );
     });
-  }, [allSkus, search, selectedBrand, statusFilter]);
+  }, [allSkus, search, selectedCategory, selectedBrand, statusFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filteredSkus.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -301,6 +321,43 @@ export function NataSkuPricingStudio() {
       await invalidateCatalogQueries();
     } catch {
       setMsg({ tone: "bad", text: "Gagal menyimpan perubahan harga produk." });
+    } finally {
+      setSavingSku(null);
+    }
+  };
+
+  const handleQuickToggleActive = async (s: any) => {
+    const nextActive = s.active === false;
+    const rule = currentRuleDraftOf(s);
+    setSavingSku(s.buyer_sku_code);
+    setMsg(null);
+    try {
+      const res = await batchSaveNataSkuProfitRules({
+        data: {
+          items: [
+            {
+              buyerSkuCode: s.buyer_sku_code,
+              mode: rule.mode,
+              value: rule.mode === "default" ? 0 : Math.max(0, Number(rule.value) || 0),
+              roundTo: rule.mode === "manual" ? 1 : rule.roundTo,
+              active: nextActive,
+            },
+          ],
+        },
+      });
+      if (!res.ok) {
+        setMsg({ tone: "bad", text: res.error });
+        return;
+      }
+      setMsg({
+        tone: "good",
+        text: nextActive
+          ? `${s.display_name} sekarang tayang di etalase NataGamestore.`
+          : `${s.display_name} disembunyikan dari etalase NataGamestore.`,
+      });
+      await invalidateCatalogQueries();
+    } catch {
+      setMsg({ tone: "bad", text: "Gagal mengubah status tayang produk." });
     } finally {
       setSavingSku(null);
     }
@@ -547,10 +604,9 @@ export function NataSkuPricingStudio() {
 
       {isShared ? (
         <NataAdminBanner tone="neutral">
-          Mode Digiflazz saat ini menggunakan <strong>Shared Server</strong>. Kolom dasar memakai
-          Harga Dasar Shared sebagai referensi perhitungan keuntungan custom (+Rp / +% / Manual).
-          Setiap kali sinkron API Digiflazz dijalankan, aturan keuntungan custom Anda tetap aman dan
-          dihitung ulang otomatis.
+          Katalog produk (termasuk <strong>E-Money / E-Wallet, Games, Pulsa, Data, PLN</strong>),
+          status tayang/sembunyi, dan aturan keuntungan custom dikelola <strong>100% mandiri</strong>{" "}
+          di Admin NataGamestore tanpa perlu mengatur dari Dashboard Admin Ebrystore.
         </NataAdminBanner>
       ) : null}
 
@@ -852,7 +908,7 @@ export function NataSkuPricingStudio() {
           ))}
         </div>
 
-        {/* Search + Status Filter */}
+        {/* Search + Category + Status Filter */}
         <div className="grid gap-3 sm:grid-cols-12">
           <input
             type="search"
@@ -862,9 +918,26 @@ export function NataSkuPricingStudio() {
               setSearch(e.target.value);
               setPage(1);
             }}
-            placeholder="Cari produk (mis: Free Fire 50, Weekly Pass, Token 20k, kode SKU)..."
-            className="nata-input !text-xs sm:col-span-7"
+            placeholder="Cari produk (mis: DANA, GoPay, Free Fire 50, Token 20k, kode SKU)..."
+            className="nata-input !text-xs sm:col-span-5"
           />
+          <select
+            aria-label="Filter kategori produk Digiflazz"
+            value={selectedCategory}
+            onChange={(e) => {
+              setSelectedCategory(e.target.value);
+              setSelectedBrand("ALL");
+              setPage(1);
+            }}
+            className="nata-input !text-xs sm:col-span-3"
+          >
+            <option value="ALL">Semua Kategori ({allSkus.length})</option>
+            {categoryOptions.map((c) => (
+              <option key={c.category} value={c.category}>
+                {c.category} ({c.count})
+              </option>
+            ))}
+          </select>
           <select
             aria-label="Filter status produk"
             value={statusFilter}
@@ -872,9 +945,9 @@ export function NataSkuPricingStudio() {
               setStatusFilter(e.target.value as StatusFilter);
               setPage(1);
             }}
-            className="nata-input !text-xs sm:col-span-5"
+            className="nata-input !text-xs sm:col-span-4"
           >
-            <option value="all">Semua Produk ({allSkus.length})</option>
+            <option value="all">Semua Status ({allSkus.length})</option>
             <option value="custom">Sudah Custom Keuntungan ({data?.summary?.customProfit ?? 0})</option>
             <option value="default">Masih Ikuti Default Toko</option>
             <option value="low_margin">Margin Tipis / Rugi ({data?.summary?.lowMargin ?? 0})</option>
@@ -901,7 +974,7 @@ export function NataSkuPricingStudio() {
               <thead>
                 <tr>
                   <th>Produk & Sumber Harga</th>
-                  <th>{isShared ? "Dasar Shared" : "Modal Digiflazz"}</th>
+                  <th>{hasAnyCostKnown ? "Modal Digiflazz" : "Dasar Shared"}</th>
                   <th>Mode & Nilai Keuntungan</th>
                   <th>Harga Jual & Laba</th>
                   <th>Aksi</th>
@@ -1056,6 +1129,19 @@ export function NataSkuPricingStudio() {
                               </button>
                             </>
                           ) : null}
+                          <button
+                            type="button"
+                            disabled={savingSku === s.buyer_sku_code || busy}
+                            onClick={() => void handleQuickToggleActive(s)}
+                            title={
+                              s.active === false
+                                ? "Tayangkan produk ini di etalase NataGamestore"
+                                : "Sembunyikan produk ini dari etalase NataGamestore"
+                            }
+                            className="nata-btn-secondary !min-h-9 !px-2.5 !py-1 !text-xs"
+                          >
+                            {s.active === false ? "Tayangkan" : "Sembunyikan"}
+                          </button>
                           <button
                             type="button"
                             onClick={() => openDetailModal(s)}
