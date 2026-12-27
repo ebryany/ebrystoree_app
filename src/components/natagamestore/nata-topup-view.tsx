@@ -162,6 +162,8 @@ function NataTopupCheckoutBody({
   const [plnInfo, setPlnInfo] = useState<{ name: string; power: string } | null>(null);
   const [plnError, setPlnError] = useState<string | null>(null);
   const [checkingPln, setCheckingPln] = useState(false);
+  const [plnNotFound, setPlnNotFound] = useState(false);
+  const lastPlnCheckRef = useRef<string>("");
 
   // Cek nama pemilik akun E-Wallet (DANA / GoPay) sebelum bayar
   const [ewalletOwner, setEwalletOwner] = useState<{ name: string; brand: string; number: string } | null>(null);
@@ -486,23 +488,28 @@ function NataTopupCheckoutBody({
     smoothScrollAndFocus(uidRef.current);
   };
 
-  const handleCheckPln = async () => {
+  const handleCheckPln = async (opts?: { silent?: boolean }) => {
     const clean = userId.replace(/[^0-9]/g, "");
     if (!/^[0-9]{11,13}$/.test(clean)) {
+      if (opts?.silent) return;
       const msg = "Nomor meter / ID pelanggan PLN harus 11 sampai 13 digit angka.";
       setPlnError(msg);
       setLiveAnnouncement(msg);
       return;
     }
+    if (opts?.silent && lastPlnCheckRef.current === clean) return;
+    lastPlnCheckRef.current = clean;
     setCheckingPln(true);
     setPlnError(null);
     setPlnInfo(null);
+    setPlnNotFound(false);
     try {
       const res = await inquireNataPlnTarget({ data: { customerNo: clean } });
       if (res.ok) {
         setPlnInfo({ name: res.name, power: res.segmentPower });
         setLiveAnnouncement(`ID PLN valid atas nama ${res.name}.`);
       } else {
+        setPlnNotFound("notFound" in res && Boolean(res.notFound));
         setPlnError(res.error);
         setLiveAnnouncement(res.error);
       }
@@ -600,6 +607,13 @@ function NataTopupCheckoutBody({
     }
 
     const targetCheck = combineGameTarget(game.input_mode, userId, zoneId);
+    if (targetCheck.ok && game.input_mode === "pln_meter" && plnNotFound) {
+      const msg = "Nomor meter / ID pelanggan PLN tidak ditemukan. Perbaiki nomornya sebelum membayar.";
+      setSubmitError(msg);
+      setLiveAnnouncement(msg);
+      smoothScrollAndFocus(uidRef.current);
+      return;
+    }
     if (!targetCheck.ok) {
       setTouched((prev) => ({
         ...prev,
@@ -1056,12 +1070,14 @@ function NataTopupCheckoutBody({
                           setUserId(e.target.value);
                           setPlnInfo(null);
                           setPlnError(null);
+                          setPlnNotFound(false);
                           setEwalletOwner(null);
                           setEwalletOwnerError(null);
                           if (submitError) setSubmitError(null);
                         }}
                         onBlur={() => {
                           setTouched((prev) => ({ ...prev, uid: true }));
+                          if (game.input_mode === "pln_meter") void handleCheckPln({ silent: true });
                           if (game.category === "ewallet") void handleCheckEwalletOwner({ silent: true });
                         }}
                         onKeyDown={(e) => {
@@ -1082,7 +1098,7 @@ function NataTopupCheckoutBody({
                       {game.input_mode === "pln_meter" ? (
                         <button
                           type="button"
-                          onClick={handleCheckPln}
+                          onClick={() => void handleCheckPln()}
                           disabled={checkingPln}
                           className="nata-btn-secondary min-h-11 shrink-0"
                         >

@@ -592,34 +592,29 @@ export const inquireNataPlnTarget = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data }) => {
-    const [{ checkNataRateLimit, getNataClientIp }, { resolveNataDigiflazzClient }] = await Promise.all([
+    const [{ checkNataRateLimit, getNataClientIp }, { resolveNataPlnCustomer }] = await Promise.all([
       import("./auth.server"),
-      import("./digiflazz.server"),
+      import("./pln-inquiry.server"),
     ]);
     const ip = getNataClientIp() ?? "anon";
     if (!(await checkNataRateLimit("pln.inquiry", ip, 8, 60))) {
       return { ok: false as const, error: "Terlalu banyak cek ID PLN. Tunggu 1 menit." };
     }
-    const conn = await resolveNataDigiflazzClient();
-    if (!conn) {
-      return { ok: false as const, error: "Layanan cek ID PLN sedang tidak tersedia." };
+    const pln = await resolveNataPlnCustomer(data.customerNo);
+    if (pln.status === "found") {
+      return { ok: true as const, name: pln.name, segmentPower: pln.segmentPower };
     }
-    try {
-      const pln = await conn.client.inquiryPln(data.customerNo);
-      if (!pln.name || !pln.name.trim()) {
-        return { ok: false as const, error: "ID Pelanggan PLN tidak ditemukan." };
-      }
-      return {
-        ok: true as const,
-        name: pln.name.trim(),
-        segmentPower: pln.segment_power?.trim() || "",
-      };
-    } catch {
+    if (pln.status === "not_found") {
       return {
         ok: false as const,
-        error: "Gagal cek ID PLN saat ini. Anda tetap bisa lanjut bila nomor sudah benar.",
+        notFound: true as const,
+        error: "Nomor meter / ID pelanggan PLN tidak ditemukan. Periksa kembali nomornya.",
       };
     }
+    return {
+      ok: false as const,
+      error: "Gagal cek ID PLN saat ini. Anda tetap bisa lanjut bila nomor sudah benar.",
+    };
   });
 
 /** Cek nama pemilik akun E-Wallet (DANA, GoPay) sebelum bayar, berdasarkan brand produk game terkait. */
@@ -865,6 +860,27 @@ export const createNataGuestOrder = createServerFn({ method: "POST" })
       };
     }
 
+    // Gerbang PLN: tolak nomor meter yang tegas ditolak Digiflazz SEBELUM QRIS dibuat / saldo dipotong
+    // (mencegah pesanan lunas lalu gagal RC 54 "Nomor Tujuan Salah"). Gangguan sementara tidak memblokir.
+    let plnVerifiedName: string | null = null;
+    if (game.input_mode === "pln_meter") {
+      const { resolveNataPlnCustomer } = await import("./pln-inquiry.server");
+      const plnCheck = await Promise.race([
+        resolveNataPlnCustomer(target.combined),
+        new Promise<{ status: "error" }>((resolve) => setTimeout(() => resolve({ status: "error" }), 8000)),
+      ]);
+      if (plnCheck.status === "not_found") {
+        return {
+          ok: false as const,
+          error:
+            "Nomor meter / ID pelanggan PLN tidak ditemukan oleh server PLN. Periksa kembali nomornya sebelum membayar.",
+        };
+      }
+      if (plnCheck.status === "found") {
+        plnVerifiedName = plnCheck.name;
+      }
+    }
+
     // Non-Multi Guard (cegah Digiflazz RC 63 "Tidak support transaksi multi" di hari WIB yang sama)
     if (!sku.multi && dfzCfg.enforceNonMultiGuard) {
       const wibNow = new Date(Date.now() + 7 * 3600_000);
@@ -1098,6 +1114,9 @@ export const createNataGuestOrder = createServerFn({ method: "POST" })
     if (game.category === "ewallet") {
       const { peekNataEwalletOwnerName } = await import("./ewallet-owner.server");
       resolvedNickname = peekNataEwalletOwnerName(sku.brand, target.userId);
+    } else if (game.input_mode === "pln_meter") {
+      // Nama pelanggan PLN hanya dari hasil cek server (bukan kiriman browser)
+      resolvedNickname = plnVerifiedName;
     }
     const invoiceNumber = `NATA-${String(now.getUTCFullYear()).slice(-2)}${String(now.getUTCMonth() + 1).padStart(2, "0")}${String(now.getUTCDate()).padStart(2, "0")}-${randomBytes(3).toString("hex").toUpperCase()}`;
     const guestToken = randomBytes(32).toString("base64url");

@@ -1,5 +1,14 @@
 # Catatan pembaruan EBRYSTORE
 
+### 27 Desember 2026 | NataGamestore Gerbang Validasi Nomor PLN Sebelum Bayar (`ebrystore-20261227-08`)
+
+- **Temuan**: 3 pesanan Token PLN 5.000 (`NATA-261227-BEF995`, `-828208`, `-1F0444`) sudah lunas via QRIS lalu gagal Digiflazz `RC 54 Nomor Tujuan Salah` (nomor `500018267802` / `50018267802`), karena checkout tidak mewajibkan cek ID PLN. Pesanan tamu QRIS tidak bisa refund otomatis ke saldo, jadi dana tertahan sampai admin refund manual. Pengiriman kedua `1F0444` adalah klik manual `Kirim Ulang` admin (tercatat di `nata_audit_logs`), bukan bug dispatch ganda.
+- **Perbaikan ([pln-inquiry.server.ts](src/lib/natagamestore/pln-inquiry.server.ts), [storefront.functions.ts](src/lib/natagamestore/storefront.functions.ts), [nata-topup-view.tsx](src/components/natagamestore/nata-topup-view.tsx))**:
+  - Helper `resolveNataPlnCustomer` (endpoint resmi `/inquiry-pln`, cache per nomor 6 jam / tidak ditemukan 30 menit, gabung request paralel).
+  - `createNataGuestOrder` kini menolak nomor PLN yang tegas tidak ditemukan Digiflazz SEBELUM QRIS dibuat, saldo dipotong, atau kuota promo diklaim; gangguan sementara (timeout/rate limit) tidak memblokir. Nama pelanggan PLN di pesanan diambil dari hasil cek server.
+  - Halaman Top-Up PLN mengecek ID otomatis saat kolom ditinggalkan dan menahan tombol bayar bila nomor ditolak.
+- **Verifikasi & Status Rilis**: ESLint file terdampak `0` error; build Nitro `node-server` dari detached worktree `HEAD`, push ke `origin/main`, deploy VPS rilis `ebrystore-20261227-08`.
+
 ### 27 Desember 2026 | NataGamestore Cek Nama Pemilik E-Wallet (DANA/GoPay) di Top-Up & Invoice (`ebrystore-20261227-07`)
 
 - **Cek nama pemilik lewat SKU inquiry Digiflazz ([ewallet-owner.server.ts](src/lib/natagamestore/ewallet-owner.server.ts), [storefront.functions.ts](src/lib/natagamestore/storefront.functions.ts))**:
