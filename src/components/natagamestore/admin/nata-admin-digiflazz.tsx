@@ -6,8 +6,23 @@ import {
   saveNataDigiflazzConfig,
   triggerNataDigiflazzAction,
 } from "@/lib/natagamestore/admin.functions";
-import { formatIdr, resolveNataHref } from "@/lib/natagamestore/types";
+import { formatIdr } from "@/lib/natagamestore/types";
 import { NataAdminShell } from "./nata-admin-shell";
+import {
+  NataAdminBanner,
+  NataAdminField,
+  NataAdminMetricStrip,
+  NataAdminStateBlock,
+  NataAdminSubNav,
+} from "./nata-admin-ui";
+
+const DIGIFLAZZ_SUBNAV = [
+  { key: "digiflazz", label: "Koneksi & Saldo", href: "/admin/digiflazz" },
+  { key: "anti-boncos", label: "Pengaman Anti Rugi", href: "/admin/m/anti-boncos" },
+  { key: "sku-health", label: "Produk Gangguan & Cut-Off", href: "/admin/m/sku-health" },
+  { key: "deposit-ledger", label: "Buku Besar Saldo Modal", href: "/admin/m/deposit-ledger" },
+  { key: "supplier-logs", label: "Log Supplier & Sandbox", href: "/admin/m/supplier-logs" },
+] as const;
 
 export function NataAdminDigiflazzView() {
   const [sourceMode, setSourceMode] = useState<"shared_ebrystore" | "dedicated_nata">("shared_ebrystore");
@@ -28,12 +43,13 @@ export function NataAdminDigiflazzView() {
   const [spikeGuard, setSpikeGuard] = useState(true);
   const [spikePct, setSpikePct] = useState("15");
 
+  const [hydrated, setHydrated] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
   const qc = useQueryClient();
 
-  const { data } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["nata-admin-digiflazz"],
     queryFn: () => getNataDigiflazzAdminState(),
     staleTime: 20_000,
@@ -58,10 +74,12 @@ export function NataAdminDigiflazzView() {
     setCritFloor(String(c.depositCriticalFloorIdr));
     setSpikeGuard(c.enforcePriceSpikeGuard);
     setSpikePct(String(c.priceSpikeThresholdPercent));
+    setHydrated(true);
   }, [d]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!hydrated) return;
     setBusy(true);
     setMsg(null);
     try {
@@ -90,11 +108,17 @@ export function NataAdminDigiflazzView() {
         setDevKey("");
         setProdKey("");
         setWebhookSecret("");
-        setMsg({ ok: true, text: "Pengaturan Digiflazz & proteksi Anti-Boncos tersimpan." });
-        await qc.invalidateQueries({ queryKey: ["nata-admin-digiflazz"] });
+        setMsg({ tone: "good", text: "Pengaturan Digiflazz & proteksi Anti-Boncos tersimpan." });
+        await Promise.all([
+          qc.invalidateQueries({ queryKey: ["nata-admin-digiflazz"] }),
+          qc.invalidateQueries({ queryKey: ["nata-admin-alerts-summary"] }),
+          qc.invalidateQueries({ queryKey: ["nata-executive-dashboard"] }),
+        ]);
       } else {
-        setMsg({ ok: false, text: res.error });
+        setMsg({ tone: "bad", text: res.error });
       }
+    } catch {
+      setMsg({ tone: "bad", text: "Gagal menyimpan pengaturan Digiflazz. Coba lagi." });
     } finally {
       setBusy(false);
     }
@@ -107,14 +131,23 @@ export function NataAdminDigiflazzView() {
       const res = await triggerNataDigiflazzAction({ data: { action } });
       if (res.ok) {
         if ("depositIdr" in res) {
-          setMsg({ ok: true, text: `Saldo deposit Digiflazz saat ini: ${formatIdr(res.depositIdr)}` });
+          setMsg({
+            tone: "good",
+            text: `Saldo deposit Digiflazz terverifikasi: ${formatIdr(res.depositIdr)} (${res.sourceMode === "dedicated_nata" ? "Akun Tersendiri" : "Shared Server"}).`,
+          });
         } else if ("syncedCount" in res) {
-          setMsg({ ok: true, text: `Sinkronisasi berhasil (${res.syncedCount} SKU).` });
+          setMsg({ tone: "good", text: `Sinkronisasi katalog selesai (${res.syncedCount} SKU).` });
         }
-        await qc.invalidateQueries({ queryKey: ["nata-admin-digiflazz"] });
+        await Promise.all([
+          qc.invalidateQueries({ queryKey: ["nata-admin-digiflazz"] }),
+          qc.invalidateQueries({ queryKey: ["nata-admin-alerts-summary"] }),
+          qc.invalidateQueries({ queryKey: ["nata-executive-dashboard"] }),
+        ]);
       } else {
-        setMsg({ ok: false, text: res.error });
+        setMsg({ tone: "bad", text: res.error });
       }
+    } catch {
+      setMsg({ tone: "bad", text: "Permintaan ke Digiflazz gagal diproses. Coba beberapa saat lagi." });
     } finally {
       setActionBusy(null);
     }
@@ -129,248 +162,361 @@ export function NataAdminDigiflazzView() {
         <>
           <button
             type="button"
-            disabled={Boolean(actionBusy)}
+            disabled={Boolean(actionBusy) || !d}
             onClick={() => void runQuickAction("check_balance")}
             className="nata-btn-secondary"
           >
-            {actionBusy === "check_balance" ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+            {actionBusy === "check_balance" ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            ) : (
+              <RefreshCw className="h-4 w-4" aria-hidden />
+            )}
             Cek Saldo
           </button>
           <button
             type="button"
-            disabled={Boolean(actionBusy)}
+            disabled={Boolean(actionBusy) || !d}
             onClick={() => void runQuickAction("sync_catalog")}
             className="nata-btn-primary"
           >
-            {actionBusy === "sync_catalog" ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+            {actionBusy === "sync_catalog" ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            ) : (
+              <RefreshCw className="h-4 w-4" aria-hidden />
+            )}
             Sinkron Katalog
           </button>
         </>
       }
     >
+      <NataAdminSubNav
+        items={DIGIFLAZZ_SUBNAV}
+        activeKey="digiflazz"
+        ariaLabel="Sub-menu Integrasi Digiflazz"
+      />
+
       {msg ? (
-        <div
-          className={`rounded-xl px-4 py-3 text-xs font-semibold ${
-            msg.ok
-              ? "border border-emerald-500/35 bg-emerald-500/10 text-emerald-200"
-              : "border border-rose-500/35 bg-rose-500/10 text-rose-200"
-          }`}
-        >
+        <NataAdminBanner tone={msg.tone} onDismiss={() => setMsg(null)}>
           {msg.text}
-        </div>
+        </NataAdminBanner>
       ) : null}
 
-      <div className="flex flex-wrap gap-2">
-        <a href={resolveNataHref("/admin/digiflazz")} className="rounded-lg border border-[var(--nata-accent)] bg-[var(--nata-accent)] px-3 py-1.5 text-xs font-bold text-white">1. Koneksi & Saldo</a>
-        <a href={resolveNataHref("/admin/m/anti-boncos")} className="rounded-lg border border-[var(--nata-border)] bg-[var(--nata-surface)] px-3 py-1.5 text-xs font-bold text-[var(--nata-muted)] hover:text-[var(--nata-text)]">2. Pengaman Anti Rugi</a>
-        <a href={resolveNataHref("/admin/m/sku-health")} className="rounded-lg border border-[var(--nata-border)] bg-[var(--nata-surface)] px-3 py-1.5 text-xs font-bold text-[var(--nata-muted)] hover:text-[var(--nata-text)]">3. Produk Gangguan & Cut-Off</a>
-        <a href={resolveNataHref("/admin/m/deposit-ledger")} className="rounded-lg border border-[var(--nata-border)] bg-[var(--nata-surface)] px-3 py-1.5 text-xs font-bold text-[var(--nata-muted)] hover:text-[var(--nata-text)]">4. Catatan Isi Saldo Modal</a>
-        <a href={resolveNataHref("/admin/m/supplier-logs")} className="rounded-lg border border-[var(--nata-border)] bg-[var(--nata-surface)] px-3 py-1.5 text-xs font-bold text-[var(--nata-muted)] hover:text-[var(--nata-text)]">5. Sandbox & Log Webhook</a>
-      </div>
+      {isLoading ? (
+        <NataAdminStateBlock kind="loading" title="Memuat konfigurasi Digiflazz..." />
+      ) : isError ? (
+        <NataAdminStateBlock
+          kind="error"
+          title="Gagal memuat status Digiflazz"
+          action={
+            <button type="button" onClick={() => void refetch()} className="nata-btn-secondary !text-xs">
+              Muat Ulang
+            </button>
+          }
+        />
+      ) : data?.unauthenticated ? (
+        <NataAdminStateBlock
+          kind="forbidden"
+          title="Akses terbatas"
+          description="Halaman ini memerlukan izin domain Digiflazz atau akun Owner."
+        />
+      ) : (
+        <>
+          <NataAdminMetricStrip
+            items={[
+              {
+                label: "Saldo Deposit Aktif",
+                value: d?.activeDepositIdr != null ? formatIdr(d.activeDepositIdr) : "Belum dicek",
+                hint: d?.depositBlocked
+                  ? "Di bawah batas kritis (Deposit Guard aktif)"
+                  : "Di atas batas aman",
+                tone: d?.depositBlocked ? "bad" : "good",
+              },
+              {
+                label: "Mode Sumber Akun",
+                value: sourceMode === "dedicated_nata" ? "Akun Tersendiri" : "Shared Server",
+                hint: "Dapat diganti kapan saja oleh Owner",
+              },
+              {
+                label: "SKU Aktif di Etalase",
+                value: String(d?.skuCount ?? 0),
+                hint: d?.serviceActive ? "Aktif melayani pesanan" : "Dijeda / nonaktif",
+                tone: d?.serviceActive ? "good" : "warning",
+              },
+            ]}
+          />
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <div className="nata-card p-4">
-          <div className="text-xs text-[var(--nata-muted)]">Saldo Deposit Aktif</div>
-          <div className="nata-num mt-1.5 text-2xl font-extrabold text-[var(--nata-text)]">
-            {d?.activeDepositIdr != null ? formatIdr(d.activeDepositIdr) : "Belum dicek"}
-          </div>
-          <div className={`mt-1 text-xs ${d?.depositBlocked ? "text-rose-300 font-semibold" : "text-emerald-300"}`}>
-            {d?.depositBlocked ? "Deposit di bawah batas kritis (Guard aktif)" : "Di atas batas aman"}
-          </div>
-        </div>
-        <div className="nata-card p-4">
-          <div className="text-xs text-[var(--nata-muted)]">Mode Sumber Akun</div>
-          <div className="mt-1.5 text-base font-bold text-[var(--nata-accent)]">
-            {sourceMode === "dedicated_nata" ? "Akun Digiflazz Tersendiri" : "Shared Digiflazz Server"}
-          </div>
-          <div className="mt-1 text-xs text-[var(--nata-muted)]">Dapat diganti kapan saja oleh Owner</div>
-        </div>
-        <div className="nata-card p-4">
-          <div className="text-xs text-[var(--nata-muted)]">SKU Aktif di Etalase</div>
-          <div className="nata-num mt-1.5 text-2xl font-extrabold text-[var(--nata-text)]">
-            {d?.skuCount ?? 0}
-          </div>
-          <div className="mt-1 text-xs text-[var(--nata-muted)]">
-            Status: {d?.serviceActive ? "Aktif melayani pesanan" : "Dijeda / nonaktif"}
-          </div>
-        </div>
-      </div>
+          <form onSubmit={handleSave} className="space-y-5">
+            <section className="nata-card space-y-4 p-5">
+              <h2 className="text-sm font-bold text-[var(--nata-text)]">1. Sumber Koneksi Digiflazz</h2>
 
-      <form onSubmit={handleSave} className="space-y-5">
-        <div className="nata-card space-y-4 p-5">
-          <h2 className="text-sm font-bold text-[var(--nata-text)]">1. Sumber Koneksi Digiflazz</h2>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label
-              className={`cursor-pointer rounded-xl border p-4 text-xs ${
-                sourceMode === "shared_ebrystore"
-                  ? "border-[var(--nata-accent)] bg-[#0f1c2e]"
-                  : "border-[var(--nata-border)] bg-[#0d121c]"
-              }`}
-            >
-              <input
-                type="radio"
-                name="sourceMode"
-                checked={sourceMode === "shared_ebrystore"}
-                onChange={() => setSourceMode("shared_ebrystore")}
-                className="mr-2"
-              />
-              <strong className="text-[var(--nata-text)]">Pakai Akun Digiflazz Aktif Server</strong>
-              <p className="mt-1 text-[var(--nata-muted)]">
-                Langsung memakai katalog & koneksi Digiflazz yang sudah aktif di server (override harga NataGamestore tetap terpisah).
-              </p>
-            </label>
-
-            <label
-              className={`cursor-pointer rounded-xl border p-4 text-xs ${
-                sourceMode === "dedicated_nata"
-                  ? "border-[var(--nata-accent)] bg-[#0f1c2e]"
-                  : "border-[var(--nata-border)] bg-[#0d121c]"
-              }`}
-            >
-              <input
-                type="radio"
-                name="sourceMode"
-                checked={sourceMode === "dedicated_nata"}
-                onChange={() => setSourceMode("dedicated_nata")}
-                className="mr-2"
-              />
-              <strong className="text-[var(--nata-text)]">Pakai Akun Digiflazz Sendiri (Pisah Saldo)</strong>
-              <p className="mt-1 text-[var(--nata-muted)]">
-                Masukkan Username & Production Key Digiflazz milik owner NataGamestore sendiri (terenkripsi AES-256-GCM).
-              </p>
-            </label>
-          </div>
-
-          <div className="flex flex-wrap gap-5 text-xs">
-            <label className="inline-flex items-center gap-2 font-semibold">
-              <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-              Layanan Digiflazz Aktif
-            </label>
-            <label className="inline-flex items-center gap-2 font-semibold text-amber-300">
-              <input type="checkbox" checked={paused} onChange={(e) => setPaused(e.target.checked)} />
-              Jeda Sementara Checkout (Maintenance Digiflazz)
-            </label>
-          </div>
-
-          {sourceMode === "dedicated_nata" ? (
-            <div className="grid gap-3 border-t border-[var(--nata-border)] pt-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-bold">Username Digiflazz</label>
-                <input value={username} onChange={(e) => setUsername(e.target.value)} className="nata-input nata-mono mt-1 !text-xs" />
-              </div>
-              <div>
-                <label className="block text-xs font-bold">Environment Mode</label>
-                <select value={mode} onChange={(e) => setMode(e.target.value as any)} className="nata-input mt-1 !text-xs">
-                  <option value="production">Production (Transaksi Nyata)</option>
-                  <option value="sandbox">Sandbox / Development</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-bold">
-                  Production Key {d?.config?.hasProdKey ? "(Tersimpan)" : ""}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="na-choice-card text-xs">
+                  <input
+                    type="radio"
+                    name="sourceMode"
+                    checked={sourceMode === "shared_ebrystore"}
+                    onChange={() => setSourceMode("shared_ebrystore")}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--nata-accent)]"
+                  />
+                  <span>
+                    <strong className="block text-[var(--nata-text)]">
+                      Pakai Akun Digiflazz Aktif Server
+                    </strong>
+                    <span className="mt-1 block text-[var(--nata-muted)]">
+                      Memakai katalog & saldo Digiflazz yang aktif di server. Override harga jual NataGamestore tetap terpisah.
+                    </span>
+                  </span>
                 </label>
-                <input
-                  type="password"
-                  value={prodKey}
-                  onChange={(e) => setProdKey(e.target.value)}
-                  placeholder="Biarkan kosong jika tidak diganti"
-                  className="nata-input nata-mono mt-1 !text-xs"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold">
-                  Development Key {d?.config?.hasDevKey ? "(Tersimpan)" : ""}
+
+                <label className="na-choice-card text-xs">
+                  <input
+                    type="radio"
+                    name="sourceMode"
+                    checked={sourceMode === "dedicated_nata"}
+                    onChange={() => setSourceMode("dedicated_nata")}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--nata-accent)]"
+                  />
+                  <span>
+                    <strong className="block text-[var(--nata-text)]">
+                      Pakai Akun Digiflazz Sendiri (Pisah Saldo)
+                    </strong>
+                    <span className="mt-1 block text-[var(--nata-muted)]">
+                      Masukkan Username & Production Key Digiflazz khusus NataGamestore (disimpan terenkripsi AES-256-GCM).
+                    </span>
+                  </span>
                 </label>
-                <input
-                  type="password"
-                  value={devKey}
-                  onChange={(e) => setDevKey(e.target.value)}
-                  placeholder="Biarkan kosong jika tidak diganti"
-                  className="nata-input nata-mono mt-1 !text-xs"
-                />
               </div>
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-bold">
-                  Webhook Secret {d?.config?.hasWebhookSecret ? "(Tersimpan)" : ""}
+
+              <div className="flex flex-wrap gap-5 pt-1 text-xs">
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 font-semibold text-[var(--nata-text)]">
+                  <input
+                    type="checkbox"
+                    checked={enabled}
+                    onChange={(e) => setEnabled(e.target.checked)}
+                    className="h-4 w-4 accent-[var(--nata-accent)]"
+                  />
+                  Layanan Digiflazz Aktif
                 </label>
-                <input
-                  type="password"
-                  value={webhookSecret}
-                  onChange={(e) => setWebhookSecret(e.target.value)}
-                  placeholder="Secret webhook Digiflazz"
-                  className="nata-input nata-mono mt-1 !text-xs"
-                />
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 font-semibold na-ink-warn">
+                  <input
+                    type="checkbox"
+                    checked={paused}
+                    onChange={(e) => setPaused(e.target.checked)}
+                    className="h-4 w-4 accent-[var(--nata-accent)]"
+                  />
+                  Jeda Sementara Checkout (Maintenance Digiflazz)
+                </label>
               </div>
-            </div>
-          ) : null}
-        </div>
 
-        <div className="nata-card space-y-4 p-5">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-emerald-400" />
-            <h2 className="text-sm font-bold text-[var(--nata-text)]">2. Aturan Harga & Proteksi Anti-Boncos</h2>
-          </div>
+              {sourceMode === "dedicated_nata" ? (
+                <div className="grid gap-3 border-t border-[var(--nata-border)] pt-4 sm:grid-cols-2">
+                  <NataAdminField label="Username Digiflazz">
+                    {({ id }) => (
+                      <input
+                        id={id}
+                        value={username}
+                        onChange={(e) => setUsername(e.target.value)}
+                        autoComplete="off"
+                        className="nata-input nata-mono !text-xs"
+                      />
+                    )}
+                  </NataAdminField>
+                  <NataAdminField label="Environment Mode">
+                    {({ id }) => (
+                      <select
+                        id={id}
+                        value={mode}
+                        onChange={(e) => setMode(e.target.value as any)}
+                        className="nata-input !text-xs"
+                      >
+                        <option value="production">Production (Transaksi Nyata)</option>
+                        <option value="sandbox">Sandbox / Development</option>
+                      </select>
+                    )}
+                  </NataAdminField>
+                  <NataAdminField
+                    label={`Production Key ${d?.config?.hasProdKey ? "(Tersimpan)" : ""}`}
+                  >
+                    {({ id }) => (
+                      <input
+                        id={id}
+                        type="password"
+                        value={prodKey}
+                        onChange={(e) => setProdKey(e.target.value)}
+                        autoComplete="new-password"
+                        placeholder="Biarkan kosong jika tidak diganti"
+                        className="nata-input nata-mono !text-xs"
+                      />
+                    )}
+                  </NataAdminField>
+                  <NataAdminField
+                    label={`Development Key ${d?.config?.hasDevKey ? "(Tersimpan)" : ""}`}
+                  >
+                    {({ id }) => (
+                      <input
+                        id={id}
+                        type="password"
+                        value={devKey}
+                        onChange={(e) => setDevKey(e.target.value)}
+                        autoComplete="new-password"
+                        placeholder="Biarkan kosong jika tidak diganti"
+                        className="nata-input nata-mono !text-xs"
+                      />
+                    )}
+                  </NataAdminField>
+                  <div className="sm:col-span-2">
+                    <NataAdminField
+                      label={`Webhook Secret ${d?.config?.hasWebhookSecret ? "(Tersimpan)" : ""}`}
+                    >
+                      {({ id }) => (
+                        <input
+                          id={id}
+                          type="password"
+                          value={webhookSecret}
+                          onChange={(e) => setWebhookSecret(e.target.value)}
+                          autoComplete="new-password"
+                          placeholder="Secret webhook Digiflazz"
+                          className="nata-input nata-mono !text-xs"
+                        />
+                      )}
+                    </NataAdminField>
+                  </div>
+                </div>
+              ) : null}
+            </section>
 
-          <div className="grid gap-3 sm:grid-cols-4">
-            <div>
-              <label className="block text-xs font-bold">Mode Margin Default</label>
-              <select value={marginMode} onChange={(e) => setMarginMode(e.target.value as any)} className="nata-input mt-1 !text-xs">
-                <option value="percent">Persentase (%)</option>
-                <option value="fixed">Tetap (Rp)</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-bold">Nilai Margin</label>
-              <input type="number" step="0.1" value={marginValue} onChange={(e) => setMarginValue(e.target.value)} className="nata-input nata-mono mt-1 !text-xs" />
-            </div>
-            <div>
-              <label className="block text-xs font-bold">Pembulatan Harga</label>
-              <select value={roundTo} onChange={(e) => setRoundTo(Number(e.target.value) as any)} className="nata-input mt-1 !text-xs">
-                <option value={1}>Rp1</option>
-                <option value={100}>Rp100</option>
-                <option value={500}>Rp500</option>
-                <option value={1000}>Rp1.000</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-bold">Buffer Modal (%)</label>
-              <input type="number" step="0.5" value={bufferPct} onChange={(e) => setBufferPct(e.target.value)} className="nata-input nata-mono mt-1 !text-xs" />
-            </div>
-          </div>
+            <section className="nata-card space-y-4 p-5">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 na-ink-good" aria-hidden />
+                <h2 className="text-sm font-bold text-[var(--nata-text)]">
+                  2. Aturan Harga & Proteksi Anti-Boncos
+                </h2>
+              </div>
 
-          <div className="grid gap-3 sm:grid-cols-3 border-t border-[var(--nata-border)] pt-4">
-            <div>
-              <label className="block text-xs font-bold">Ambang Alert Deposit (Rp)</label>
-              <input type="number" value={alertThr} onChange={(e) => setAlertThr(e.target.value)} className="nata-input nata-mono mt-1 !text-xs" />
-            </div>
-            <div>
-              <label className="block text-xs font-bold">Batas Kritis Deposit Guard (Rp)</label>
-              <input type="number" value={critFloor} onChange={(e) => setCritFloor(e.target.value)} className="nata-input nata-mono mt-1 !text-xs" />
-            </div>
-            <div>
-              <label className="block text-xs font-bold">Batas Lonjakan Harga (%)</label>
-              <input type="number" value={spikePct} onChange={(e) => setSpikePct(e.target.value)} className="nata-input nata-mono mt-1 !text-xs" />
-            </div>
-          </div>
+              <div className="grid gap-3 sm:grid-cols-4">
+                <NataAdminField label="Mode Margin Default">
+                  {({ id }) => (
+                    <select
+                      id={id}
+                      value={marginMode}
+                      onChange={(e) => setMarginMode(e.target.value as any)}
+                      className="nata-input !text-xs"
+                    >
+                      <option value="percent">Persentase (%)</option>
+                      <option value="fixed">Tetap (Rp)</option>
+                    </select>
+                  )}
+                </NataAdminField>
+                <NataAdminField label="Nilai Margin">
+                  {({ id }) => (
+                    <input
+                      id={id}
+                      type="number"
+                      step="0.1"
+                      value={marginValue}
+                      onChange={(e) => setMarginValue(e.target.value)}
+                      className="nata-input nata-mono !text-xs"
+                    />
+                  )}
+                </NataAdminField>
+                <NataAdminField label="Pembulatan Harga">
+                  {({ id }) => (
+                    <select
+                      id={id}
+                      value={roundTo}
+                      onChange={(e) => setRoundTo(Number(e.target.value) as any)}
+                      className="nata-input !text-xs"
+                    >
+                      <option value={1}>Rp1</option>
+                      <option value={100}>Rp100</option>
+                      <option value={500}>Rp500</option>
+                      <option value={1000}>Rp1.000</option>
+                    </select>
+                  )}
+                </NataAdminField>
+                <NataAdminField label="Buffer Modal (%)">
+                  {({ id }) => (
+                    <input
+                      id={id}
+                      type="number"
+                      step="0.5"
+                      value={bufferPct}
+                      onChange={(e) => setBufferPct(e.target.value)}
+                      className="nata-input nata-mono !text-xs"
+                    />
+                  )}
+                </NataAdminField>
+              </div>
 
-          <div className="flex flex-wrap gap-5 text-xs">
-            <label className="inline-flex items-center gap-2 font-semibold">
-              <input type="checkbox" checked={depositGuard} onChange={(e) => setDepositGuard(e.target.checked)} />
-              Aktifkan Pre-Checkout Deposit Guard
-            </label>
-            <label className="inline-flex items-center gap-2 font-semibold">
-              <input type="checkbox" checked={spikeGuard} onChange={(e) => setSpikeGuard(e.target.checked)} />
-              Aktifkan Price Spike Hold
-            </label>
-          </div>
-        </div>
+              <div className="grid gap-3 border-t border-[var(--nata-border)] pt-4 sm:grid-cols-3">
+                <NataAdminField label="Ambang Alert Deposit (Rp)">
+                  {({ id }) => (
+                    <input
+                      id={id}
+                      type="number"
+                      value={alertThr}
+                      onChange={(e) => setAlertThr(e.target.value)}
+                      className="nata-input nata-mono !text-xs"
+                    />
+                  )}
+                </NataAdminField>
+                <NataAdminField label="Batas Kritis Deposit Guard (Rp)">
+                  {({ id }) => (
+                    <input
+                      id={id}
+                      type="number"
+                      value={critFloor}
+                      onChange={(e) => setCritFloor(e.target.value)}
+                      className="nata-input nata-mono !text-xs"
+                    />
+                  )}
+                </NataAdminField>
+                <NataAdminField label="Batas Lonjakan Harga (%)">
+                  {({ id }) => (
+                    <input
+                      id={id}
+                      type="number"
+                      value={spikePct}
+                      onChange={(e) => setSpikePct(e.target.value)}
+                      className="nata-input nata-mono !text-xs"
+                    />
+                  )}
+                </NataAdminField>
+              </div>
 
-        <button type="submit" disabled={busy} className="nata-btn-primary">
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-          Simpan Konfigurasi Digiflazz
-        </button>
-      </form>
+              <div className="flex flex-wrap gap-5 text-xs">
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 font-semibold text-[var(--nata-text)]">
+                  <input
+                    type="checkbox"
+                    checked={depositGuard}
+                    onChange={(e) => setDepositGuard(e.target.checked)}
+                    className="h-4 w-4 accent-[var(--nata-accent)]"
+                  />
+                  Aktifkan Pre-Checkout Deposit Guard
+                </label>
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 font-semibold text-[var(--nata-text)]">
+                  <input
+                    type="checkbox"
+                    checked={spikeGuard}
+                    onChange={(e) => setSpikeGuard(e.target.checked)}
+                    className="h-4 w-4 accent-[var(--nata-accent)]"
+                  />
+                  Aktifkan Price Spike Hold
+                </label>
+              </div>
+            </section>
+
+            <button type="submit" disabled={busy || !hydrated} className="nata-btn-primary">
+              {busy ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              ) : (
+                <CheckCircle2 className="h-4 w-4" aria-hidden />
+              )}
+              Simpan Konfigurasi Digiflazz
+            </button>
+          </form>
+        </>
+      )}
     </NataAdminShell>
   );
 }

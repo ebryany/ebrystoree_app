@@ -1,18 +1,20 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   Check,
   ChevronRight,
   Clock,
   Link2,
+  RotateCcw,
   Zap,
 } from "@/components/icons/lucide-compat";
 import { getNataArticleBySlug } from "@/lib/natagamestore/storefront.functions";
 import { resolveNataHref } from "@/lib/natagamestore/types";
 import { NataBrandEmblem, NataGameAppIcon } from "./nata-game-artwork";
-import { NataShell } from "./nata-shell";
+import { NataShell, useNataShell } from "./nata-shell";
 
 function formatLongDate(iso: string): string {
   const ts = Date.parse(iso);
@@ -25,15 +27,20 @@ function estimateReadMinutes(text: string): number {
   return Math.max(1, Math.ceil(words / 180));
 }
 
-export function NataArticleDetailView({ slug }: { slug: string }) {
+function NataArticleDetailInner({
+  data,
+  isLoading,
+  isError,
+  onRetry,
+}: {
+  data: Awaited<ReturnType<typeof getNataArticleBySlug>> | undefined;
+  isLoading: boolean;
+  isError: boolean;
+  onRetry: () => void;
+}) {
+  const { lang } = useNataShell();
   const [progress, setProgress] = useState(0);
   const [copied, setCopied] = useState(false);
-
-  const { data, isLoading } = useQuery({
-    queryKey: ["nata-article-detail", slug],
-    queryFn: () => getNataArticleBySlug({ data: { slug } }),
-    staleTime: 30_000,
-  });
 
   useEffect(() => {
     const onScroll = () => {
@@ -62,8 +69,8 @@ export function NataArticleDetailView({ slug }: { slug: string }) {
   };
 
   return (
-    <NataShell brand={data?.brand} activeNav="explore">
-      {/* Bilah progres baca tipis di puncak layar (mirip Ebrystore /artikel/$slug) */}
+    <>
+      {/* Bilah progres baca tipis di puncak layar */}
       <div className="nata-reading-bar" aria-hidden="true">
         <div
           className="nata-reading-bar-fill"
@@ -73,15 +80,28 @@ export function NataArticleDetailView({ slug }: { slug: string }) {
 
       {isLoading ? (
         <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-          <div className="h-4 w-32 animate-pulse rounded bg-[var(--nata-surface)]" />
-          <div className="mt-5 h-10 w-4/5 animate-pulse rounded bg-[var(--nata-surface)]" />
-          <div className="mt-3 h-5 w-2/3 animate-pulse rounded bg-[var(--nata-surface)]" />
-          <div className="mt-8 aspect-[16/9] animate-pulse rounded-2xl bg-[var(--nata-surface)]" />
+          <div className="h-4 w-32 animate-pulse rounded bg-[var(--nata-surface-2)]" />
+          <div className="mt-5 h-10 w-4/5 animate-pulse rounded bg-[var(--nata-surface-2)]" />
+          <div className="mt-3 h-5 w-2/3 animate-pulse rounded bg-[var(--nata-surface-2)]" />
+          <div className="mt-8 aspect-[16/9] animate-pulse rounded-2xl bg-[var(--nata-surface-2)]" />
+        </div>
+      ) : isError ? (
+        <div className="mx-auto max-w-xl px-4 py-20 text-center">
+          <div className="nata-card p-8">
+            <AlertCircle className="mx-auto h-9 w-9 text-[var(--nata-bad-ink)]" />
+            <h1 className="mt-3 text-xl font-bold text-[var(--nata-text)]">
+              Gagal Memuat Artikel
+            </h1>
+            <button type="button" onClick={onRetry} className="nata-btn-primary mt-5">
+              <RotateCcw className="h-4 w-4" />
+              Muat Ulang
+            </button>
+          </div>
         </div>
       ) : !data?.found ? (
         <div className="mx-auto max-w-xl px-4 py-20 text-center">
           <div className="nata-card p-8">
-            <h1 className="text-xl font-bold text-white">Artikel Tidak Ditemukan</h1>
+            <h1 className="text-xl font-bold text-[var(--nata-text)]">Artikel Tidak Ditemukan</h1>
             <p className="mt-2 text-sm text-[var(--nata-muted)]">
               Artikel mungkin sudah diarsipkan atau tautannya keliru.
             </p>
@@ -92,15 +112,15 @@ export function NataArticleDetailView({ slug }: { slug: string }) {
         </div>
       ) : (
         <article>
-          {/* Header Editorial Lebar Penuh (struktur 1:1 Ebrystore /artikel/$slug) */}
-          <header className="border-b border-[var(--nata-border)] bg-[#0b0c0e]">
+          {/* Header Editorial Adaptif Light/Dark */}
+          <header className="border-b border-[var(--nata-border)] bg-[var(--nata-rail)]">
             <div className="mx-auto max-w-5xl px-4 pb-10 pt-6 sm:px-6 sm:pb-12 sm:pt-9">
               <a
                 href={resolveNataHref("/artikel")}
-                className="inline-flex min-h-10 items-center gap-2 text-xs font-semibold text-[var(--nata-muted)] hover:text-white"
+                className="inline-flex min-h-10 items-center gap-2 text-xs font-semibold text-[var(--nata-muted)] hover:text-[var(--nata-text)]"
               >
                 <ArrowLeft className="h-4 w-4" />
-                <span>Semua artikel</span>
+                <span>{lang === "en" ? "All articles" : "Semua artikel"}</span>
               </a>
 
               <div className="mt-5 flex flex-wrap items-center gap-2 text-xs font-semibold">
@@ -109,7 +129,7 @@ export function NataArticleDetailView({ slug }: { slug: string }) {
                 <span className="text-[var(--nata-muted)]">{data.article.game_name}</span>
               </div>
 
-              <h1 className="nata-display mt-3 max-w-3xl text-2xl font-extrabold leading-[1.18] tracking-tight text-white sm:text-4xl">
+              <h1 className="nata-display mt-3 max-w-3xl text-2xl font-extrabold leading-[1.18] tracking-tight text-[var(--nata-text)] sm:text-4xl">
                 {data.article.title}
               </h1>
 
@@ -121,7 +141,7 @@ export function NataArticleDetailView({ slug }: { slug: string }) {
 
               <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--nata-border)] pt-5 text-xs text-[var(--nata-muted)]">
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className="inline-flex items-center gap-2 font-semibold text-white">
+                  <span className="inline-flex items-center gap-2 font-semibold text-[var(--nata-text)]">
                     <NataBrandEmblem size={20} />
                     Editorial {data.brand.brand_name}
                   </span>
@@ -137,9 +157,13 @@ export function NataArticleDetailView({ slug }: { slug: string }) {
                 <button
                   type="button"
                   onClick={handleCopyUrl}
-                  className="nata-btn-secondary !min-h-[34px] !px-3.5 !text-xs"
+                  className="nata-btn-secondary !min-h-[38px] !px-3.5 !text-xs"
                 >
-                  {copied ? <Check className="h-3.5 w-3.5 text-[var(--nata-emerald)]" /> : <Link2 className="h-3.5 w-3.5" />}
+                  {copied ? (
+                    <Check className="h-3.5 w-3.5 text-[var(--nata-good-ink)]" />
+                  ) : (
+                    <Link2 className="h-3.5 w-3.5" />
+                  )}
                   <span>{copied ? "Tautan Disalin" : "Salin Tautan"}</span>
                 </button>
               </div>
@@ -155,13 +179,15 @@ export function NataArticleDetailView({ slug }: { slug: string }) {
                     <img
                       src={data.article.cover_url}
                       alt={data.article.title}
+                      loading="eager"
+                      decoding="async"
                       className="aspect-[16/9] w-full object-cover"
                     />
                   </figure>
                 ) : null}
 
-                {/* Prosa Artikel Rapi & Nyaman Dibaca */}
-                <div className="max-w-[65ch] space-y-5 text-[15px] leading-[1.82] text-[#D4D6DC] sm:text-base">
+                {/* Prosa Artikel Kontras Penuh di Light & Dark Mode */}
+                <div className="max-w-[65ch] space-y-5 text-[15px] leading-[1.82] text-[var(--nata-text)] sm:text-base">
                   {data.article.content
                     .split(/\n{2,}/)
                     .map((para) => para.trim())
@@ -173,16 +199,16 @@ export function NataArticleDetailView({ slug }: { slug: string }) {
                     ))}
                 </div>
 
-                {/* Artikel Terkait (Daftar Hairline ala Ebrystore) */}
+                {/* Artikel Terkait */}
                 {data.related.length > 0 ? (
                   <section className="mt-14 border-t border-[var(--nata-border)] pt-8">
                     <div className="flex items-center justify-between gap-2">
-                      <h2 className="nata-display text-lg font-bold text-white">
+                      <h2 className="nata-display text-lg font-bold text-[var(--nata-text)]">
                         Bacaan Terkait
                       </h2>
                       <a
                         href={resolveNataHref("/artikel")}
-                        className="text-xs font-semibold text-[var(--nata-muted)] hover:text-white"
+                        className="text-xs font-semibold text-[var(--nata-muted)] hover:text-[var(--nata-text)]"
                       >
                         Semua artikel
                       </a>
@@ -200,7 +226,7 @@ export function NataArticleDetailView({ slug }: { slug: string }) {
                                 {String(i + 1).padStart(2, "0")}
                               </span>
                               <div className="min-w-0">
-                                <p className="text-sm font-bold text-white group-hover:text-[var(--nata-gold-text)]">
+                                <p className="text-sm font-bold text-[var(--nata-text)] group-hover:text-[var(--nata-accent)]">
                                   {rel.title}
                                 </p>
                                 <p className="mt-0.5 text-xs text-[var(--nata-muted)]">
@@ -208,7 +234,7 @@ export function NataArticleDetailView({ slug }: { slug: string }) {
                                 </p>
                               </div>
                             </div>
-                            <ChevronRight className="h-4 w-4 shrink-0 text-[var(--nata-subtle)] group-hover:text-white" />
+                            <ChevronRight className="h-4 w-4 shrink-0 text-[var(--nata-subtle)] group-hover:text-[var(--nata-text)]" />
                           </a>
                         </li>
                       ))}
@@ -220,7 +246,7 @@ export function NataArticleDetailView({ slug }: { slug: string }) {
               {/* Sidebar Kanan Sticky: Akses Top-Up Instan */}
               <aside className="space-y-5 lg:sticky lg:top-24 lg:col-span-4">
                 <div className="nata-card p-5">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-white">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--nata-text)]">
                     <Zap className="h-4 w-4 text-[var(--nata-accent)]" />
                     <span>Top-Up Instan 24 Jam</span>
                   </div>
@@ -246,11 +272,11 @@ export function NataArticleDetailView({ slug }: { slug: string }) {
                                   accentHex={g.accent_hex}
                                 />
                               </div>
-                              <span className="truncate text-xs font-bold text-white group-hover:text-[var(--nata-gold-text)]">
+                              <span className="truncate text-xs font-bold text-[var(--nata-text)] group-hover:text-[var(--nata-accent)]">
                                 {g.name}
                               </span>
                             </div>
-                            <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--nata-subtle)] group-hover:text-white" />
+                            <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--nata-subtle)] group-hover:text-[var(--nata-text)]" />
                           </a>
                         </li>
                       ))}
@@ -266,6 +292,25 @@ export function NataArticleDetailView({ slug }: { slug: string }) {
           </div>
         </article>
       )}
+    </>
+  );
+}
+
+export function NataArticleDetailView({ slug }: { slug: string }) {
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ["nata-article-detail", slug],
+    queryFn: () => getNataArticleBySlug({ data: { slug } }),
+    staleTime: 30_000,
+  });
+
+  return (
+    <NataShell brand={data?.brand} activeNav="explore">
+      <NataArticleDetailInner
+        data={data}
+        isLoading={isLoading}
+        isError={isError}
+        onRetry={() => void refetch()}
+      />
     </NataShell>
   );
 }

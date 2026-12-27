@@ -8,9 +8,14 @@ import {
   Clock,
   Copy,
   Crown,
+  Download,
+  Eye,
+  EyeOff,
+  Gift,
   History,
   Loader2,
   LogOut,
+  MessageCircle,
   Pause,
   Phone,
   Play,
@@ -27,13 +32,18 @@ import {
   checkNataMemberTopupStatusFn,
   createNataMemberTopupFn,
   getNataMemberWalletFn,
+  listNataMemberRewardsFn,
   loginNataMemberFn,
   logoutNataMemberFn,
+  redeemNataMemberRewardFn,
   registerNataMemberFn,
 } from "@/lib/natagamestore/storefront.functions";
 import {
   formatIdr,
+  formatNataFulfillmentStatusLabel,
+  formatNataPaymentStatusLabel,
   NATA_TOPUP_PRESET_AMOUNTS,
+  normalizeWhatsappNumber,
   resolveNataHref,
   type NataGuestOrderView,
   type NataLang,
@@ -41,6 +51,23 @@ import {
   type NataMemberTopupItem,
   type NataWalletLedgerItem,
 } from "@/lib/natagamestore/types";
+
+export type NataMemberTabKey = "orders" | "wallet" | "rewards";
+
+function formatTopupCountdown(expiresAtIso: string, nowMs: number): string {
+  const diff = Math.max(0, Date.parse(expiresAtIso) - nowMs);
+  const sec = Math.floor(diff / 1000);
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function buildResetPasswordWaHref(rawPhone: string | undefined, brandName: string): string | null {
+  const norm = normalizeWhatsappNumber(rawPhone ?? "");
+  if (!/^08[0-9]{8,12}$/.test(norm)) return null;
+  const msg = `Halo CS ${brandName}, saya lupa kata sandi akun member dan ingin meminta bantuan reset.`;
+  return `https://wa.me/62${norm.slice(1)}?text=${encodeURIComponent(msg)}`;
+}
 
 interface BenefitSlide {
   id: string;
@@ -178,8 +205,10 @@ function BenefitEmblemArt({ kind, compact = false }: { kind: BenefitSlide["art"]
 export interface NataMemberPanelProps {
   variant: "modal" | "page";
   active?: boolean;
+  initialTab?: NataMemberTabKey;
   onClose?: () => void;
   brandName: string;
+  whatsappCs?: string;
   lang: NataLang;
   member: NataMemberSessionUser | null;
   recentOrders: NataGuestOrderView[];
@@ -187,15 +216,17 @@ export interface NataMemberPanelProps {
 }
 
 /**
- * Konten Auth & Benefit Member NataGamestore bergaya Dark Precision SaaS.
+ * Konten Auth, Dompet Saldo & Reward Member NataGamestore (adaptif Light & Dark Precision SaaS).
  * - `variant="modal"`: dipakai pada pop-up Desktop (>=1024px)
  * - `variant="page"`: dipakai pada halaman penuh Mobile & `/masuk` tanpa pop-up
  */
 export function NataMemberAuthPanel({
   variant,
   active = true,
+  initialTab = "orders",
   onClose,
   brandName,
+  whatsappCs,
   lang,
   member,
   recentOrders,
@@ -210,44 +241,80 @@ export function NataMemberAuthPanel({
   const [whatsapp, setWhatsapp] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   // State Dompet Saldo & Top-Up QRIS Member
   const qc = useQueryClient();
-  const [memberTab, setMemberTab] = useState<"orders" | "wallet">("orders");
+  const [memberTab, setMemberTab] = useState<NataMemberTabKey>(initialTab);
   const [showTopupForm, setShowTopupForm] = useState(false);
   const [topupAmountInput, setTopupAmountInput] = useState("25000");
   const [topupLoading, setTopupLoading] = useState(false);
   const [topupError, setTopupError] = useState<string | null>(null);
   const [activeTopup, setActiveTopup] = useState<NataMemberTopupItem | null>(null);
+  const [dismissedTopupId, setDismissedTopupId] = useState<string | null>(null);
   const [topupQrUrl, setTopupQrUrl] = useState<string | null>(null);
   const [checkingTopup, setCheckingTopup] = useState(false);
   const [copiedTopupAmt, setCopiedTopupAmt] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  // State Penukaran Reward Nata Poin
+  const [redeemTargetId, setRedeemTargetId] = useState<string | null>(null);
+  const [redeemNote, setRedeemNote] = useState("");
+  const [redeeming, setRedeeming] = useState(false);
+  const [rewardFeedback, setRewardFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
+
+  useEffect(() => {
+    if (active && initialTab) {
+      setMemberTab(initialTab);
+    }
+  }, [active, initialTab]);
 
   const walletQ = useQuery({
     queryKey: ["nata-member-wallet", member?.id],
     queryFn: () => getNataMemberWalletFn(),
-    enabled: Boolean(member),
+    enabled: Boolean(member && active),
     staleTime: 20_000,
+  });
+
+  const rewardsQ = useQuery({
+    queryKey: ["nata-member-rewards", member?.id],
+    queryFn: () => listNataMemberRewardsFn(),
+    enabled: Boolean(member && active && memberTab === "rewards"),
+    staleTime: 30_000,
   });
 
   const liveBalanceIdr =
     walletQ.data?.authenticated ? walletQ.data.balanceIdr : member?.balanceIdr ?? 0;
   const walletLedger: NataWalletLedgerItem[] =
     walletQ.data?.authenticated ? walletQ.data.ledger : [];
+  const qrisTopupReady = walletQ.data?.authenticated ? walletQ.data.qrisReady : true;
+  const livePoints =
+    rewardsQ.data?.authenticated ? rewardsQ.data.points : member?.points ?? 0;
 
-  // Sinkronkan tagihan top-up pending terbaru jika user baru membuka ulang modal
+  // Sinkronkan tagihan top-up pending terbaru kecuali yang baru saja ditutup lewat "Ubah Nominal"
   useEffect(() => {
     if (!walletQ.data?.authenticated || activeTopup) return;
     const pending = walletQ.data.topups.find(
-      (t) => t.status === "pending" && Date.parse(t.expires_at) > Date.now() && t.qr_payload,
+      (t) =>
+        t.status === "pending" &&
+        t.id !== dismissedTopupId &&
+        Date.parse(t.expires_at) > Date.now() &&
+        t.qr_payload,
     );
     if (pending) {
       setActiveTopup(pending);
     }
-  }, [walletQ.data, activeTopup]);
+  }, [walletQ.data, activeTopup, dismissedTopupId]);
+
+  // Countdown 1 detik untuk QRIS isi saldo aktif
+  useEffect(() => {
+    if (!active || !activeTopup || activeTopup.status !== "pending") return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [active, activeTopup]);
 
   // Render QRIS dinamis client-side untuk tagihan top-up saldo aktif
   useEffect(() => {
@@ -273,15 +340,56 @@ export function NataMemberAuthPanel({
     };
   }, [activeTopup?.qr_payload, activeTopup?.status]);
 
-  // Auto-poll status pembayaran top-up QRIS tiap 8 detik
+  // Auto-poll status pembayaran top-up QRIS tiap 8 detik HANYA saat modal/halaman aktif
   useEffect(() => {
-    if (!activeTopup || activeTopup.status !== "pending") return;
+    if (!active || !activeTopup || activeTopup.status !== "pending") return;
     const timer = window.setInterval(() => {
       void handleCheckTopupStatus(activeTopup.id, true);
     }, 8_000);
     return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTopup?.id, activeTopup?.status]);
+  }, [active, activeTopup?.id, activeTopup?.status]);
+
+  const handleDownloadTopupQr = () => {
+    if (!topupQrUrl || !activeTopup) return;
+    const link = document.createElement("a");
+    link.href = topupQrUrl;
+    link.download = `QRIS-Saldo-${activeTopup.topup_number}.png`;
+    link.click();
+  };
+
+  const handleRedeemReward = async (itemId: string) => {
+    if (redeemNote.trim().length < 3) {
+      setRewardFeedback({
+        ok: false,
+        msg: "Isi ID Game / nomor tujuan minimal 3 karakter sebelum menukar poin.",
+      });
+      return;
+    }
+    setRedeeming(true);
+    setRewardFeedback(null);
+    try {
+      const res = await redeemNataMemberRewardFn({
+        data: { itemId, targetNote: redeemNote.trim() },
+      });
+      if (!res.ok) {
+        setRewardFeedback({ ok: false, msg: res.error });
+        return;
+      }
+      setRewardFeedback({
+        ok: true,
+        msg: `Klaim berhasil! Sisa Nata Poin Anda: ${res.remainingPoints.toLocaleString("id-ID")} Poin.`,
+      });
+      setRedeemTargetId(null);
+      setRedeemNote("");
+      await qc.invalidateQueries({ queryKey: ["nata-member-rewards"] });
+      onAuthChanged();
+    } catch {
+      setRewardFeedback({ ok: false, msg: "Gagal memproses klaim reward. Coba lagi." });
+    } finally {
+      setRedeeming(false);
+    }
+  };
 
   const handleCreateTopup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -308,6 +416,7 @@ export function NataMemberAuthPanel({
         setTopupError(res.error);
         return;
       }
+      setDismissedTopupId(null);
       setActiveTopup(res.topup);
       setShowTopupForm(true);
       await qc.invalidateQueries({ queryKey: ["nata-member-wallet"] });
@@ -415,14 +524,22 @@ export function NataMemberAuthPanel({
   const handleLogout = async () => {
     setLoading(true);
     setErrorMsg(null);
+    setSuccessMsg(null);
     try {
       await logoutNataMemberFn();
+      setActiveTopup(null);
+      setDismissedTopupId(null);
+      setShowTopupForm(false);
+      setTopupError(null);
+      qc.removeQueries({ queryKey: ["nata-member-wallet"] });
+      qc.removeQueries({ queryKey: ["nata-member-rewards"] });
       onAuthChanged();
     } finally {
       setLoading(false);
     }
   };
 
+  const resetWaHref = buildResetPasswordWaHref(whatsappCs, brandName);
   const HeadingTag = variant === "page" ? "h1" : "h2";
 
   return (
@@ -433,12 +550,12 @@ export function NataMemberAuthPanel({
           : "grid grid-cols-1 md:grid-cols-12"
       }
     >
-      {/* Panel Benefit Member (Obsidian matte + 1px hairline + 5 bar putih auto-advance) */}
+      {/* Panel Benefit Member (Adaptif Light & Dark Precision SaaS) */}
       <div
         className={
           variant === "page"
             ? "nata-card flex flex-col justify-between p-5 sm:p-7 lg:col-span-5"
-            : "flex flex-col justify-between border-b border-[var(--nata-border)] bg-[#0b0c0e] p-6 md:col-span-6 md:border-b-0 md:border-r"
+            : "flex flex-col justify-between border-b border-[var(--nata-border)] bg-[var(--nata-rail)] p-6 md:col-span-5 md:border-b-0 md:border-r"
         }
       >
         <div>
@@ -450,7 +567,7 @@ export function NataMemberAuthPanel({
               type="button"
               onClick={() => setPaused((v) => !v)}
               aria-label={paused ? "Putar otomatis benefit" : "Jeda otomatis benefit"}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[var(--nata-border)] bg-[var(--nata-surface-2)] text-[var(--nata-muted)] hover:text-white"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--nata-border)] bg-[var(--nata-surface-2)] text-[var(--nata-muted)] hover:text-[var(--nata-text)]"
             >
               {paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
             </button>
@@ -473,7 +590,7 @@ export function NataMemberAuthPanel({
         <div className={variant === "page" ? "mt-5 flex items-center gap-4 py-2" : "mt-8 flex items-center gap-4 py-5"}>
           <BenefitEmblemArt kind={activeSlide.art} compact={variant === "page"} />
           <div className="min-w-0">
-            <p className="nata-display text-base font-bold leading-snug text-white sm:text-lg">
+            <p className="nata-display text-base font-bold leading-snug text-[var(--nata-text)] sm:text-lg">
               {lang === "en" ? activeSlide.titleEn : activeSlide.titleId}
             </p>
             <p className="mt-1.5 text-xs leading-relaxed text-[var(--nata-muted)]">
@@ -490,8 +607,8 @@ export function NataMemberAuthPanel({
           <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--nata-gold-text)]" />
           <span>
             {lang === "en"
-              ? "Protected with scrypt hashing & HttpOnly sessions"
-              : "Terlindungi enkripsi scrypt & sesi HttpOnly"}
+              ? "Account, wallet balance & SN history protected 24/7"
+              : "Akun, saldo dompet & riwayat struk SN terproteksi penuh"}
           </span>
         </div>
       </div>
@@ -501,7 +618,7 @@ export function NataMemberAuthPanel({
         className={
           variant === "page"
             ? "nata-card p-5 sm:p-7 lg:col-span-7"
-            : "bg-[var(--nata-surface)] p-6 md:col-span-6"
+            : "bg-[var(--nata-surface)] p-6 md:col-span-7"
         }
       >
         {variant === "modal" ? (
@@ -512,7 +629,7 @@ export function NataMemberAuthPanel({
                 value="close"
                 autoFocus
                 aria-label="Tutup jendela member"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--nata-border)] bg-[var(--nata-surface-2)] text-[var(--nata-muted)] hover:text-white"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--nata-border)] bg-[var(--nata-surface-2)] text-[var(--nata-muted)] hover:text-[var(--nata-text)]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -571,19 +688,27 @@ export function NataMemberAuthPanel({
                       Saldo Nata Poin
                     </p>
                     <p className="nata-num mt-0.5 text-xl font-extrabold text-[var(--nata-gold-text)]">
-                      {member.points.toLocaleString("id-ID")} Poin
+                      {livePoints.toLocaleString("id-ID")} Poin
                     </p>
                   </div>
                   <Crown className="h-5 w-5 shrink-0 text-[var(--nata-gold-text)]" />
                 </div>
-                <p className="mt-3 text-[11px] text-[var(--nata-muted)]">
-                  Order pakai Saldo 0% biaya admin dan auto-refund jika gagal.
-                </p>
+                <button
+                  type="button"
+                  onClick={() => setMemberTab("rewards")}
+                  className="mt-3 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--nata-border-strong)] bg-[var(--nata-surface)] px-3 text-xs font-bold text-[var(--nata-text)] transition-colors hover:border-[var(--nata-accent)]"
+                >
+                  <Gift className="h-3.5 w-3.5 text-[var(--nata-gold-text)]" />
+                  Tukar Poin Reward
+                </button>
               </div>
             </div>
 
             {successMsg ? (
-              <div className="flex items-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-semibold text-emerald-300">
+              <div
+                role="status"
+                className="flex items-center gap-2 rounded-xl border border-[var(--nata-good-border)] bg-[var(--nata-good-bg)] px-3.5 py-2.5 text-xs font-semibold text-[var(--nata-good-ink)]"
+              >
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>{successMsg}</span>
               </div>
@@ -592,7 +717,7 @@ export function NataMemberAuthPanel({
             {/* Panel Isi Saldo Member via QRIS Otomatis */}
             {showTopupForm || activeTopup ? (
               <div className="rounded-xl border border-[var(--nata-border-strong)] bg-[var(--nata-bg)] p-4 space-y-3.5">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <QrCode className="h-4 w-4 text-[var(--nata-accent)]" />
                     <h3 className="text-xs font-bold text-[var(--nata-text)]">
@@ -600,15 +725,21 @@ export function NataMemberAuthPanel({
                     </h3>
                   </div>
                   {activeTopup ? (
-                    <span className="nata-mono text-[11px] font-bold text-[var(--nata-gold-text)]">
-                      {activeTopup.topup_number}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="nata-mono text-[11px] font-bold text-[var(--nata-gold-text)]">
+                        {activeTopup.topup_number}
+                      </span>
+                      <span className="nata-mono inline-flex items-center gap-1 rounded-md border border-[var(--nata-warn-border)] bg-[var(--nata-warn-bg)] px-1.5 py-0.5 text-[10.5px] font-bold text-[var(--nata-warn-ink)]">
+                        <Clock className="h-3 w-3" />
+                        {formatTopupCountdown(activeTopup.expires_at, nowMs)}
+                      </span>
+                    </div>
                   ) : null}
                 </div>
 
                 {activeTopup && activeTopup.status === "pending" ? (
                   <div className="space-y-3">
-                    <div className="flex flex-col items-center rounded-xl bg-white p-3">
+                    <div className="nata-qr-paper flex flex-col items-center">
                       {topupQrUrl ? (
                         <img
                           src={topupQrUrl}
@@ -644,9 +775,9 @@ export function NataMemberAuthPanel({
                               // Abaikan
                             }
                           }}
-                          className="nata-btn-secondary !py-1 !px-2.5 !text-[11px]"
+                          className="nata-btn-secondary !min-h-[34px] !py-1 !px-2.5 !text-[11px]"
                         >
-                          {copiedTopupAmt ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                          {copiedTopupAmt ? <Check className="h-3 w-3 text-[var(--nata-good-ink)]" /> : <Copy className="h-3 w-3" />}
                           {copiedTopupAmt ? "Disalin" : "Salin"}
                         </button>
                       </div>
@@ -664,17 +795,34 @@ export function NataMemberAuthPanel({
                         ) : (
                           <RefreshCw className="h-3.5 w-3.5" />
                         )}
-                        Cek Status Pembayaran
+                        Cek Status
                       </button>
                       <button
                         type="button"
-                        onClick={() => setActiveTopup(null)}
+                        disabled={!topupQrUrl}
+                        onClick={handleDownloadTopupQr}
+                        className="nata-btn-secondary !py-2 !text-xs"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Simpan QR
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDismissedTopupId(activeTopup.id);
+                          setActiveTopup(null);
+                          setShowTopupForm(true);
+                        }}
                         className="nata-btn-secondary !py-2 !text-xs"
                       >
                         Ubah Nominal
                       </button>
                     </div>
                   </div>
+                ) : !qrisTopupReady ? (
+                  <p className="rounded-lg border border-[var(--nata-warn-border)] bg-[var(--nata-warn-bg)] px-3 py-2.5 text-xs font-medium text-[var(--nata-warn-ink)]">
+                    Pembayaran QRIS isi saldo sedang tidak aktif sementara. Silakan hubungi CS WhatsApp.
+                  </p>
                 ) : (
                   <form onSubmit={handleCreateTopup} className="space-y-3">
                     <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
@@ -688,7 +836,7 @@ export function NataMemberAuthPanel({
                               setTopupAmountInput(String(amt));
                               setTopupError(null);
                             }}
-                            className={`nata-num rounded-lg border py-1.5 text-[11px] font-bold transition-colors ${
+                            className={`nata-num min-h-9 rounded-lg border py-1.5 text-[11px] font-bold transition-colors ${
                               selected
                                 ? "border-[var(--nata-accent)] bg-[var(--nata-accent-soft)] text-[var(--nata-accent-soft-ink)]"
                                 : "border-[var(--nata-border)] bg-[var(--nata-surface)] text-[var(--nata-text)] hover:border-[var(--nata-border-strong)]"
@@ -723,7 +871,7 @@ export function NataMemberAuthPanel({
                     </div>
 
                     {topupError ? (
-                      <p className="flex items-center gap-1.5 text-xs text-rose-400">
+                      <p role="alert" className="flex items-center gap-1.5 text-xs font-medium text-[var(--nata-bad-ink)]">
                         <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                         <span>{topupError}</span>
                       </p>
@@ -738,17 +886,17 @@ export function NataMemberAuthPanel({
               </div>
             ) : null}
 
-            {/* Tab Riwayat Transaksi vs Mutasi Saldo */}
+            {/* Tab Riwayat Transaksi vs Mutasi Saldo vs Reward Poin */}
             <div>
-              <div className="flex items-center justify-between gap-2">
-                <div className="inline-flex rounded-lg border border-[var(--nata-border)] bg-[var(--nata-bg)] p-0.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex flex-wrap rounded-lg border border-[var(--nata-border)] bg-[var(--nata-bg)] p-0.5">
                   <button
                     type="button"
                     onClick={() => setMemberTab("orders")}
-                    className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                    className={`min-h-8 rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
                       memberTab === "orders"
                         ? "bg-[var(--nata-surface-2)] text-[var(--nata-text)]"
-                        : "text-[var(--nata-muted)]"
+                        : "text-[var(--nata-muted)] hover:text-[var(--nata-text)]"
                     }`}
                   >
                     Transaksi ({recentOrders.length})
@@ -756,14 +904,26 @@ export function NataMemberAuthPanel({
                   <button
                     type="button"
                     onClick={() => setMemberTab("wallet")}
-                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                    className={`inline-flex min-h-8 items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
                       memberTab === "wallet"
                         ? "bg-[var(--nata-surface-2)] text-[var(--nata-text)]"
-                        : "text-[var(--nata-muted)]"
+                        : "text-[var(--nata-muted)] hover:text-[var(--nata-text)]"
                     }`}
                   >
                     <History className="h-3 w-3" />
-                    Mutasi Saldo ({walletLedger.length})
+                    Mutasi ({walletLedger.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMemberTab("rewards")}
+                    className={`inline-flex min-h-8 items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                      memberTab === "rewards"
+                        ? "bg-[var(--nata-surface-2)] text-[var(--nata-text)]"
+                        : "text-[var(--nata-muted)] hover:text-[var(--nata-text)]"
+                    }`}
+                  >
+                    <Gift className="h-3 w-3" />
+                    Reward
                   </button>
                 </div>
                 <a
@@ -778,11 +938,11 @@ export function NataMemberAuthPanel({
                 recentOrders.length === 0 ? (
                   <p className="mt-2.5 rounded-xl border border-[var(--nata-border)] bg-[var(--nata-bg)] p-4 text-xs text-[var(--nata-muted)]">
                     {lang === "en"
-                      ? "No orders tied to your WhatsApp number yet."
-                      : "Belum ada transaksi menggunakan nomor WhatsApp ini."}
+                      ? "No orders recorded on this member account yet."
+                      : "Belum ada transaksi yang tercatat di akun member ini."}
                   </p>
                 ) : (
-                  <ul className="mt-2.5 max-h-52 divide-y divide-[var(--nata-border)] overflow-y-auto rounded-xl border border-[var(--nata-border)] bg-[var(--nata-bg)]">
+                  <ul className="nata-thin-scroll mt-2.5 max-h-52 divide-y divide-[var(--nata-border)] overflow-y-auto rounded-xl border border-[var(--nata-border)] bg-[var(--nata-bg)]">
                     {recentOrders.map((ord) => (
                       <li key={ord.invoice_number} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
                         <div className="min-w-0">
@@ -801,56 +961,155 @@ export function NataMemberAuthPanel({
                           <p className="nata-num font-bold text-[var(--nata-gold-text)]">
                             {formatIdr(ord.payable_amount_idr)}
                           </p>
-                          <p className="text-[10px] uppercase text-[var(--nata-muted)]">
-                            {ord.fulfillment_status === "succeeded"
-                              ? "Sukses"
-                              : ord.fulfillment_status === "refunded"
-                                ? "Refund Saldo"
-                                : ord.payment_status}
+                          <p className="text-[10.5px] font-semibold text-[var(--nata-muted)]">
+                            {ord.payment_status === "paid"
+                              ? formatNataFulfillmentStatusLabel(ord.fulfillment_status)
+                              : formatNataPaymentStatusLabel(ord.payment_status)}
                           </p>
                         </div>
                       </li>
                     ))}
                   </ul>
                 )
-              ) : walletLedger.length === 0 ? (
-                <p className="mt-2.5 rounded-xl border border-[var(--nata-border)] bg-[var(--nata-bg)] p-4 text-xs text-[var(--nata-muted)]">
-                  Belum ada mutasi saldo. Klik tombol Isi Saldo QRIS di atas untuk mulai bertransaksi instan tanpa kode unik.
-                </p>
+              ) : memberTab === "wallet" ? (
+                walletLedger.length === 0 ? (
+                  <p className="mt-2.5 rounded-xl border border-[var(--nata-border)] bg-[var(--nata-bg)] p-4 text-xs text-[var(--nata-muted)]">
+                    Belum ada mutasi saldo. Klik tombol Isi Saldo QRIS di atas untuk mulai bertransaksi instan tanpa kode unik.
+                  </p>
+                ) : (
+                  <ul className="nata-thin-scroll mt-2.5 max-h-52 divide-y divide-[var(--nata-border)] overflow-y-auto rounded-xl border border-[var(--nata-border)] bg-[var(--nata-bg)]">
+                    {walletLedger.map((entry) => {
+                      const isCredit = entry.amount_idr > 0;
+                      return (
+                        <li key={entry.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-[var(--nata-text)]">
+                              {entry.note || entry.entry_type}
+                            </p>
+                            <p className="text-[10.5px] text-[var(--nata-muted)]">
+                              {new Date(entry.created_at).toLocaleString("id-ID", {
+                                dateStyle: "short",
+                                timeStyle: "short",
+                              })}
+                            </p>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <p
+                              className={`nata-num font-bold ${
+                                isCredit ? "text-[var(--nata-good-ink)]" : "text-[var(--nata-bad-ink)]"
+                              }`}
+                            >
+                              {isCredit ? "+" : "-"}
+                              {formatIdr(Math.abs(entry.amount_idr))}
+                            </p>
+                            <p className="nata-num text-[10px] text-[var(--nata-muted)]">
+                              Sisa {formatIdr(entry.balance_after_idr)}
+                            </p>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )
               ) : (
-                <ul className="mt-2.5 max-h-52 divide-y divide-[var(--nata-border)] overflow-y-auto rounded-xl border border-[var(--nata-border)] bg-[var(--nata-bg)]">
-                  {walletLedger.map((entry) => {
-                    const isCredit = entry.amount_idr > 0;
-                    return (
-                      <li key={entry.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
-                        <div className="min-w-0">
-                          <p className="truncate font-semibold text-[var(--nata-text)]">
-                            {entry.note || entry.entry_type}
-                          </p>
-                          <p className="text-[10.5px] text-[var(--nata-muted)]">
-                            {new Date(entry.created_at).toLocaleString("id-ID", {
-                              dateStyle: "short",
-                              timeStyle: "short",
-                            })}
-                          </p>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <p
-                            className={`nata-num font-bold ${
-                              isCredit ? "text-emerald-400" : "text-rose-400"
-                            }`}
-                          >
-                            {isCredit ? "+" : "-"}
-                            {formatIdr(Math.abs(entry.amount_idr))}
-                          </p>
-                          <p className="nata-num text-[10px] text-[var(--nata-muted)]">
-                            Sisa {formatIdr(entry.balance_after_idr)}
-                          </p>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
+                <div className="mt-2.5 space-y-2.5">
+                  {rewardFeedback ? (
+                    <div
+                      role={rewardFeedback.ok ? "status" : "alert"}
+                      className={`rounded-lg border px-3 py-2 text-xs font-medium ${
+                        rewardFeedback.ok
+                          ? "border-[var(--nata-good-border)] bg-[var(--nata-good-bg)] text-[var(--nata-good-ink)]"
+                          : "border-[var(--nata-bad-border)] bg-[var(--nata-bad-bg)] text-[var(--nata-bad-ink)]"
+                      }`}
+                    >
+                      {rewardFeedback.msg}
+                    </div>
+                  ) : null}
+
+                  {rewardsQ.isLoading ? (
+                    <div className="rounded-xl border border-[var(--nata-border)] bg-[var(--nata-bg)] p-4 text-xs text-[var(--nata-muted)]">
+                      Memuat katalog hadiah Nata Poin...
+                    </div>
+                  ) : (rewardsQ.data?.items.length ?? 0) === 0 ? (
+                    <div className="rounded-xl border border-[var(--nata-border)] bg-[var(--nata-bg)] p-4 text-xs text-[var(--nata-muted)]">
+                      Katalog penukaran hadiah sedang disiapkan oleh admin. Terus kumpulkan Nata Poin dari setiap transaksi sukses!
+                    </div>
+                  ) : (
+                    <ul className="nata-thin-scroll max-h-56 divide-y divide-[var(--nata-border)] overflow-y-auto rounded-xl border border-[var(--nata-border)] bg-[var(--nata-bg)]">
+                      {(rewardsQ.data?.items ?? []).map((item) => {
+                        const enough = livePoints >= item.pointsCost;
+                        const outOfStock = item.stockRemaining !== null && item.stockRemaining <= 0;
+                        const openForm = redeemTargetId === item.id;
+                        return (
+                          <li key={item.id} className="p-3 text-xs space-y-2">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <p className="font-bold text-[var(--nata-text)]">{item.title}</p>
+                                {item.description ? (
+                                  <p className="mt-0.5 text-[11px] text-[var(--nata-muted)]">
+                                    {item.description}
+                                  </p>
+                                ) : null}
+                                <p className="nata-num mt-1 font-bold text-[var(--nata-gold-text)]">
+                                  {item.pointsCost.toLocaleString("id-ID")} Poin
+                                  {item.stockRemaining !== null ? ` · Sisa ${item.stockRemaining}` : ""}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={!enough || outOfStock}
+                                onClick={() => {
+                                  setRedeemTargetId(openForm ? null : item.id);
+                                  setRewardFeedback(null);
+                                }}
+                                className="nata-btn-secondary !min-h-[34px] shrink-0 !px-3 !text-[11px]"
+                              >
+                                {outOfStock ? "Habis" : enough ? (openForm ? "Batal" : "Tukar") : "Poin Kurang"}
+                              </button>
+                            </div>
+                            {openForm ? (
+                              <div className="flex gap-2 pt-1">
+                                <input
+                                  type="text"
+                                  value={redeemNote}
+                                  onChange={(e) => setRedeemNote(e.target.value)}
+                                  placeholder="Tulis User ID Game / Nomor tujuan..."
+                                  className="nata-input !py-1.5 !text-xs"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={redeeming}
+                                  onClick={() => void handleRedeemReward(item.id)}
+                                  className="nata-btn-primary !min-h-[36px] shrink-0 !px-3 !text-xs"
+                                >
+                                  {redeeming ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Konfirmasi"}
+                                </button>
+                              </div>
+                            ) : null}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+
+                  {(rewardsQ.data?.redemptions.length ?? 0) > 0 ? (
+                    <div className="rounded-xl border border-[var(--nata-border)] bg-[var(--nata-bg)] p-3">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--nata-muted)]">
+                        Riwayat Klaim Reward
+                      </p>
+                      <ul className="mt-2 space-y-1.5 text-xs">
+                        {(rewardsQ.data?.redemptions ?? []).slice(0, 5).map((r) => (
+                          <li key={r.id} className="flex items-center justify-between gap-2">
+                            <span className="truncate text-[var(--nata-text)]">{r.rewardTitle}</span>
+                            <span className="shrink-0 font-semibold text-[var(--nata-muted)]">
+                              -{r.pointsSpent} Poin · {r.status}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                </div>
               )}
             </div>
 
@@ -863,7 +1122,7 @@ export function NataMemberAuthPanel({
                 type="button"
                 onClick={handleLogout}
                 disabled={loading}
-                className="nata-btn-secondary text-rose-300"
+                className="nata-btn-secondary !text-[var(--nata-bad-ink)]"
               >
                 <LogOut className="h-4 w-4" />
                 {lang === "en" ? "Sign Out" : "Keluar"}
@@ -875,14 +1134,14 @@ export function NataMemberAuthPanel({
             <div>
               <HeadingTag
                 id="nata-member-modal-heading"
-                className="text-xl font-bold tracking-tight text-white"
+                className="text-xl font-bold tracking-tight text-[var(--nata-text)]"
               >
                 {lang === "en" ? `Sign In to ${brandName}` : `Masuk atau Daftar ${brandName}`}
               </HeadingTag>
               <p className="mt-1.5 text-xs leading-relaxed text-[var(--nata-muted)]">
                 {lang === "en"
-                  ? "Collect Nata Points and access your SN receipts across devices."
-                  : "Kumpulkan Nata Poin dan simpan seluruh struk SN Anda di satu akun."}
+                  ? "Collect Nata Points, top up your member balance, and access SN receipts across devices."
+                  : "Kumpulkan Nata Poin, isi saldo dompet, dan simpan seluruh struk SN Anda di satu akun."}
               </p>
             </div>
 
@@ -893,10 +1152,10 @@ export function NataMemberAuthPanel({
                   setMode("login");
                   setErrorMsg(null);
                 }}
-                className={`rounded-full py-2 text-xs font-bold transition-colors ${
+                className={`min-h-9 rounded-full py-2 text-xs font-bold transition-colors ${
                   mode === "login"
-                    ? "bg-[#ededef] text-[#08090a]"
-                    : "text-[var(--nata-muted)] hover:text-white"
+                    ? "bg-[var(--nata-contrast-bg)] text-[var(--nata-contrast-ink)]"
+                    : "text-[var(--nata-muted)] hover:text-[var(--nata-text)]"
                 }`}
               >
                 {lang === "en" ? "Sign In" : "Masuk"}
@@ -907,10 +1166,10 @@ export function NataMemberAuthPanel({
                   setMode("register");
                   setErrorMsg(null);
                 }}
-                className={`rounded-full py-2 text-xs font-bold transition-colors ${
+                className={`min-h-9 rounded-full py-2 text-xs font-bold transition-colors ${
                   mode === "register"
-                    ? "bg-[#ededef] text-[#08090a]"
-                    : "text-[var(--nata-muted)] hover:text-white"
+                    ? "bg-[var(--nata-contrast-bg)] text-[var(--nata-contrast-ink)]"
+                    : "text-[var(--nata-muted)] hover:text-[var(--nata-text)]"
                 }`}
               >
                 {lang === "en" ? "Register" : "Daftar Baru"}
@@ -918,14 +1177,20 @@ export function NataMemberAuthPanel({
             </div>
 
             {errorMsg ? (
-              <div className="mt-4 flex items-start gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200">
+              <div
+                role="alert"
+                className="mt-4 flex items-start gap-2 rounded-xl border border-[var(--nata-bad-border)] bg-[var(--nata-bad-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--nata-bad-ink)]"
+              >
                 <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>{errorMsg}</span>
               </div>
             ) : null}
 
             {successMsg ? (
-              <div className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-200">
+              <div
+                role="status"
+                className="mt-4 flex items-start gap-2 rounded-xl border border-[var(--nata-good-border)] bg-[var(--nata-good-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--nata-good-ink)]"
+              >
                 <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>{successMsg}</span>
               </div>
@@ -944,29 +1209,52 @@ export function NataMemberAuthPanel({
                     autoComplete="username"
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="081234567890"
+                    placeholder="081234567890 atau nama@email.com"
                     className="nata-input nata-mono mt-1.5"
                   />
                 </div>
                 <div>
-                  <label htmlFor={`nata-mem-pw-${variant}`} className="block text-xs font-semibold text-[var(--nata-text)]">
-                    {lang === "en" ? "Password" : "Kata Sandi"}
-                  </label>
-                  <input
-                    id={`nata-mem-pw-${variant}`}
-                    type="password"
-                    required
-                    minLength={6}
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Minimal 8 karakter"
-                    className="nata-input mt-1.5"
-                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor={`nata-mem-pw-${variant}`} className="block text-xs font-semibold text-[var(--nata-text)]">
+                      {lang === "en" ? "Password" : "Kata Sandi"}
+                    </label>
+                    {resetWaHref ? (
+                      <a
+                        href={resetWaHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--nata-accent)] hover:underline"
+                      >
+                        <MessageCircle className="h-3 w-3" />
+                        {lang === "en" ? "Forgot password?" : "Lupa kata sandi?"}
+                      </a>
+                    ) : null}
+                  </div>
+                  <div className="relative mt-1.5">
+                    <input
+                      id={`nata-mem-pw-${variant}`}
+                      type={showPassword ? "text" : "password"}
+                      required
+                      minLength={8}
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Minimal 8 karakter"
+                      className="nata-input !pr-11"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
+                      className="absolute right-0.5 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-lg text-[var(--nata-muted)] hover:text-[var(--nata-text)]"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
                 </div>
                 <button type="submit" disabled={loading} className="nata-btn-primary w-full">
                   {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Phone className="h-4 w-4" />}
-                  {lang === "en" ? "Sign In with WhatsApp / Email" : "Masuk dengan Nomor Telepon"}
+                  {lang === "en" ? "Sign In to Account" : "Masuk ke Akun"}
                 </button>
               </form>
             ) : (
@@ -1019,17 +1307,27 @@ export function NataMemberAuthPanel({
                   <label htmlFor={`nata-reg-pw-${variant}`} className="block text-xs font-semibold text-[var(--nata-text)]">
                     {lang === "en" ? "Password (min. 8 chars)" : "Kata Sandi (min. 8 karakter)"}
                   </label>
-                  <input
-                    id={`nata-reg-pw-${variant}`}
-                    type="password"
-                    required
-                    minLength={8}
-                    autoComplete="new-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Buat kata sandi aman"
-                    className="nata-input mt-1.5"
-                  />
+                  <div className="relative mt-1.5">
+                    <input
+                      id={`nata-reg-pw-${variant}`}
+                      type={showPassword ? "text" : "password"}
+                      required
+                      minLength={8}
+                      autoComplete="new-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Buat kata sandi aman"
+                      className="nata-input !pr-11"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
+                      className="absolute right-0.5 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-lg text-[var(--nata-muted)] hover:text-[var(--nata-text)]"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
                 </div>
                 <button type="submit" disabled={loading} className="nata-btn-primary w-full">
                   {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <User className="h-4 w-4" />}
@@ -1058,8 +1356,10 @@ export function NataMemberAuthPanel({
 
 interface NataMemberModalProps {
   open: boolean;
+  initialTab?: NataMemberTabKey;
   onClose: () => void;
   brandName: string;
+  whatsappCs?: string;
   lang: NataLang;
   member: NataMemberSessionUser | null;
   recentOrders: NataGuestOrderView[];
@@ -1069,8 +1369,10 @@ interface NataMemberModalProps {
 /** Pop-Up Login & Benefit Member khusus mode Desktop (>=1024px). */
 export function NataMemberModal({
   open,
+  initialTab = "orders",
   onClose,
   brandName,
+  whatsappCs,
   lang,
   member,
   recentOrders,
@@ -1122,15 +1424,17 @@ export function NataMemberModal({
   return (
     <dialog
       ref={ref}
-      className="nata-dialog nata-dialog-wide overflow-hidden"
+      className="nata-dialog nata-dialog-wide nata-thin-scroll"
       aria-labelledby="nata-member-modal-heading"
       {...({ closedby: "any" } as Record<string, string>)}
     >
       <NataMemberAuthPanel
         variant="modal"
         active={open}
+        initialTab={initialTab}
         onClose={onClose}
         brandName={brandName}
+        whatsappCs={whatsappCs}
         lang={lang}
         member={member}
         recentOrders={recentOrders}

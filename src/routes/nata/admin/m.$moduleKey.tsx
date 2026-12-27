@@ -51,6 +51,12 @@ import {
 } from "@/components/natagamestore/admin/modules/domain-system-views";
 
 export const Route = createFileRoute("/nata/admin/m/$moduleKey")({
+  head: () => ({
+    meta: [
+      { title: "Panel Admin | NataGamestore" },
+      { name: "robots", content: "noindex, nofollow, noarchive" },
+    ],
+  }),
   component: NataAdminDynamicModulePage,
 });
 

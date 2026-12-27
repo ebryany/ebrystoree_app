@@ -7,11 +7,14 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
   combineGameTarget,
+  computeNataTieredAdminFee,
   isValidIndonesianWhatsapp,
   maskWhatsappNumber,
   normalizeWhatsappNumber,
+  sanitizeNataProviderMessage,
   type NataArticleItem,
   type NataBannerItem,
+  type NataFeeTierPublic,
   type NataFlashSaleItem,
   type NataGameItem,
   type NataGuestOrderView,
@@ -101,7 +104,9 @@ function toGuestOrderView(row: any): NataGuestOrderView {
     qr_payload: typeof row.qr_payload === "string" ? row.qr_payload : null,
     payment_issuer: typeof row.payment_issuer === "string" ? row.payment_issuer : null,
     provider_sn: typeof row.provider_sn === "string" && row.provider_sn.trim() ? row.provider_sn : null,
-    provider_message: typeof row.provider_message === "string" ? row.provider_message : null,
+    provider_message: sanitizeNataProviderMessage(
+      typeof row.provider_message === "string" ? row.provider_message : null,
+    ),
     paid_at: typeof row.paid_at === "string" ? row.paid_at : null,
     completed_at: typeof row.completed_at === "string" ? row.completed_at : null,
     expired_at: String(row.expired_at),
@@ -133,6 +138,7 @@ export const getNataStorefrontHome = createServerFn({ method: "GET" }).handler(a
 
   const [
     brand,
+    quickCfgRes,
     bannersRes,
     gamesRes,
     flashRes,
@@ -143,6 +149,12 @@ export const getNataStorefrontHome = createServerFn({ method: "GET" }).handler(a
     qrisCfg,
   ] = await Promise.all([
     loadNataBrandSettingsServer(),
+    sb
+      .from("nata_brand_settings")
+      .select("quick_topup_config")
+      .eq("singleton", true)
+      .maybeSingle()
+      .then((r: any) => r, () => ({ data: null })),
     sb.from("nata_banners").select("*").eq("is_active", true).order("sort_order", { ascending: true }),
     sb
       .from("nata_games")
@@ -214,10 +226,12 @@ export const getNataStorefrontHome = createServerFn({ method: "GET" }).handler(a
   const games: NataGameItem[] = filteredGames.map((game: NataGameItem) => {
     const matched = matchSkusForGame(game, catalog.items);
     matchedBySlug.set(game.slug, matched);
+    const readyMatched = matched.filter((s) => s.availability === "ready");
+    const pricePool = readyMatched.length > 0 ? readyMatched : matched;
     const minPrice =
-      matched.length > 0
+      pricePool.length > 0
         ? Math.min(
-            ...matched.map((s) => (s.flash_sale ? s.flash_sale.promo_price_idr : s.selling_price_idr)),
+            ...pricePool.map((s) => (s.flash_sale ? s.flash_sale.promo_price_idr : s.selling_price_idr)),
           )
         : null;
     const hydrated: NataGameItem = { ...game, sku_count: matched.length, min_price_idr: minPrice };
@@ -225,17 +239,31 @@ export const getNataStorefrontHome = createServerFn({ method: "GET" }).handler(a
     return hydrated;
   });
 
-  // Widget TOP UP KILAT: prioritaskan 6 game/layanan unggulan beserta daftar nominal nyata
-  const quickTopupPriority = [
-    "roblox",
-    "free-fire",
-    "mlbb",
-    "magic-chess-gogo",
-    "garena-shell",
-    "pubg-mobile",
-    "pulsa",
-    "token-pln",
-  ];
+  // Widget TOP UP KILAT: ikuti konfigurasi Modul #28 (`quick_topup_config`) dengan prioritas game terlaris
+  const savedQuickCfg =
+    quickCfgRes?.data?.quick_topup_config && typeof quickCfgRes.data.quick_topup_config === "object"
+      ? (quickCfgRes.data.quick_topup_config as { selectedSlugs?: unknown; maxNominals?: unknown })
+      : null;
+  const savedSlugs = Array.isArray(savedQuickCfg?.selectedSlugs)
+    ? savedQuickCfg.selectedSlugs.map((s) => String(s).trim()).filter(Boolean)
+    : [];
+  const quickMaxNominals = Math.max(
+    3,
+    Math.min(10, Number(savedQuickCfg?.maxNominals ?? 10) || 10),
+  );
+  const quickTopupPriority =
+    savedSlugs.length > 0
+      ? savedSlugs
+      : [
+          "mlbb",
+          "free-fire",
+          "pubg-mobile",
+          "valorant",
+          "roblox",
+          "token-pln",
+          "pulsa",
+          "garena-shell",
+        ];
   const orderedForQuick = [
     ...quickTopupPriority
       .map((slug) => gameBySlug.get(slug))
@@ -243,7 +271,19 @@ export const getNataStorefrontHome = createServerFn({ method: "GET" }).handler(a
     ...games.filter((g) => !quickTopupPriority.includes(g.slug)),
   ];
   const quickTopupGames: NataQuickTopupGame[] = orderedForQuick.slice(0, 6).map((game) => {
-    const skus = (matchedBySlug.get(game.slug) ?? []).slice(0, 10).map((s) => ({
+    const rawMatched = matchedBySlug.get(game.slug) ?? [];
+    const readyOnly = rawMatched.filter((s) => s.availability === "ready");
+    const pool = readyOnly.length > 0 ? readyOnly : rawMatched;
+    const popularFirst = pool.filter((s) => {
+      const price = s.flash_sale ? s.flash_sale.promo_price_idr : s.selling_price_idr;
+      return price >= 5000 || s.sub_group === "Membership & Pass";
+    });
+    const sorted = [...(popularFirst.length >= 4 ? popularFirst : pool)].sort((a, b) => {
+      const pa = a.flash_sale ? a.flash_sale.promo_price_idr : a.selling_price_idr;
+      const pb = b.flash_sale ? b.flash_sale.promo_price_idr : b.selling_price_idr;
+      return pa - pb;
+    });
+    const skus = sorted.slice(0, quickMaxNominals).map((s) => ({
       buyer_sku_code: s.buyer_sku_code,
       display_name: s.display_name,
       sub_group: s.sub_group,
@@ -278,33 +318,41 @@ export const getNataStorefrontHome = createServerFn({ method: "GET" }).handler(a
       is_active: true,
     }));
 
-  // Kumpulan Promo Fest (berlangsung & akan datang) + fallback paket hemat nyata dari katalog
-  const promoDeals: NataPromoDealItem[] = (flashRes.data ?? []).map((f: any) => {
-    const promo = Number(f.promo_price_idr);
-    const orig = Math.max(promo, Number(f.original_price_idr));
-    const discPct = orig > promo ? Math.round(((orig - promo) / orig) * 100) : 0;
-    return {
-      id: String(f.id),
-      buyer_sku_code: String(f.buyer_sku_code),
-      game_slug: String(f.game_slug),
-      game_name: gameBySlug.get(String(f.game_slug))?.name ?? String(f.game_slug),
-      title: String(f.title),
-      promo_price_idr: promo,
-      original_price_idr: orig,
-      discount_pct: discPct,
-      points_bonus: Math.max(10, Math.floor(promo / 100)),
-      quota_total: Number(f.quota_total),
-      quota_used: Number(f.quota_used),
-      ends_at: String(f.ends_at),
-      is_upcoming: Date.parse(String(f.starts_at)) > nowMs,
-    };
-  });
+  // Kumpulan Promo Fest: hanya flash sale yang kuotanya masih tersedia + fallback paket terlaris nyata
+  const promoDeals: NataPromoDealItem[] = (flashRes.data ?? [])
+    .filter((f: any) => Number(f.quota_used) < Number(f.quota_total))
+    .map((f: any) => {
+      const promo = Number(f.promo_price_idr);
+      const orig = Math.max(promo, Number(f.original_price_idr));
+      const discPct = orig > promo ? Math.round(((orig - promo) / orig) * 100) : 0;
+      return {
+        id: String(f.id),
+        buyer_sku_code: String(f.buyer_sku_code),
+        game_slug: String(f.game_slug),
+        game_name: gameBySlug.get(String(f.game_slug))?.name ?? String(f.game_slug),
+        title: String(f.title),
+        promo_price_idr: promo,
+        original_price_idr: orig,
+        discount_pct: discPct,
+        points_bonus: Math.max(10, Math.floor(promo / 100)),
+        quota_total: Number(f.quota_total),
+        quota_used: Number(f.quota_used),
+        ends_at: String(f.ends_at),
+        is_upcoming: Date.parse(String(f.starts_at)) > nowMs,
+      };
+    });
 
   if (promoDeals.length === 0) {
-    // Tampilkan paket pilihan nyata dari katalog aktif bila admin belum menjadwalkan flash sale
     for (const g of games.filter((x) => x.is_popular)) {
-      const skus = (matchedBySlug.get(g.slug) ?? []).filter((s) => s.availability === "ready").slice(0, 2);
-      for (const s of skus) {
+      const ready = (matchedBySlug.get(g.slug) ?? []).filter((s) => s.availability === "ready");
+      const curated = ready.filter(
+        (s) =>
+          s.sub_group === "Membership & Pass" ||
+          (s.strike_price_idr && s.strike_price_idr > s.selling_price_idr) ||
+          s.selling_price_idr >= 10_000,
+      );
+      const pick = (curated.length > 0 ? curated : ready).slice(0, 2);
+      for (const s of pick) {
         const orig = s.strike_price_idr && s.strike_price_idr > s.selling_price_idr ? s.strike_price_idr : s.selling_price_idr;
         promoDeals.push({
           id: `featured-${s.buyer_sku_code}`,
@@ -415,11 +463,17 @@ export const getNataGameDetail = createServerFn({ method: "GET" })
     ]);
     const sb = supabaseAdmin as any;
 
-    const [brand, gameRes, catalog, qrisCfg] = await Promise.all([
+    const [brand, gameRes, catalog, qrisCfg, feeTiersRes] = await Promise.all([
       loadNataBrandSettingsServer(),
       sb.from("nata_games").select("*").eq("slug", data.slug).eq("is_active", true).maybeSingle(),
       loadNataResolvedCatalog(),
       loadNataQrisConfig(),
+      sb
+        .from("nata_fee_tiers")
+        .select("min_amount_idr, max_amount_idr, fee_flat_idr, fee_percent")
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true })
+        .then((r: any) => r, () => ({ data: [] })),
     ]);
 
     if (!gameRes.data) {
@@ -428,6 +482,12 @@ export const getNataGameDetail = createServerFn({ method: "GET" })
 
     const game = mapGameRow(gameRes.data);
     const matched = matchSkusForGame(game, catalog.items).map(toPublicSku);
+    const feeTiers: NataFeeTierPublic[] = (feeTiersRes?.data ?? []).map((t: any) => ({
+      min_amount_idr: Number(t.min_amount_idr ?? 0),
+      max_amount_idr: Number(t.max_amount_idr ?? 0),
+      fee_flat_idr: Number(t.fee_flat_idr ?? 0),
+      fee_percent: Number(t.fee_percent ?? 0),
+    }));
 
     return {
       found: true as const,
@@ -442,6 +502,7 @@ export const getNataGameDetail = createServerFn({ method: "GET" })
       qrisMaxAmount: qrisCfg?.maxAmountIdr ?? 500_000,
       qrisAdminFeeFlat: qrisCfg?.adminFeeFlatIdr ?? 0,
       qrisAdminFeePercent: qrisCfg?.adminFeePercent ?? 0,
+      feeTiers,
     };
   });
 
@@ -613,7 +674,12 @@ export const createNataGuestOrder = createServerFn({ method: "POST" })
       };
     }
 
-    if (data.turnstileToken) {
+    const enforceTurnstile =
+      process.env.NATA_ENFORCE_TURNSTILE === "true" && Boolean(process.env.TURNSTILE_SECRET_KEY?.trim());
+    if (enforceTurnstile || data.turnstileToken) {
+      if (!data.turnstileToken) {
+        return { ok: false as const, error: "Verifikasi keamanan anti-bot wajib diselesaikan sebelum melanjutkan." };
+      }
       const ts = await verifyTurnstileToken({
         token: data.turnstileToken,
         expectedAction: "login",
@@ -632,11 +698,12 @@ export const createNataGuestOrder = createServerFn({ method: "POST" })
     }
     const cleanWa = normalizeWhatsappNumber(data.whatsapp);
 
-    const [brand, gameRes, catalog, qrisCfg] = await Promise.all([
+    const [brand, gameRes, catalog, qrisCfg, dfzCfg] = await Promise.all([
       loadNataBrandSettingsServer(),
       sb.from("nata_games").select("*").eq("slug", data.gameSlug).eq("is_active", true).maybeSingle(),
       loadNataResolvedCatalog(),
       loadNataQrisConfig(),
+      import("./digiflazz.server").then((m) => m.loadNataDigiflazzConfig()),
     ]);
 
     if (brand.maintenance_mode) {
@@ -659,6 +726,7 @@ export const createNataGuestOrder = createServerFn({ method: "POST" })
         .select("id")
         .eq("rule_type", "blacklist")
         .eq("is_active", true)
+        .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
         .in("target_value", [cleanWa, target.combined, data.userId.trim(), ip].filter(Boolean))
         .limit(1);
       if (Array.isArray(blRows) && blRows.length > 0) {
@@ -699,6 +767,40 @@ export const createNataGuestOrder = createServerFn({ method: "POST" })
       };
     }
 
+    // Non-Multi Guard (cegah Digiflazz RC 63 "Tidak support transaksi multi" di hari WIB yang sama)
+    if (!sku.multi && dfzCfg.enforceNonMultiGuard) {
+      const wibNow = new Date(Date.now() + 7 * 3600_000);
+      const wibStartUtc = new Date(
+        Date.UTC(wibNow.getUTCFullYear(), wibNow.getUTCMonth(), wibNow.getUTCDate()) - 7 * 3600_000,
+      ).toISOString();
+      const { data: dupRows } = await sb
+        .from("nata_orders")
+        .select("id, invoice_number, payment_status, fulfillment_status, expired_at")
+        .eq("buyer_sku_code", sku.buyer_sku_code)
+        .eq("target_combined", target.combined)
+        .gte("created_at", wibStartUtc)
+        .in("payment_status", ["paid", "waiting_payment"])
+        .limit(5);
+
+      const hasBlockingDup = (dupRows ?? []).some((r: any) => {
+        if (r.payment_status === "paid" && r.fulfillment_status !== "failed" && r.fulfillment_status !== "refunded") {
+          return true;
+        }
+        if (r.payment_status === "waiting_payment" && Date.parse(String(r.expired_at ?? "")) > Date.now()) {
+          return true;
+        }
+        return false;
+      });
+
+      if (hasBlockingDup) {
+        return {
+          ok: false as const,
+          error:
+            "Produk ini hanya mendukung 1 transaksi per hari untuk nomor/ID tujuan yang sama (aturan anti-gagal multi supplier). Pilih nominal lain atau coba lagi besok.",
+        };
+      }
+    }
+
     if (!payWithBalance && !isNataQrisReady(qrisCfg)) {
       return {
         ok: false as const,
@@ -706,11 +808,87 @@ export const createNataGuestOrder = createServerFn({ method: "POST" })
       };
     }
 
-    // Cek cepat saldo sebelum mengklaim kuota flash sale / voucher agar kuota tidak terbuang sia-sia
+    // Idempotency lookup SEBELUM klaim kuota promo / debit saldo / buat QRIS (anti order ganda + anti-IDOR replay)
+    const { data: existingIdem } = await sb
+      .from("nata_orders")
+      .select("*")
+      .eq("idempotency_key", data.idempotencyKey)
+      .maybeSingle();
+    if (existingIdem) {
+      const sameOwner =
+        String(existingIdem.game_slug) === data.gameSlug &&
+        String(existingIdem.buyer_sku_code) === data.buyerSkuCode &&
+        String(existingIdem.target_combined) === target.combined &&
+        String(existingIdem.guest_whatsapp) === cleanWa &&
+        (existingIdem.member_id ? String(existingIdem.member_id) : null) === (currentMember?.id ?? null);
+      if (sameOwner) {
+        return {
+          ok: true as const,
+          invoiceNumber: String(existingIdem.invoice_number),
+          guestToken: "",
+          order: toGuestOrderView(existingIdem),
+        };
+      }
+      return {
+        ok: false as const,
+        error: "Permintaan ini sudah pernah diproses. Muat ulang halaman untuk transaksi baru.",
+      };
+    }
+
+    // Anti-DoS Pool Kode Unik QRIS (1-999): batasi maks 3 tagihan QRIS unpaid aktif per IP atau WhatsApp
+    if (!payWithBalance) {
+      const nowIsoCheck = new Date().toISOString();
+      const [ipActiveRes, waActiveRes] = await Promise.all([
+        ip && ip !== "unknown"
+          ? sb
+              .from("nata_orders")
+              .select("id", { count: "exact", head: true })
+              .eq("payment_status", "waiting_payment")
+              .eq("client_ip", ip)
+              .gt("expired_at", nowIsoCheck)
+          : Promise.resolve({ count: 0 }),
+        sb
+          .from("nata_orders")
+          .select("id", { count: "exact", head: true })
+          .eq("payment_status", "waiting_payment")
+          .eq("guest_whatsapp", cleanWa)
+          .gt("expired_at", nowIsoCheck),
+      ]);
+      if (Number(ipActiveRes?.count ?? 0) >= 3 || Number(waActiveRes?.count ?? 0) >= 3) {
+        return {
+          ok: false as const,
+          error:
+            "Anda masih memiliki 3 tagihan QRIS aktif yang belum dibayar. Selesaikan salah satu transaksi atau tunggu hingga kedaluwarsa.",
+        };
+      }
+    }
+
+    // Muat fee tiers sekali agar pratinjau pra-klaim & perhitungan final 100% identik
+    const feeTiersRes = await sb
+      .from("nata_fee_tiers")
+      .select("min_amount_idr, max_amount_idr, fee_flat_idr, fee_percent")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true })
+      .then((r: any) => r, () => ({ data: [] }));
+    const activeFeeTiers: NataFeeTierPublic[] = (feeTiersRes?.data ?? []).map((t: any) => ({
+      min_amount_idr: Number(t.min_amount_idr ?? 0),
+      max_amount_idr: Number(t.max_amount_idr ?? 0),
+      fee_flat_idr: Number(t.fee_flat_idr ?? 0),
+      fee_percent: Number(t.fee_percent ?? 0),
+    }));
+
+    // Cek kecukupan saldo & batas min/max QRIS SEBELUM mengklaim kuota flash sale / voucher
     const estimatedInitialPrice =
       sku.flash_sale && sku.flash_sale.remaining > 0
         ? sku.flash_sale.promo_price_idr
         : sku.selling_price_idr;
+    const rawVoucher = (data.voucherCode ?? "").trim().toUpperCase();
+    if (payWithBalance && currentMember && !rawVoucher && currentMember.balanceIdr < estimatedInitialPrice) {
+      return {
+        ok: false as const,
+        error: `Saldo Anda Rp${currentMember.balanceIdr.toLocaleString("id-ID")} belum mencukupi Rp${estimatedInitialPrice.toLocaleString("id-ID")}. Silakan isi saldo terlebih dahulu atau pilih bayar QRIS.`,
+      };
+    }
     if (payWithBalance && currentMember && currentMember.balanceIdr <= 0) {
       return {
         ok: false as const,
@@ -720,6 +898,43 @@ export const createNataGuestOrder = createServerFn({ method: "POST" })
 
     let basePriceIdr = sku.selling_price_idr;
     let flashSaleId: string | null = null;
+    let discountIdr = 0;
+    let appliedVoucher: string | null = null;
+
+    // Helper rollback kuota flash sale & voucher bila pembuatan order / QRIS / debit saldo gagal
+    const rollbackClaimedPromo = async () => {
+      try {
+        if (flashSaleId) {
+          const { data: fsRow } = await sb
+            .from("nata_flash_sales")
+            .select("quota_used")
+            .eq("id", flashSaleId)
+            .maybeSingle();
+          if (fsRow && Number(fsRow.quota_used) > 0) {
+            await sb
+              .from("nata_flash_sales")
+              .update({ quota_used: Math.max(0, Number(fsRow.quota_used) - 1) })
+              .eq("id", flashSaleId);
+          }
+        }
+        if (appliedVoucher) {
+          const { data: vRow } = await sb
+            .from("nata_vouchers")
+            .select("id, quota_used")
+            .eq("code", appliedVoucher)
+            .maybeSingle();
+          if (vRow && Number(vRow.quota_used) > 0) {
+            await sb
+              .from("nata_vouchers")
+              .update({ quota_used: Math.max(0, Number(vRow.quota_used) - 1) })
+              .eq("id", vRow.id);
+          }
+        }
+      } catch {
+        // Best-effort rollback kuota promo
+      }
+    };
+
     if (sku.flash_sale && sku.flash_sale.remaining > 0) {
       const { data: fsClaim } = await sb.rpc("nata_claim_flash_sale_atomic", {
         _flash_sale_id: sku.flash_sale.id,
@@ -731,9 +946,6 @@ export const createNataGuestOrder = createServerFn({ method: "POST" })
       }
     }
 
-    let discountIdr = 0;
-    let appliedVoucher: string | null = null;
-    const rawVoucher = (data.voucherCode ?? "").trim().toUpperCase();
     if (rawVoucher) {
       const { data: vRes } = await sb.rpc("nata_redeem_voucher_atomic", {
         _voucher_code: rawVoucher,
@@ -741,6 +953,7 @@ export const createNataGuestOrder = createServerFn({ method: "POST" })
         _order_amount: basePriceIdr,
       });
       if (!vRes?.ok) {
+        await rollbackClaimedPromo();
         return {
           ok: false as const,
           error: String(vRes?.error || "Kode voucher tidak dapat digunakan."),
@@ -750,11 +963,20 @@ export const createNataGuestOrder = createServerFn({ method: "POST" })
       appliedVoucher = String(vRes.code);
     }
 
-    const subtotalAfterDiscount = Math.max(1000, basePriceIdr - discountIdr);
-    const adminFeeIdr = payWithBalance || !qrisCfg ? 0 : computeNataAdminFee(qrisCfg, subtotalAfterDiscount);
+    const subtotalAfterDiscount = Math.max(100, basePriceIdr - discountIdr);
+    const adminFeeIdr =
+      !payWithBalance && qrisCfg
+        ? computeNataTieredAdminFee(
+            subtotalAfterDiscount,
+            activeFeeTiers,
+            qrisCfg.adminFeeFlatIdr,
+            qrisCfg.adminFeePercent,
+          )
+        : 0;
     const baseTagihan = subtotalAfterDiscount + adminFeeIdr;
 
     if (payWithBalance && currentMember && currentMember.balanceIdr < baseTagihan) {
+      await rollbackClaimedPromo();
       return {
         ok: false as const,
         error: `Saldo Anda Rp${currentMember.balanceIdr.toLocaleString("id-ID")} belum mencukupi total Rp${baseTagihan.toLocaleString("id-ID")}. Silakan isi saldo terlebih dahulu.`,
@@ -762,9 +984,13 @@ export const createNataGuestOrder = createServerFn({ method: "POST" })
     }
 
     if (!payWithBalance && qrisCfg && (baseTagihan < qrisCfg.minAmountIdr || baseTagihan > qrisCfg.maxAmountIdr)) {
+      await rollbackClaimedPromo();
       return {
         ok: false as const,
-        error: `Total pembayaran harus antara Rp${qrisCfg.minAmountIdr.toLocaleString("id-ID")} dan Rp${qrisCfg.maxAmountIdr.toLocaleString("id-ID")}.`,
+        error:
+          baseTagihan < qrisCfg.minAmountIdr
+            ? `Total pembayaran QRIS minimal Rp${qrisCfg.minAmountIdr.toLocaleString("id-ID")} (produk ini Rp${baseTagihan.toLocaleString("id-ID")}). Gunakan Saldo Member untuk nominal di bawah Rp${qrisCfg.minAmountIdr.toLocaleString("id-ID")}.`
+            : `Total pembayaran QRIS maksimal Rp${qrisCfg.maxAmountIdr.toLocaleString("id-ID")}.`,
       };
     }
 
@@ -822,6 +1048,7 @@ export const createNataGuestOrder = createServerFn({ method: "POST" })
     }
 
     if (insErr || !inserted) {
+      await rollbackClaimedPromo();
       return {
         ok: false as const,
         error: "Gagal membuat pesanan baru. Muat ulang halaman lalu coba kembali.",
@@ -836,6 +1063,7 @@ export const createNataGuestOrder = createServerFn({ method: "POST" })
       });
 
       if (payErr || !payRes?.ok) {
+        await rollbackClaimedPromo();
         await sb
           .from("nata_orders")
           .update({
@@ -884,6 +1112,7 @@ export const createNataGuestOrder = createServerFn({ method: "POST" })
     });
 
     if (!issued.ok) {
+      await rollbackClaimedPromo();
       await sb
         .from("nata_orders")
         .update({ payment_status: "cancelled", admin_note: `QRIS gagal terbit: ${issued.code}` })
@@ -980,13 +1209,11 @@ export const getNataGuestInvoice = createServerFn({ method: "POST" })
       }
     }
     if (!authorized) {
+      // Zero-Trust Anti-IDOR: hanya izinkan auto-akses member pada order milik `member_id` sendiri
+      // (tidak lagi mencocokkan guest_whatsapp agar registrasi WA tanpa OTP tidak bisa mencuri SN tamu)
       const { readCurrentNataMember } = await import("./member.server");
       const currentMember = await readCurrentNataMember();
-      if (
-        currentMember &&
-        ((row.member_id && String(row.member_id) === currentMember.id) ||
-          (row.guest_whatsapp && String(row.guest_whatsapp) === currentMember.whatsapp))
-      ) {
+      if (currentMember && row.member_id && String(row.member_id) === currentMember.id) {
         authorized = true;
       }
     }
@@ -1027,7 +1254,9 @@ export const getNataGuestInvoice = createServerFn({ method: "POST" })
     if (
       data.triggerCheck &&
       currentRow.payment_status === "paid" &&
-      (currentRow.fulfillment_status === "queued" || currentRow.fulfillment_status === "pending")
+      (currentRow.fulfillment_status === "queued" ||
+        currentRow.fulfillment_status === "pending" ||
+        currentRow.fulfillment_status === "dispatching")
     ) {
       await pollNataPendingDigiflazzOrder(String(currentRow.id));
       const { data: refreshed } = await sb.from("nata_orders").select("*").eq("id", currentRow.id).maybeSingle();
@@ -1042,7 +1271,7 @@ export const getNataGuestInvoice = createServerFn({ method: "POST" })
     };
   });
 
-/** Lacak pesanan tanpa login (Nomor Invoice + 4 digit akhir WhatsApp). */
+/** Lacak pesanan tanpa login (Nomor Invoice + 4 digit akhir WhatsApp) beserta penyegaran status langsung. */
 export const trackNataGuestOrder = createServerFn({ method: "POST" })
   .validator((input: unknown) =>
     z
@@ -1054,9 +1283,16 @@ export const trackNataGuestOrder = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data }) => {
-    const [{ supabaseAdmin }, { checkNataRateLimit, getNataClientIp }] = await Promise.all([
+    const [
+      { supabaseAdmin },
+      { checkNataRateLimit, getNataClientIp },
+      { checkAndSettleNataOrderQris },
+      { dispatchNataOrderToDigiflazz, pollNataPendingDigiflazzOrder },
+    ] = await Promise.all([
       import("@/integrations/supabase/client.server"),
       import("./auth.server"),
+      import("./qris.server"),
+      import("./digiflazz.server"),
     ]);
     const sb = supabaseAdmin as any;
     const ip = getNataClientIp() ?? "anon";
@@ -1067,29 +1303,61 @@ export const trackNataGuestOrder = createServerFn({ method: "POST" })
     const inv = data.invoiceNumber.trim().toUpperCase();
     const { data: row } = await sb.from("nata_orders").select("*").eq("invoice_number", inv).maybeSingle();
 
-    if (!row) {
-      return { ok: false as const, error: "Pesanan tidak ditemukan. Periksa kembali nomor invoice." };
-    }
-
-    const wa = String(row.guest_whatsapp ?? "");
-    if (wa.length < 4 || wa.slice(-4) !== data.whatsappLast4) {
+    const wa = String(row?.guest_whatsapp ?? "");
+    // Pesan error seragam (anti invoice existence oracle)
+    if (!row || wa.length < 4 || wa.slice(-4) !== data.whatsappLast4) {
       return {
         ok: false as const,
-        error: "Kombinasi nomor invoice dan 4 digit akhir WhatsApp tidak cocok.",
+        error: "Pesanan tidak ditemukan atau 4 digit terakhir WhatsApp tidak cocok.",
       };
     }
 
-    return { ok: true as const, order: toGuestOrderView(row) };
+    let currentRow = row;
+    if (currentRow.payment_status === "waiting_payment" && currentRow.qr_reservation_id) {
+      const checkRes = await checkAndSettleNataOrderQris({
+        orderId: String(currentRow.id),
+        reservationId: String(currentRow.qr_reservation_id),
+        payableAmountIdr: Number(currentRow.payable_amount_idr),
+        createdAtIso: String(currentRow.created_at),
+      });
+      if (checkRes.paid) {
+        await dispatchNataOrderToDigiflazz(String(currentRow.id));
+      } else if (Date.parse(String(currentRow.expired_at)) <= Date.now()) {
+        await sb
+          .from("nata_orders")
+          .update({ payment_status: "expired", updated_at: new Date().toISOString() })
+          .eq("id", currentRow.id)
+          .eq("payment_status", "waiting_payment");
+      }
+      const { data: refreshed } = await sb.from("nata_orders").select("*").eq("id", currentRow.id).maybeSingle();
+      if (refreshed) currentRow = refreshed;
+    }
+
+    if (
+      currentRow.payment_status === "paid" &&
+      (currentRow.fulfillment_status === "queued" ||
+        currentRow.fulfillment_status === "pending" ||
+        currentRow.fulfillment_status === "dispatching")
+    ) {
+      await pollNataPendingDigiflazzOrder(String(currentRow.id));
+      const { data: refreshed } = await sb.from("nata_orders").select("*").eq("id", currentRow.id).maybeSingle();
+      if (refreshed) currentRow = refreshed;
+    }
+
+    return { ok: true as const, order: toGuestOrderView(currentRow) };
   });
 
 /** Daftar harga publik real-time untuk halaman `/daftar-harga`. */
 export const listNataPublicPriceList = createServerFn({ method: "GET" }).handler(async () => {
-  const [{ supabaseAdmin }, { loadNataBrandSettingsServer }, { loadNataResolvedCatalog }] =
-    await Promise.all([
-      import("@/integrations/supabase/client.server"),
-      import("./brand.server"),
-      import("./digiflazz.server"),
-    ]);
+  const [
+    { supabaseAdmin },
+    { loadNataBrandSettingsServer },
+    { loadNataResolvedCatalog, matchSkusForGame },
+  ] = await Promise.all([
+    import("@/integrations/supabase/client.server"),
+    import("./brand.server"),
+    import("./digiflazz.server"),
+  ]);
   const sb = supabaseAdmin as any;
 
   const [brand, gamesRes, catalog] = await Promise.all([
@@ -1098,13 +1366,30 @@ export const listNataPublicPriceList = createServerFn({ method: "GET" }).handler
     loadNataResolvedCatalog(),
   ]);
 
-  const games = (gamesRes.data ?? []).map(mapGameRow);
+  const games: NataGameItem[] = (gamesRes.data ?? []).map(mapGameRow);
+
+  // Petakan tiap buyer_sku_code ke slug halaman top-up spesifik agar tombol "Beli" langsung presisi
+  const genericSlugs = new Set(["pulsa", "paket-data", "ewallet"]);
+  const orderedGames = [
+    ...games.filter((g) => !genericSlugs.has(g.slug)),
+    ...games.filter((g) => genericSlugs.has(g.slug)),
+  ];
+  const skuToGameSlug = new Map<string, string>();
+  for (const g of orderedGames) {
+    for (const matched of matchSkusForGame(g, catalog.items)) {
+      if (!skuToGameSlug.has(matched.buyer_sku_code)) {
+        skuToGameSlug.set(matched.buyer_sku_code, g.slug);
+      }
+    }
+  }
+
   const rows = catalog.items.map((sku) => ({
     buyer_sku_code: sku.buyer_sku_code,
     display_name: sku.display_name,
     brand: sku.brand,
     category: sku.category,
     sub_group: sku.sub_group,
+    game_slug: skuToGameSlug.get(sku.buyer_sku_code) ?? null,
     selling_price_idr: sku.flash_sale ? sku.flash_sale.promo_price_idr : sku.selling_price_idr,
     availability: sku.availability,
     start_cut_off: sku.start_cut_off,
@@ -1169,7 +1454,7 @@ export const registerNataTournamentTeam = createServerFn({ method: "POST" })
     };
   });
 
-/** Status login Member NataGamestore + riwayat transaksi berdasarkan nomor WA terverifikasi. */
+/** Status login Member NataGamestore + riwayat transaksi terisolasi milik `member_id` sendiri (anti-IDOR). */
 export const getNataMemberState = createServerFn({ method: "GET" }).handler(async () => {
   const [{ supabaseAdmin }, { readCurrentNataMember }] = await Promise.all([
     import("@/integrations/supabase/client.server"),
@@ -1182,9 +1467,9 @@ export const getNataMemberState = createServerFn({ method: "GET" }).handler(asyn
   const { data: rows } = await (supabaseAdmin as any)
     .from("nata_orders")
     .select("*")
-    .eq("guest_whatsapp", member.whatsapp)
+    .eq("member_id", member.id)
     .order("created_at", { ascending: false })
-    .limit(10);
+    .limit(25);
 
   return {
     authenticated: true as const,
@@ -1213,8 +1498,12 @@ export const registerNataMemberFn = createServerFn({ method: "POST" })
       import("./member.server"),
     ]);
     const ip = auth.getNataClientIp() ?? "anon";
-    if (!(await auth.checkNataRateLimit("member.register", ip, 6, 300))) {
-      return { ok: false as const, error: "Terlalu banyak percobaan pendaftaran. Tunggu 5 menit." };
+    const [allowedShort, allowedDaily] = await Promise.all([
+      auth.checkNataRateLimit("member.register", ip, 4, 600),
+      auth.checkNataRateLimit("member.register.day", ip, 10, 86_400),
+    ]);
+    if (!allowedShort || !allowedDaily) {
+      return { ok: false as const, error: "Terlalu banyak percobaan pendaftaran. Coba lagi nanti." };
     }
     if (!isValidIndonesianWhatsapp(data.whatsapp)) {
       return { ok: false as const, error: "Masukkan nomor WhatsApp Indonesia valid diawali 08." };
@@ -1236,7 +1525,10 @@ export const registerNataMemberFn = createServerFn({ method: "POST" })
       .single();
 
     if (error || !created) {
-      return { ok: false as const, error: "Nomor WhatsApp atau email sudah terdaftar. Silakan masuk." };
+      return {
+        ok: false as const,
+        error: "Pendaftaran tidak dapat dilanjutkan. Jika nomor WhatsApp atau email sudah terdaftar, silakan langsung masuk.",
+      };
     }
 
     await memberMod.createNataMemberSession(String(created.id));
@@ -1273,7 +1565,11 @@ export const loginNataMemberFn = createServerFn({ method: "POST" })
     ]);
     const ip = auth.getNataClientIp() ?? "anon";
     const idClean = data.identifier.trim();
-    if (!(await auth.checkNataRateLimit("member.login", `${ip}:${idClean.toLowerCase()}`, 8, 300))) {
+    const [allowedPair, allowedIp] = await Promise.all([
+      auth.checkNataRateLimit("member.login", `${ip}:${idClean.toLowerCase()}`, 8, 300),
+      auth.checkNataRateLimit("member.login.ip", ip, 20, 300),
+    ]);
+    if (!allowedPair || !allowedIp) {
       return { ok: false as const, error: "Terlalu banyak percobaan masuk. Tunggu 5 menit." };
     }
 
@@ -1297,7 +1593,12 @@ export const loginNataMemberFn = createServerFn({ method: "POST" })
       row = retry.data;
     }
 
-    if (!row || !row.is_active || !memberMod.verifyNataPassword(data.password, String(row.password_hash))) {
+    // Selalu eksekusi scrypt untuk mencegah timing side-channel enumerasi nomor WA/email
+    const passwordOk = memberMod.verifyNataPassword(
+      data.password,
+      row?.password_hash ? String(row.password_hash) : auth.DUMMY_NATA_SCRYPT_HASH,
+    );
+    if (!row || !row.is_active || !passwordOk) {
       return { ok: false as const, error: "Nomor WhatsApp / email atau kata sandi salah." };
     }
 
@@ -1459,6 +1760,21 @@ export const createNataMemberTopupFn = createServerFn({ method: "POST" })
       return { ok: false as const, error: "Pembayaran QRIS NataGamestore belum aktif. Hubungi CS WhatsApp." };
     }
 
+    // Anti-DoS Pool Kode Unik QRIS: batasi maks 2 tagihan isi saldo pending aktif per member
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { count: activeTopupCount } = await (supabaseAdmin as any)
+      .from("nata_member_topups")
+      .select("id", { count: "exact", head: true })
+      .eq("member_id", member.id)
+      .eq("status", "pending")
+      .gt("expires_at", new Date().toISOString());
+    if (Number(activeTopupCount ?? 0) >= 2) {
+      return {
+        ok: false as const,
+        error: "Anda masih memiliki 2 tagihan isi saldo aktif yang belum dibayar. Selesaikan dulu atau tunggu kedaluwarsa.",
+      };
+    }
+
     const now = new Date();
     const topupNumber = `NTUP-${String(now.getUTCFullYear()).slice(-2)}${String(now.getUTCMonth() + 1).padStart(2, "0")}${String(now.getUTCDate()).padStart(2, "0")}-${randomBytes(3).toString("hex").toUpperCase()}`;
 
@@ -1556,6 +1872,15 @@ export const checkNataMemberTopupStatusFn = createServerFn({ method: "POST" })
         status = "paid";
         if (typeof checkRes.balanceAfterIdr === "number") {
           balanceIdr = checkRes.balanceAfterIdr;
+        } else {
+          const { data: freshMem } = await sb
+            .from("nata_members")
+            .select("balance_idr")
+            .eq("id", member.id)
+            .maybeSingle();
+          if (freshMem?.balance_idr != null) {
+            balanceIdr = Number(freshMem.balance_idr);
+          }
         }
       } else if (expired) {
         await sb
@@ -1565,6 +1890,15 @@ export const checkNataMemberTopupStatusFn = createServerFn({ method: "POST" })
           .eq("status", "pending");
         status = "expired";
       }
+    } else if (paid) {
+      const { data: freshMem } = await sb
+        .from("nata_members")
+        .select("balance_idr")
+        .eq("id", member.id)
+        .maybeSingle();
+      if (freshMem?.balance_idr != null) {
+        balanceIdr = Number(freshMem.balance_idr);
+      }
     }
 
     return {
@@ -1572,6 +1906,132 @@ export const checkNataMemberTopupStatusFn = createServerFn({ method: "POST" })
       paid,
       status,
       balanceIdr,
+    };
+  });
+
+/** Katalog hadiah tukar Nata Poin & riwayat klaim milik member aktif (anti-IDOR). */
+export const listNataMemberRewardsFn = createServerFn({ method: "GET" }).handler(async () => {
+  const [{ supabaseAdmin }, { readCurrentNataMember }] = await Promise.all([
+    import("@/integrations/supabase/client.server"),
+    import("./member.server"),
+  ]);
+  const sb = supabaseAdmin as any;
+  const member = await readCurrentNataMember();
+
+  const [itemsRes, claimsRes] = await Promise.all([
+    sb
+      .from("nata_reward_items")
+      .select("id, title, description, points_cost, stock_remaining, is_active")
+      .eq("is_active", true)
+      .order("points_cost", { ascending: true })
+      .limit(30)
+      .then((r: any) => r, () => ({ data: [] })),
+    member
+      ? sb
+          .from("nata_reward_redemptions")
+          .select("id, item_id, points_spent, status, target_note, created_at, nata_reward_items(title)")
+          .eq("member_id", member.id)
+          .order("created_at", { ascending: false })
+          .limit(15)
+          .then((r: any) => r, () => ({ data: [] }))
+      : Promise.resolve({ data: [] }),
+  ]);
+
+  const items: Array<{
+    id: string;
+    title: string;
+    description: string;
+    pointsCost: number;
+    stockRemaining: number | null;
+  }> = (itemsRes?.data ?? []).map((it: any) => ({
+    id: String(it.id),
+    title: String(it.title),
+    description: String(it.description ?? ""),
+    pointsCost: Number(it.points_cost ?? 0),
+    stockRemaining: it.stock_remaining != null ? Number(it.stock_remaining) : null,
+  }));
+
+  const redemptions: Array<{
+    id: string;
+    rewardTitle: string;
+    pointsSpent: number;
+    status: string;
+    targetNote: string;
+    createdAt: string;
+  }> = (claimsRes?.data ?? []).map((c: any) => {
+    const joinedItem = Array.isArray(c.nata_reward_items) ? c.nata_reward_items[0] : c.nata_reward_items;
+    return {
+      id: String(c.id),
+      rewardTitle: String(joinedItem?.title ?? c.reward_title ?? "Hadiah Nata Poin"),
+      pointsSpent: Number(c.points_spent ?? 0),
+      status: String(c.status ?? "pending"),
+      targetNote: String(c.target_note ?? ""),
+      createdAt: String(c.created_at ?? ""),
+    };
+  });
+
+  return {
+    authenticated: Boolean(member),
+    points: member?.points ?? 0,
+    items,
+    redemptions,
+  };
+});
+
+/** Tukar Nata Poin dengan hadiah secara atomik FOR UPDATE (`nata_redeem_member_points_atomic`). */
+export const redeemNataMemberRewardFn = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        itemId: z.string().uuid(),
+        targetNote: z.string().trim().min(3, "Isi catatan tujuan hadiah (ID Game / nomor WA).").max(160),
+      })
+      .strict()
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const [{ supabaseAdmin }, { checkNataRateLimit, getNataClientIp }, { readCurrentNataMember }] =
+      await Promise.all([
+        import("@/integrations/supabase/client.server"),
+        import("./auth.server"),
+        import("./member.server"),
+      ]);
+
+    const member = await readCurrentNataMember();
+    if (!member) {
+      return { ok: false as const, error: "Silakan masuk ke akun member terlebih dahulu." };
+    }
+    const ip = getNataClientIp() ?? "anon";
+    if (!(await checkNataRateLimit("member.reward.redeem", `${member.id}:${ip}`, 5, 300))) {
+      return { ok: false as const, error: "Terlalu banyak permintaan tukar poin. Coba lagi nanti." };
+    }
+
+    const sb = supabaseAdmin as any;
+    const { data: rpcRows, error } = await sb.rpc("nata_redeem_member_points_atomic", {
+      p_member_id: member.id,
+      p_item_id: data.itemId,
+      p_target_note: data.targetNote,
+    });
+
+    const res = Array.isArray(rpcRows) ? rpcRows[0] : rpcRows;
+    if (error || !res?.ok) {
+      const code = String(res?.reason_code ?? "");
+      if (code === "INSUFFICIENT_POINTS") {
+        return { ok: false as const, error: "Saldo Nata Poin Anda belum mencukupi untuk hadiah ini." };
+      }
+      if (code === "OUT_OF_STOCK") {
+        return { ok: false as const, error: "Stok hadiah ini sedang habis." };
+      }
+      if (code === "ITEM_UNAVAILABLE") {
+        return { ok: false as const, error: "Hadiah ini sudah tidak tersedia." };
+      }
+      return { ok: false as const, error: "Gagal memproses penukaran poin. Coba lagi." };
+    }
+
+    return {
+      ok: true as const,
+      redemptionId: String(res.redemption_id ?? ""),
+      remainingPoints: Number(res.remaining_points ?? 0),
     };
   });
 

@@ -4,7 +4,7 @@
  *
  * Keamanan OWASP:
  * - Memakai `src/lib/openwa.server.ts` (base URL & API key hanya dari env server,
- *   redirect: "error", timeout ketat — ZERO SSRF).
+ *   redirect: "error", timeout ketat, ZERO SSRF).
  * - Sesi OpenWA terpisah khusus NataGamestore (default `natagamestore-order`).
  * - Bot Discord & Telegram tervalidasi ketat oleh `isSafeBotWebhookUrl()` (HTTPS
  *   hanya host resmi `discord.com`/`discordapp.com`/`api.telegram.org`) dan URL
@@ -36,11 +36,11 @@ export type NataWaEventKey =
 
 export const DEFAULT_NATA_WA_TEMPLATES: Record<NataWaEventKey, string> = {
   order_created:
-    "{Halo|Hai} Kak! Tagihan QRIS *{{brand_name}}* sudah dibuat.\n\nInvoice: *{{invoice_number}}*\nProduk: {{game_name}} — {{product_name}}\nTujuan: {{target}}\nTotal Pas: *{{total}}*\n\nMohon selesaikan pembayaran sebelum kedaluwarsa. Terima kasih!",
+    "{Halo|Hai} Kak! Tagihan QRIS *{{brand_name}}* sudah dibuat.\n\nInvoice: *{{invoice_number}}*\nProduk: {{game_name}} - {{product_name}}\nTujuan: {{target}}\nTotal Pas: *{{total}}*\n\nMohon selesaikan pembayaran sebelum kedaluwarsa. Terima kasih!",
   payment_received:
     "{Siap|Mantap} Kak! Pembayaran *{{total}}* untuk *{{invoice_number}}* sudah kami terima.\nPesanan {{game_name}} ({{product_name}}) sedang diproses otomatis ke {{target}}.",
   order_completed:
-    "{Berhasil|Sukses}! Top-up *{{brand_name}}* telah terkirim.\n\nInvoice: *{{invoice_number}}*\nProduk: {{game_name}} — {{product_name}}\nTujuan: {{target}}\nSN / Referensi: *{{sn}}*\n\nTerima kasih sudah top-up di {{brand_name}}!",
+    "{Berhasil|Sukses}! Top-up *{{brand_name}}* telah terkirim.\n\nInvoice: *{{invoice_number}}*\nProduk: {{game_name}} - {{product_name}}\nTujuan: {{target}}\nSN / Referensi: *{{sn}}*\n\nTerima kasih sudah top-up di {{brand_name}}!",
   order_failed:
     "Halo Kak, pesanan *{{invoice_number}}* ({{product_name}}) mengalami kendala dari penyedia layanan.\nTim CS {{brand_name}} sedang mengecek untuk kirim ulang / refund. Balas pesan ini jika butuh bantuan cepat.",
   refund_completed:
@@ -192,27 +192,124 @@ export async function sendNataWhatsAppMessage(args: {
     }
 
     await sendOpenWaText(session.id, `${digits}@c.us`, args.message);
-    await sb().from("nata_whatsapp_logs").insert({
-      event_key: args.eventKey,
-      recipient_phone_masked: masked,
-      order_invoice: args.orderInvoice ?? "",
-      status: "sent",
-      error_message: "",
-    });
+    try {
+      await sb().from("nata_whatsapp_logs").insert({
+        event_key: args.eventKey,
+        recipient_phone_masked: masked,
+        order_invoice: args.orderInvoice ?? "",
+        status: "sent",
+        error_message: "",
+      });
+    } catch {
+      // Abaikan bila tabel log gagal
+    }
     return { ok: true };
   } catch (err) {
     const safeMsg = err instanceof Error ? err.message.slice(0, 220) : "Gagal mengirim WhatsApp.";
-    await sb()
-      .from("nata_whatsapp_logs")
-      .insert({
+    try {
+      await sb().from("nata_whatsapp_logs").insert({
         event_key: args.eventKey,
         recipient_phone_masked: masked,
         order_invoice: args.orderInvoice ?? "",
         status: "failed",
         error_message: safeMsg,
-      })
-      .catch(() => {});
-    return { ok: false, error: safeMsg };
+      });
+    } catch {
+      // Abaikan bila tabel log gagal
+    }
+    return { ok: false, error: "Pengiriman WhatsApp gagal. Periksa status koneksi sesi OpenWA." };
+  }
+}
+
+/** Kirim notifikasi transaksi otomatis (WhatsApp + Email SMTP) secara non-blocking sesuai toggle admin. */
+export async function dispatchNataOrderEventNotifications(args: {
+  eventKey: "payment_received" | "order_completed" | "order_failed" | "refund_completed";
+  order: {
+    id: string;
+    invoice_number: string;
+    game_name: string;
+    product_name: string;
+    target_combined: string;
+    guest_whatsapp?: string | null;
+    guest_email?: string | null;
+    payable_amount_idr: number;
+    provider_sn?: string | null;
+  };
+}): Promise<void> {
+  if (process.env.VITEST) return;
+  try {
+    const [{ loadNataBrandSettingsServer }, emailSrv] = await Promise.all([
+      import("./brand.server"),
+      import("./email.server"),
+    ]);
+    const [brand, waCfgRes, emailCfg] = await Promise.all([
+      loadNataBrandSettingsServer(),
+      sb().from("nata_whatsapp_config").select("*").eq("singleton", true).maybeSingle(),
+      emailSrv.loadNataEmailConfigRow().catch(() => null),
+    ]);
+
+    const vars: Record<string, string> = {
+      brand_name: brand.brand_name || "NataGamestore",
+      invoice_number: String(args.order.invoice_number),
+      game_name: String(args.order.game_name || ""),
+      product_name: String(args.order.product_name || ""),
+      target: String(args.order.target_combined || ""),
+      total: `Rp${Math.round(Number(args.order.payable_amount_idr || 0)).toLocaleString("id-ID")}`,
+      sn: String(args.order.provider_sn || "-"),
+    };
+
+    const waCfg = waCfgRes?.data;
+    const waToggleMap: Record<typeof args.eventKey, boolean> = {
+      payment_received: Boolean(waCfg?.send_on_payment_received),
+      order_completed: Boolean(waCfg?.send_on_order_completed),
+      order_failed: Boolean(waCfg?.send_on_order_failed),
+      refund_completed: Boolean(waCfg?.send_on_refund_completed),
+    };
+
+    if (waCfg?.enabled && waToggleMap[args.eventKey] && args.order.guest_whatsapp) {
+      const customTpl =
+        waCfg?.templates_json && typeof waCfg.templates_json === "object"
+          ? (waCfg.templates_json as Record<string, string>)[args.eventKey]
+          : undefined;
+      const tpl = customTpl?.trim() || DEFAULT_NATA_WA_TEMPLATES[args.eventKey];
+      const msg = renderNataWaMessage({
+        template: tpl,
+        seed: `${args.order.id}:${args.eventKey}`,
+        vars,
+      });
+      await sendNataWhatsAppMessage({
+        phone: String(args.order.guest_whatsapp),
+        message: msg,
+        eventKey: args.eventKey,
+        orderInvoice: args.order.invoice_number,
+      });
+    }
+
+    const emailToggleMap: Record<typeof args.eventKey, boolean> = {
+      payment_received: Boolean(emailCfg?.notify_payment_received),
+      order_completed: Boolean(emailCfg?.notify_order_completed),
+      order_failed: Boolean(emailCfg?.notify_order_failed),
+      refund_completed: Boolean(emailCfg?.notify_refund_updated),
+    };
+
+    if (
+      emailCfg?.enabled &&
+      emailCfg?.notify_email_enabled &&
+      emailToggleMap[args.eventKey] &&
+      args.order.guest_email &&
+      String(args.order.guest_email).includes("@")
+    ) {
+      await emailSrv.sendNataSmtpEmail({
+        to: String(args.order.guest_email),
+        eventKey: args.eventKey,
+        entityId: args.order.id,
+        brandName: brand.brand_name || "NataGamestore",
+        accentColor: brand.accent_color,
+        sampleVars: vars,
+      });
+    }
+  } catch {
+    // Non-blocking: kegagalan notifikasi tidak pernah membatalkan transaksi
   }
 }
 

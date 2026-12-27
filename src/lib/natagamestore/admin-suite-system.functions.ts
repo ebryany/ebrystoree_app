@@ -32,7 +32,15 @@ export const getNataWebsiteSettingsFull = createServerFn({ method: "GET" }).hand
     import("@/integrations/supabase/client.server"),
     import("./auth.server"),
   ]);
-  await auth.requireNataPermission("settings");
+  try {
+    await auth.requireNataPermission("settings");
+  } catch (err) {
+    return {
+      ok: false as const,
+      forbidden: true as const,
+      error: err instanceof auth.NataForbiddenError ? err.message : "Sesi admin diperlukan.",
+    };
+  }
   const sb = supabaseAdmin as any;
   const { data: row } = await sb.from("nata_brand_settings").select("*").eq("singleton", true).maybeSingle();
 
@@ -343,7 +351,18 @@ export const getNataQuickTopupConfig = createServerFn({ method: "GET" }).handler
     import("@/integrations/supabase/client.server"),
     import("./auth.server"),
   ]);
-  await auth.requireNataPermission("marketing");
+  try {
+    await auth.requireNataPermission("marketing");
+  } catch (err) {
+    return {
+      ok: false as const,
+      forbidden: true as const,
+      error: err instanceof auth.NataForbiddenError ? err.message : "Izin pemasaran diperlukan.",
+      selectedSlugs: [] as string[],
+      maxNominals: 5,
+      games: [] as any[],
+    };
+  }
   const sb = supabaseAdmin as any;
   const [brandRes, gamesRes] = await Promise.all([
     sb.from("nata_brand_settings").select("quick_topup_config").eq("singleton", true).maybeSingle(),
@@ -352,6 +371,7 @@ export const getNataQuickTopupConfig = createServerFn({ method: "GET" }).handler
   const cfg = brandRes.data?.quick_topup_config ?? {};
   return {
     ok: true as const,
+    forbidden: false as const,
     selectedSlugs: Array.isArray(cfg.selectedSlugs) ? cfg.selectedSlugs : ["mlbb", "free-fire", "pubg-mobile", "garena-shell", "roblox"],
     maxNominals: Number(cfg.maxNominals ?? 5),
     games: gamesRes.data ?? [],
@@ -390,7 +410,18 @@ export const listNataAffiliates = createServerFn({ method: "GET" }).handler(asyn
     import("@/integrations/supabase/client.server"),
     import("./auth.server"),
   ]);
-  await auth.requireNataPermission("marketing");
+  try {
+    await auth.requireNataPermission("marketing");
+  } catch (err) {
+    return {
+      ok: false as const,
+      forbidden: true as const,
+      error: err instanceof auth.NataForbiddenError ? err.message : "Izin pemasaran diperlukan.",
+      migrationPending: false,
+      affiliates: [] as any[],
+      payouts: [] as any[],
+    };
+  }
   const sb = supabaseAdmin as any;
   const [affRes, payRes] = await Promise.all([
     sb.from("nata_affiliates").select("*").order("created_at", { ascending: false }).limit(100),
@@ -398,6 +429,7 @@ export const listNataAffiliates = createServerFn({ method: "GET" }).handler(asyn
   ]);
   return {
     ok: true as const,
+    forbidden: false as const,
     migrationPending: Boolean(affRes.error && isMissingRelationError(affRes.error)),
     affiliates: affRes.data ?? [],
     payouts: payRes.data ?? [],
@@ -478,9 +510,19 @@ export const listNataPopups = createServerFn({ method: "GET" }).handler(async ()
     import("@/integrations/supabase/client.server"),
     import("./auth.server"),
   ]);
-  await auth.requireNataPermission("marketing");
+  try {
+    await auth.requireNataPermission("marketing");
+  } catch (err) {
+    return {
+      ok: false as const,
+      forbidden: true as const,
+      error: err instanceof auth.NataForbiddenError ? err.message : "Izin pemasaran diperlukan.",
+      migrationPending: false,
+      items: [] as any[],
+    };
+  }
   const { data, error } = await (supabaseAdmin as any).from("nata_popups").select("*").order("created_at", { ascending: false }).limit(50);
-  return { ok: true as const, migrationPending: Boolean(error && isMissingRelationError(error)), items: data ?? [] };
+  return { ok: true as const, forbidden: false as const, migrationPending: Boolean(error && isMissingRelationError(error)), items: data ?? [] };
 });
 
 export const upsertNataPopup = createServerFn({ method: "POST" })
@@ -538,7 +580,18 @@ export const listNataRewardsSuite = createServerFn({ method: "GET" }).handler(as
     import("@/integrations/supabase/client.server"),
     import("./auth.server"),
   ]);
-  await auth.requireNataPermission("community");
+  try {
+    await auth.requireNataPermission("community");
+  } catch (err) {
+    return {
+      ok: false as const,
+      forbidden: true as const,
+      error: err instanceof auth.NataForbiddenError ? err.message : "Izin komunitas diperlukan.",
+      migrationPending: false,
+      items: [] as any[],
+      redemptions: [] as any[],
+    };
+  }
   const sb = supabaseAdmin as any;
   const [itemsRes, redRes] = await Promise.all([
     sb.from("nata_reward_items").select("*").order("sort_order", { ascending: true }),
@@ -546,6 +599,7 @@ export const listNataRewardsSuite = createServerFn({ method: "GET" }).handler(as
   ]);
   return {
     ok: true as const,
+    forbidden: false as const,
     migrationPending: Boolean(itemsRes.error && isMissingRelationError(itemsRes.error)),
     items: itemsRes.data ?? [],
     redemptions: redRes.data ?? [],
@@ -584,6 +638,39 @@ export const upsertNataRewardItem = createServerFn({ method: "POST" })
     return { ok: true as const, message: "Hadiah tukar poin ditambahkan." };
   });
 
+export const toggleNataRewardItem = createServerFn({ method: "POST" })
+  .validator((input: unknown) => z.object({ id: z.string().uuid(), isActive: z.boolean() }).strict().parse(input))
+  .handler(async ({ data }) => {
+    const [{ supabaseAdmin }, auth] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("./auth.server"),
+    ]);
+    const admin = await auth.requireNataPermission("community");
+    const { error } = await (supabaseAdmin as any)
+      .from("nata_reward_items")
+      .update({ is_active: data.isActive, updated_at: new Date().toISOString() })
+      .eq("id", data.id);
+    if (error) return { ok: false as const, error: "Gagal mengubah status hadiah." };
+    await auth.writeNataAuditLog({ admin, action: "nata.reward_item.toggle", entityType: "nata_reward_items", entityId: data.id, afterData: { isActive: data.isActive } });
+    return { ok: true as const, message: data.isActive ? "Hadiah diaktifkan." : "Hadiah dinonaktifkan." };
+  });
+
+export const deleteNataRewardItem = createServerFn({ method: "POST" })
+  .validator((input: unknown) => z.object({ id: z.string().uuid() }).strict().parse(input))
+  .handler(async ({ data }) => {
+    const [{ supabaseAdmin }, auth] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("./auth.server"),
+    ]);
+    const admin = await auth.requireNataPermission("community");
+    const { error } = await (supabaseAdmin as any).from("nata_reward_items").delete().eq("id", data.id);
+    if (error) {
+      return { ok: false as const, error: "Hadiah sudah pernah ditukar member; nonaktifkan saja agar riwayat tetap utuh." };
+    }
+    await auth.writeNataAuditLog({ admin, action: "nata.reward_item.delete", entityType: "nata_reward_items", entityId: data.id });
+    return { ok: true as const, message: "Hadiah dihapus dari katalog." };
+  });
+
 export const updateNataRedemptionStatus = createServerFn({ method: "POST" })
   .validator((input: unknown) =>
     z
@@ -601,7 +688,10 @@ export const updateNataRedemptionStatus = createServerFn({ method: "POST" })
       import("./auth.server"),
     ]);
     const admin = await auth.requireNataPermission("community");
-    await (supabaseAdmin as any)
+    const sb = supabaseAdmin as any;
+
+    // Transisi atomik dari pending saja agar klik ganda tidak mengembalikan poin 2 kali
+    const { data: updated, error: updErr } = await sb
       .from("nata_reward_redemptions")
       .update({
         status: data.status,
@@ -609,9 +699,70 @@ export const updateNataRedemptionStatus = createServerFn({ method: "POST" })
         processed_by_admin_id: admin.id,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", data.id);
-    await auth.writeNataAuditLog({ admin, action: `nata.reward_redemption.${data.status}`, entityType: "nata_reward_redemptions", entityId: data.id });
-    return { ok: true as const };
+      .eq("id", data.id)
+      .eq("status", "pending")
+      .select("id, member_id, reward_item_id, points_spent")
+      .maybeSingle();
+
+    if (updErr) {
+      return { ok: false as const, error: "Gagal memperbarui status penukaran poin." };
+    }
+    if (!updated) {
+      return { ok: false as const, error: "Penukaran ini sudah diproses sebelumnya atau tidak ditemukan." };
+    }
+
+    let pointsRefunded = 0;
+    if (data.status === "rejected") {
+      const spent = Math.max(0, Number(updated.points_spent ?? 0));
+      if (spent > 0 && updated.member_id) {
+        const { data: memberRow } = await sb
+          .from("nata_members")
+          .select("points")
+          .eq("id", updated.member_id)
+          .maybeSingle();
+        if (memberRow) {
+          await sb
+            .from("nata_members")
+            .update({
+              points: Math.max(0, Number(memberRow.points ?? 0)) + spent,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", updated.member_id);
+          pointsRefunded = spent;
+        }
+      }
+      if (updated.reward_item_id) {
+        const { data: itemRow } = await sb
+          .from("nata_reward_items")
+          .select("stock_remaining")
+          .eq("id", updated.reward_item_id)
+          .maybeSingle();
+        if (itemRow && itemRow.stock_remaining !== null) {
+          await sb
+            .from("nata_reward_items")
+            .update({
+              stock_remaining: Math.max(0, Number(itemRow.stock_remaining)) + 1,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", updated.reward_item_id);
+        }
+      }
+    }
+
+    await auth.writeNataAuditLog({
+      admin,
+      action: `nata.reward_redemption.${data.status}`,
+      entityType: "nata_reward_redemptions",
+      entityId: data.id,
+      afterData: { status: data.status, pointsRefunded },
+    });
+    return {
+      ok: true as const,
+      message:
+        data.status === "rejected"
+          ? `Penukaran ditolak dan ${pointsRefunded.toLocaleString("id-ID")} poin dikembalikan ke member.`
+          : "Penukaran ditandai selesai dikirim.",
+    };
   });
 
 export const listNataTournamentRegistrations = createServerFn({ method: "GET" }).handler(async () => {
@@ -619,13 +770,36 @@ export const listNataTournamentRegistrations = createServerFn({ method: "GET" })
     import("@/integrations/supabase/client.server"),
     import("./auth.server"),
   ]);
-  await auth.requireNataPermission("community");
-  const { data } = await (supabaseAdmin as any)
-    .from("nata_tournament_registrations")
-    .select("*, nata_tournaments(title, game_name)")
-    .order("created_at", { ascending: false })
-    .limit(150);
-  return { ok: true as const, registrations: data ?? [] };
+  try {
+    await auth.requireNataPermission("community");
+  } catch (err) {
+    return {
+      ok: false as const,
+      forbidden: true as const,
+      error: err instanceof auth.NataForbiddenError ? err.message : "Izin komunitas diperlukan.",
+      registrations: [] as any[],
+      tournaments: [] as any[],
+    };
+  }
+  const sb = supabaseAdmin as any;
+  const [regRes, tourRes] = await Promise.all([
+    sb
+      .from("nata_tournament_registrations")
+      .select("*, nata_tournaments(title, game_name)")
+      .order("created_at", { ascending: false })
+      .limit(150),
+    sb
+      .from("nata_tournaments")
+      .select("id, title, game_name, prize_pool, max_teams, registered_teams, schedule_label, status, is_active")
+      .order("sort_order", { ascending: true })
+      .limit(40),
+  ]);
+  return {
+    ok: true as const,
+    forbidden: false as const,
+    registrations: regRes.data ?? [],
+    tournaments: tourRes.data ?? [],
+  };
 });
 
 export const quickUpdateNataLivescore = createServerFn({ method: "POST" })
@@ -666,7 +840,15 @@ export const getNataNotificationsHub = createServerFn({ method: "GET" }).handler
     import("./whatsapp.server"),
     import("./brand.server"),
   ]);
-  await auth.requireNataAdmin("owner");
+  try {
+    await auth.requireNataAdmin("owner");
+  } catch (err) {
+    return {
+      ok: false as const,
+      forbidden: true as const,
+      error: err instanceof auth.NataForbiddenError ? err.message : "Hanya Owner yang dapat membuka konfigurasi notifikasi.",
+    };
+  }
   const sb = supabaseAdmin as any;
 
   const [emailCfg, emailLogsRes, waStatus, botsRes, brand] = await Promise.all([
@@ -740,13 +922,21 @@ export const saveNataEmailConfigAction = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data }) => {
-    const [{ supabaseAdmin }, auth, emailSrv] = await Promise.all([
+    const [{ supabaseAdmin }, auth, emailSrv, { isSafeSmtpHost }] = await Promise.all([
       import("@/integrations/supabase/client.server"),
       import("./auth.server"),
       import("./email.server"),
+      import("./admin-modules"),
     ]);
     const admin = await auth.requireNataAdmin("owner");
     const sb = supabaseAdmin as any;
+
+    if (data.smtpHost.trim() && !isSafeSmtpHost(data.smtpHost)) {
+      return {
+        ok: false as const,
+        error: "Host SMTP ditolak (wajib domain publik valid seperti smtp.mailgun.org; IP lokal/privat dilarang).",
+      };
+    }
 
     const patch: Record<string, unknown> = {
       enabled: data.enabled,
@@ -1032,7 +1222,16 @@ export const getNataSecuritySuite = createServerFn({ method: "GET" }).handler(as
     import("@/integrations/supabase/client.server"),
     import("./auth.server"),
   ]);
-  const admin = await auth.requireNataAdmin("owner");
+  let admin;
+  try {
+    admin = await auth.requireNataAdmin("owner");
+  } catch (err) {
+    return {
+      ok: false as const,
+      forbidden: true as const,
+      error: err instanceof auth.NataForbiddenError ? err.message : "Hanya Owner yang dapat membuka keamanan & sesi.",
+    };
+  }
   const sb = supabaseAdmin as any;
   const [sessionsRes, auditsRes, brandRes] = await Promise.all([
     sb

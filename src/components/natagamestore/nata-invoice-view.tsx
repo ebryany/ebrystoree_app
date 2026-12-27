@@ -8,6 +8,7 @@ import {
   Copy,
   Download,
   Loader2,
+  MessageCircle,
   Printer,
   RefreshCw,
   ShieldCheck,
@@ -16,12 +17,26 @@ import { getNataGuestInvoice } from "@/lib/natagamestore/storefront.functions";
 import {
   formatIdr,
   formatPlnToken20,
+  normalizeWhatsappNumber,
   readLocalNataOrders,
   resolveNataHref,
   type NataBrandSettings,
   type NataGuestOrderView,
 } from "@/lib/natagamestore/types";
 import { NataShell } from "./nata-shell";
+
+const INV_VERIFY_PREFIX = "nata.inv.v1.";
+
+function buildInvoiceHelpWaUrl(
+  rawPhone: string | undefined,
+  brandName: string,
+  invoiceNumber: string,
+): string | null {
+  const norm = normalizeWhatsappNumber(rawPhone ?? "");
+  if (!/^08[0-9]{8,12}$/.test(norm)) return null;
+  const msg = `Halo CS ${brandName}, saya butuh bantuan untuk transaksi dengan invoice ${invoiceNumber}.`;
+  return `https://wa.me/62${norm.slice(1)}?text=${encodeURIComponent(msg)}`;
+}
 
 function formatRemaining(expiredAtIso: string, nowMs: number): string {
   const diff = Math.max(0, Date.parse(expiredAtIso) - nowMs);
@@ -39,7 +54,8 @@ export function NataInvoiceView({
   initialToken?: string;
 }) {
   const [token, setToken] = useState(initialToken);
-  const [waLast4, setWaLast4] = useState("");
+  const [waLast4Input, setWaLast4Input] = useState("");
+  const [verifiedLast4, setVerifiedLast4] = useState("");
   const [needsVerify, setNeedsVerify] = useState(false);
   const [brand, setBrand] = useState<NataBrandSettings | null>(null);
   const [order, setOrder] = useState<NataGuestOrderView | null>(null);
@@ -50,7 +66,21 @@ export function NataInvoiceView({
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  // Jika token tidak ada di query string, coba cocokkan dari bookmark perangkat lokal
+  // Hapus ?t=... dari address bar setelah dibaca agar token guest tidak tersimpan di histori browser
+  useEffect(() => {
+    if (typeof window === "undefined" || !initialToken) return;
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("t")) {
+        url.searchParams.delete("t");
+        window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+      }
+    } catch {
+      // Abaikan
+    }
+  }, [initialToken]);
+
+  // Cocokkan token dari bookmark perangkat lokal atau handoff 4 digit WA dari halaman /lacak
   useEffect(() => {
     if (token) return;
     const saved = readLocalNataOrders().find(
@@ -58,20 +88,33 @@ export function NataInvoiceView({
     );
     if (saved?.guestToken) {
       setToken(saved.guestToken);
+      return;
+    }
+    if (typeof window !== "undefined") {
+      try {
+        const cachedLast4 = window.sessionStorage.getItem(
+          `${INV_VERIFY_PREFIX}${invoiceNumber.toUpperCase()}`,
+        );
+        if (cachedLast4 && /^[0-9]{4}$/.test(cachedLast4)) {
+          setWaLast4Input(cachedLast4);
+          setVerifiedLast4(cachedLast4);
+        }
+      } catch {
+        // Abaikan
+      }
     }
   }, [invoiceNumber, token]);
 
   const fetchInvoice = useCallback(
     async (opts?: { manual?: boolean; last4Override?: string }) => {
       if (opts?.manual) setPolling(true);
+      const effectiveLast4 = opts?.last4Override ?? verifiedLast4;
       try {
         const res = await getNataGuestInvoice({
           data: {
             invoiceNumber,
             ...(token ? { guestToken: token } : {}),
-            ...(opts?.last4Override || waLast4
-              ? { whatsappLast4: opts?.last4Override || waLast4 }
-              : {}),
+            ...(effectiveLast4 ? { whatsappLast4: effectiveLast4 } : {}),
             triggerCheck: true,
           },
         });
@@ -86,6 +129,16 @@ export function NataInvoiceView({
           return;
         }
 
+        if (effectiveLast4 && typeof window !== "undefined") {
+          try {
+            window.sessionStorage.setItem(
+              `${INV_VERIFY_PREFIX}${invoiceNumber.toUpperCase()}`,
+              effectiveLast4,
+            );
+          } catch {
+            // Abaikan
+          }
+        }
         setNeedsVerify(false);
         setError(null);
         setBrand(res.brand);
@@ -97,7 +150,7 @@ export function NataInvoiceView({
         setPolling(false);
       }
     },
-    [invoiceNumber, token, waLast4],
+    [invoiceNumber, token, verifiedLast4],
   );
 
   useEffect(() => {
@@ -172,12 +225,13 @@ export function NataInvoiceView({
 
   const handleVerifySubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const digits = waLast4.replace(/[^0-9]/g, "").slice(-4);
+    const digits = waLast4Input.replace(/[^0-9]/g, "").slice(-4);
     if (digits.length !== 4) {
       setError("Masukkan tepat 4 digit terakhir nomor WhatsApp pemesan.");
       return;
     }
-    setWaLast4(digits);
+    setWaLast4Input(digits);
+    setVerifiedLast4(digits);
     void fetchInvoice({ manual: true, last4Override: digits });
   };
 
@@ -188,19 +242,33 @@ export function NataInvoiceView({
     (order?.fulfillment_status === "queued" ||
       order?.fulfillment_status === "dispatching" ||
       order?.fulfillment_status === "pending");
+  const isReview = isPaid && order?.fulfillment_status === "review";
   const isFailed =
     order?.payment_status === "expired" ||
     order?.payment_status === "cancelled" ||
     order?.fulfillment_status === "failed" ||
-    order?.fulfillment_status === "refunded";
+    order?.fulfillment_status === "refunded" ||
+    isReview;
 
   const formattedSn =
     order?.provider_sn && order.category.toLowerCase().includes("pln")
       ? formatPlnToken20(order.provider_sn)
       : order?.provider_sn ?? null;
 
+  const helpWaHref = order
+    ? buildInvoiceHelpWaUrl(brand?.whatsapp_cs, brand?.brand_name ?? "NataGamestore", order.invoice_number)
+    : null;
+
+  const repeatOrderHref = order
+    ? resolveNataHref(
+        `/topup/${order.game_slug}?sku=${encodeURIComponent(order.buyer_sku_code)}&uid=${encodeURIComponent(order.target_user_id)}${
+          order.target_zone_id ? `&zone=${encodeURIComponent(order.target_zone_id)}` : ""
+        }`,
+      )
+    : resolveNataHref("/");
+
   return (
-    <NataShell brand={brand}>
+    <NataShell brand={brand} hideFloatingCs>
       <div className="mx-auto max-w-3xl px-4 py-8">
         {loading ? (
           <div className="nata-card flex flex-col items-center justify-center py-16 text-center">
@@ -228,21 +296,36 @@ export function NataInvoiceView({
                   inputMode="numeric"
                   maxLength={4}
                   required
-                  value={waLast4}
-                  onChange={(e) => setWaLast4(e.target.value.replace(/[^0-9]/g, "").slice(0, 4))}
+                  value={waLast4Input}
+                  onChange={(e) => {
+                    setWaLast4Input(e.target.value.replace(/[^0-9]/g, "").slice(0, 4));
+                    setError(null);
+                  }}
                   placeholder="Contoh: 7890"
                   className="nata-input nata-mono mt-1.5 text-center text-lg tracking-widest"
                 />
               </div>
-              {error ? <p className="text-xs text-rose-300">{error}</p> : null}
+              {error ? (
+                <p role="alert" className="text-xs font-medium text-[var(--nata-bad-ink)]">
+                  {error}
+                </p>
+              ) : null}
               <button type="submit" disabled={polling} className="nata-btn-primary w-full">
                 {polling ? <Loader2 className="h-4 w-4 animate-spin" /> : "Buka Invoice"}
               </button>
+              <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+                <a href={resolveNataHref("/lacak")} className="font-semibold text-[var(--nata-muted)] hover:text-[var(--nata-text)]">
+                  Lacak Pesanan Lain
+                </a>
+                <a href={resolveNataHref("/")} className="font-semibold text-[var(--nata-muted)] hover:text-[var(--nata-text)]">
+                  Kembali ke Beranda
+                </a>
+              </div>
             </form>
           </div>
         ) : error || !order ? (
           <div className="nata-card p-8 text-center">
-            <AlertCircle className="mx-auto h-9 w-9 text-rose-400" />
+            <AlertCircle className="mx-auto h-9 w-9 text-[var(--nata-bad-ink)]" />
             <h1 className="mt-3 text-lg font-bold text-[var(--nata-text)]">Invoice Tidak Tersedia</h1>
             <p className="mt-1 text-sm text-[var(--nata-muted)]">{error || "Data transaksi tidak ditemukan."}</p>
             <a href={resolveNataHref("/lacak")} className="nata-btn-primary mt-5">
@@ -255,7 +338,7 @@ export function NataInvoiceView({
             <div className="nata-card p-5 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     <span className="nata-mono text-xs font-bold text-[var(--nata-accent)]">
                       {order.invoice_number}
                     </span>
@@ -263,16 +346,16 @@ export function NataInvoiceView({
                       type="button"
                       onClick={() => handleCopy("invoice", order.invoice_number)}
                       aria-label="Salin nomor invoice"
-                      className="text-[var(--nata-muted)] hover:text-[var(--nata-text)]"
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[var(--nata-muted)] hover:bg-[var(--nata-surface-2)] hover:text-[var(--nata-text)]"
                     >
                       {copiedField === "invoice" ? (
-                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        <Check className="h-4 w-4 text-[var(--nata-good-ink)]" />
                       ) : (
-                        <Copy className="h-3.5 w-3.5" />
+                        <Copy className="h-4 w-4" />
                       )}
                     </button>
                   </div>
-                  <h1 className="mt-1.5 text-xl font-extrabold text-[var(--nata-text)]">
+                  <h1 className="mt-1 text-xl font-extrabold text-[var(--nata-text)]">
                     {isSuccess
                       ? "Top-Up Berhasil Terkirim"
                       : isProcessing
@@ -292,23 +375,31 @@ export function NataInvoiceView({
 
                 <div className="flex items-center gap-2">
                   {isSuccess ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-300">
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--nata-good-border)] bg-[var(--nata-good-bg)] px-3 py-1.5 text-xs font-bold text-[var(--nata-good-ink)]">
                       <CheckCircle2 className="h-4 w-4" />
                       Sukses
                     </span>
                   ) : isProcessing ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-200">
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--nata-warn-border)] bg-[var(--nata-warn-bg)] px-3 py-1.5 text-xs font-bold text-[var(--nata-warn-ink)]">
                       <Loader2 className="h-4 w-4 animate-spin" />
                       Diproses
                     </span>
                   ) : order.payment_status === "waiting_payment" ? (
-                    <span className="nata-mono inline-flex items-center gap-1.5 rounded-lg bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-300">
+                    <span className="nata-mono inline-flex items-center gap-1.5 rounded-lg border border-[var(--nata-warn-border)] bg-[var(--nata-warn-bg)] px-3 py-1.5 text-xs font-bold text-[var(--nata-warn-ink)]">
                       <Clock className="h-4 w-4" />
                       {formatRemaining(order.expired_at, nowMs)}
                     </span>
+                  ) : isReview ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--nata-warn-border)] bg-[var(--nata-warn-bg)] px-3 py-1.5 text-xs font-bold text-[var(--nata-warn-ink)]">
+                      Perlu Peninjauan
+                    </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500/15 px-3 py-1.5 text-xs font-bold text-rose-300">
-                      {order.fulfillment_status === "refunded" ? "Refund" : "Selesai/Gagal"}
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--nata-bad-border)] bg-[var(--nata-bad-bg)] px-3 py-1.5 text-xs font-bold text-[var(--nata-bad-ink)]">
+                      {order.fulfillment_status === "refunded"
+                        ? "Refund"
+                        : order.payment_status === "expired"
+                          ? "Kedaluwarsa"
+                          : "Gagal"}
                     </span>
                   )}
                 </div>
@@ -347,7 +438,7 @@ export function NataInvoiceView({
                   </div>
 
                   <div className="space-y-4 md:col-span-7">
-                    <div className="rounded-xl border border-[var(--nata-accent)]/40 bg-[#0d1624] p-4">
+                    <div className="rounded-xl border border-[var(--nata-accent)]/40 bg-[var(--nata-surface-2)] p-4">
                       <div className="text-xs font-semibold text-[var(--nata-muted)]">
                         Nominal Transfer Tepat (Termasuk Kode Unik +{order.unique_code})
                       </div>
@@ -358,11 +449,11 @@ export function NataInvoiceView({
                         <button
                           type="button"
                           onClick={() => handleCopy("amount", String(order.payable_amount_idr))}
-                          className="nata-btn-secondary !py-1.5 !px-3 !text-xs"
+                          className="nata-btn-secondary !min-h-[38px] !py-1.5 !px-3 !text-xs"
                         >
                           {copiedField === "amount" ? (
                             <>
-                              <Check className="h-3.5 w-3.5 text-emerald-400" />
+                              <Check className="h-3.5 w-3.5 text-[var(--nata-good-ink)]" />
                               Disalin
                             </>
                           ) : (
@@ -373,7 +464,7 @@ export function NataInvoiceView({
                           )}
                         </button>
                       </div>
-                      <p className="mt-2 text-xs text-amber-200/90">
+                      <p className="mt-2 text-xs font-medium text-[var(--nata-warn-ink)]">
                         Bayar sesuai nominal tepat di atas agar sistem otomatis langsung mendeteksi pembayaran dalam 8-15 detik.
                       </p>
                     </div>
@@ -404,15 +495,15 @@ export function NataInvoiceView({
 
               {/* Spotlight Nomor SN / Token PLN Resmi saat Sukses */}
               {formattedSn ? (
-                <div className="mt-6 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4">
+                <div className="mt-6 rounded-xl border border-[var(--nata-good-border)] bg-[var(--nata-good-bg)] p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-emerald-300">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[var(--nata-good-ink)]">
                       Nomor SN / Kode Voucher / Token Resmi
                     </span>
                     <button
                       type="button"
                       onClick={() => handleCopy("sn", formattedSn)}
-                      className="inline-flex items-center gap-1 rounded-md bg-emerald-500/20 px-2.5 py-1 text-xs font-bold text-emerald-200 hover:bg-emerald-500/30"
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--nata-good-border)] bg-[var(--nata-surface)] px-3 py-1 text-xs font-bold text-[var(--nata-good-ink)] hover:opacity-90"
                     >
                       {copiedField === "sn" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                       {copiedField === "sn" ? "SN Disalin" : "Salin SN"}
@@ -423,20 +514,37 @@ export function NataInvoiceView({
                   </div>
                 </div>
               ) : isProcessing ? (
-                <div className="mt-6 rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 text-sm text-amber-200">
+                <div className="mt-6 rounded-xl border border-[var(--nata-warn-border)] bg-[var(--nata-warn-bg)] p-4 text-sm text-[var(--nata-warn-ink)]">
                   Pembayaran Anda telah terkonfirmasi. Server sedang mengirimkan item ke akun tujuan secara otomatis (halaman ini diperbarui otomatis).
                 </div>
               ) : order.fulfillment_status === "refunded" &&
                 order.payment_provider === "nata_member_balance" ? (
-                <div className="mt-6 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-4 text-xs text-emerald-200">
+                <div className="mt-6 rounded-xl border border-[var(--nata-good-border)] bg-[var(--nata-good-bg)] p-4 text-xs text-[var(--nata-good-ink)]">
                   Transaksi gagal diproses oleh server penyedia. Dana sebesar{" "}
                   <strong className="nata-num">{formatIdr(order.payable_amount_idr)}</strong> telah
                   dikembalikan otomatis ke Saldo Member NataGamestore Anda.
                   {order.provider_message ? ` (${order.provider_message})` : ""}
                 </div>
-              ) : isFailed && order.provider_message ? (
-                <div className="mt-6 rounded-xl border border-rose-500/35 bg-rose-500/10 p-4 text-xs text-rose-200">
-                  Keterangan sistem: {order.provider_message}
+              ) : isFailed ? (
+                <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--nata-bad-border)] bg-[var(--nata-bad-bg)] p-4 text-xs text-[var(--nata-bad-ink)]">
+                  <span>
+                    {order.provider_message
+                      ? `Keterangan sistem: ${order.provider_message}`
+                      : order.payment_status === "expired"
+                        ? "Batas waktu pembayaran QRIS telah berakhir. Anda dapat membuat pesanan baru kapan saja."
+                        : "Transaksi membutuhkan pengecekan tim kami. Hubungi CS WhatsApp dengan menyertakan nomor invoice Anda."}
+                  </span>
+                  {helpWaHref ? (
+                    <a
+                      href={helpWaHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="nata-btn-secondary !min-h-[36px] shrink-0 !px-3 !text-xs"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      Hubungi CS WhatsApp
+                    </a>
+                  ) : null}
                 </div>
               ) : null}
             </div>
@@ -483,9 +591,15 @@ export function NataInvoiceView({
                   <dd className="nata-num text-[var(--nata-text)]">{formatIdr(order.base_price_idr)}</dd>
                 </div>
                 {order.discount_idr > 0 ? (
-                  <div className="flex justify-between gap-4 py-2.5 text-emerald-300">
+                  <div className="flex justify-between gap-4 py-2.5 font-semibold text-[var(--nata-good-ink)]">
                     <dt>Diskon ({order.voucher_code})</dt>
                     <dd className="nata-num">-{formatIdr(order.discount_idr)}</dd>
+                  </div>
+                ) : null}
+                {order.admin_fee_idr > 0 ? (
+                  <div className="flex justify-between gap-4 py-2.5">
+                    <dt className="text-[var(--nata-muted)]">Biaya Admin</dt>
+                    <dd className="nata-num text-[var(--nata-text)]">{formatIdr(order.admin_fee_idr)}</dd>
                   </div>
                 ) : null}
                 {order.payment_provider !== "nata_member_balance" ? (
@@ -511,12 +625,20 @@ export function NataInvoiceView({
                   <Printer className="h-4 w-4" />
                   Cetak / Simpan PDF
                 </button>
-                <a
-                  href={resolveNataHref(`/topup/${order.game_slug}`)}
-                  className="nata-btn-primary"
-                >
+                <a href={repeatOrderHref} className="nata-btn-primary">
                   Beli Lagi {order.game_name}
                 </a>
+                {helpWaHref ? (
+                  <a
+                    href={helpWaHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="nata-btn-secondary"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    Bantuan CS
+                  </a>
+                ) : null}
               </div>
             </div>
           </div>

@@ -5,7 +5,13 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { computeSellingPrice } from "./types";
+import { sanitizeNataUrl, sanitizePostgrestQuery } from "./admin-modules";
+import {
+  computeCustomSkuSellingPrice,
+  computeSellingPrice,
+  type NataBrandProfitRule,
+  type NataProfitRoundStep,
+} from "./types";
 
 /* -------------------------------------------------------------------------- */
 /* 1. AUTH & BOOTSTRAP OWNER PERTAMA NATAGAMESTORE                            */
@@ -136,7 +142,11 @@ export const loginNataAdmin = createServerFn({ method: "POST" })
     const sb = supabaseAdmin as any;
     const ip = auth.getNataClientIp() ?? "anon";
     const email = data.email.toLowerCase();
-    if (!(await auth.checkNataRateLimit("admin.login", `${ip}:${email}`, 8, 300))) {
+    const [allowedPair, allowedIp] = await Promise.all([
+      auth.checkNataRateLimit("admin.login", `${ip}:${email}`, 8, 300),
+      auth.checkNataRateLimit("admin.login.ip", ip, 15, 300),
+    ]);
+    if (!allowedPair || !allowedIp) {
       return { ok: false as const, error: "Terlalu banyak percobaan login. Tunggu 5 menit." };
     }
 
@@ -146,7 +156,12 @@ export const loginNataAdmin = createServerFn({ method: "POST" })
       .eq("email", email)
       .maybeSingle();
 
-    if (!admin || !admin.is_active || !auth.verifyNataPassword(data.password, String(admin.password_hash))) {
+    // Selalu jalankan scrypt untuk mencegah timing side-channel enumerasi akun admin
+    const passwordOk = auth.verifyNataPassword(
+      data.password,
+      admin?.password_hash ? String(admin.password_hash) : auth.DUMMY_NATA_SCRYPT_HASH,
+    );
+    if (!admin || !admin.is_active || !passwordOk) {
       return { ok: false as const, error: "Email atau kata sandi admin NataGamestore salah." };
     }
 
@@ -356,7 +371,7 @@ export const listNataAdminOrders = createServerFn({ method: "POST" })
       import("./auth.server"),
     ]);
     try {
-      await auth.requireNataAdmin();
+      await auth.requireNataPermission("orders");
     } catch {
       return { unauthenticated: true as const, orders: [] as any[] };
     }
@@ -371,10 +386,12 @@ export const listNataAdminOrders = createServerFn({ method: "POST" })
     if (data.paymentStatus !== "all") query = query.eq("payment_status", data.paymentStatus);
     if (data.fulfillmentStatus !== "all") query = query.eq("fulfillment_status", data.fulfillmentStatus);
     if (data.search) {
-      const q = data.search.replace(/[%_,()]/g, "");
-      query = query.or(
-        `invoice_number.ilike.%${q}%,guest_whatsapp.ilike.%${q}%,target_combined.ilike.%${q}%,product_name.ilike.%${q}%`,
-      );
+      const q = sanitizePostgrestQuery(data.search);
+      if (q) {
+        query = query.or(
+          `invoice_number.ilike.%${q}%,guest_whatsapp.ilike.%${q}%,target_combined.ilike.%${q}%,product_name.ilike.%${q}%`,
+        );
+      }
     }
 
     const { data: rows } = await query;
@@ -383,6 +400,7 @@ export const listNataAdminOrders = createServerFn({ method: "POST" })
       orders: (rows ?? []).map((o: any) => ({
         id: String(o.id),
         invoice_number: String(o.invoice_number),
+        member_id: o.member_id ? String(o.member_id) : null,
         game_slug: String(o.game_slug),
         game_name: String(o.game_name),
         buyer_sku_code: String(o.buyer_sku_code),
@@ -391,6 +409,7 @@ export const listNataAdminOrders = createServerFn({ method: "POST" })
         target_zone_id: String(o.target_zone_id ?? ""),
         target_combined: String(o.target_combined),
         guest_whatsapp: String(o.guest_whatsapp),
+        guest_email: o.guest_email ? String(o.guest_email) : null,
         base_price_idr: Number(o.base_price_idr ?? 0),
         discount_idr: Number(o.discount_idr ?? 0),
         voucher_code: o.voucher_code ? String(o.voucher_code) : null,
@@ -398,6 +417,8 @@ export const listNataAdminOrders = createServerFn({ method: "POST" })
         payable_amount_idr: Number(o.payable_amount_idr ?? 0),
         actual_cost_idr: o.actual_cost_idr != null ? Number(o.actual_cost_idr) : null,
         profit_idr: o.profit_idr != null ? Number(o.profit_idr) : null,
+        payment_provider: String(o.payment_provider ?? "nata_shopeepay_qris"),
+        payment_issuer: o.payment_issuer ? String(o.payment_issuer) : null,
         payment_status: String(o.payment_status),
         fulfillment_status: String(o.fulfillment_status),
         digiflazz_ref_id: o.digiflazz_ref_id ? String(o.digiflazz_ref_id) : null,
@@ -423,11 +444,13 @@ export const adminActionNataOrder = createServerFn({ method: "POST" })
           "poll_digiflazz",
           "mark_succeeded_manual",
           "mark_refunded",
+          "refund_to_member_balance",
           "cancel_order",
           "update_note",
         ]),
         manualSn: z.string().trim().max(180).optional(),
         note: z.string().trim().max(300).optional(),
+        forceNewRef: z.boolean().optional(),
       })
       .strict()
       .parse(input),
@@ -442,14 +465,58 @@ export const adminActionNataOrder = createServerFn({ method: "POST" })
 
     let admin;
     try {
-      admin = await auth.requireNataAdmin();
-    } catch {
-      return { ok: false as const, error: "Sesi admin tidak valid. Masuk kembali." };
+      admin = await auth.requireNataPermission("orders");
+    } catch (err) {
+      return {
+        ok: false as const,
+        error:
+          err instanceof auth.NataForbiddenError
+            ? err.message
+            : "Sesi admin tidak valid. Masuk kembali.",
+      };
     }
 
     const sb = supabaseAdmin as any;
     const { data: ord } = await sb.from("nata_orders").select("*").eq("id", data.orderId).maybeSingle();
     if (!ord) return { ok: false as const, error: "Pesanan tidak ditemukan." };
+
+    const readUpdatedOrder = async () => {
+      const { data: latest } = await sb.from("nata_orders").select("*").eq("id", ord.id).maybeSingle();
+      if (!latest) return null;
+      return {
+        id: String(latest.id),
+        invoice_number: String(latest.invoice_number),
+        member_id: latest.member_id ? String(latest.member_id) : null,
+        game_slug: String(latest.game_slug),
+        game_name: String(latest.game_name),
+        buyer_sku_code: String(latest.buyer_sku_code),
+        product_name: String(latest.product_name),
+        target_user_id: String(latest.target_user_id),
+        target_zone_id: String(latest.target_zone_id ?? ""),
+        target_combined: String(latest.target_combined),
+        guest_whatsapp: String(latest.guest_whatsapp),
+        guest_email: latest.guest_email ? String(latest.guest_email) : null,
+        base_price_idr: Number(latest.base_price_idr ?? 0),
+        discount_idr: Number(latest.discount_idr ?? 0),
+        voucher_code: latest.voucher_code ? String(latest.voucher_code) : null,
+        unique_code: Number(latest.unique_code ?? 0),
+        payable_amount_idr: Number(latest.payable_amount_idr ?? 0),
+        actual_cost_idr: latest.actual_cost_idr != null ? Number(latest.actual_cost_idr) : null,
+        profit_idr: latest.profit_idr != null ? Number(latest.profit_idr) : null,
+        payment_provider: String(latest.payment_provider ?? "nata_shopeepay_qris"),
+        payment_issuer: latest.payment_issuer ? String(latest.payment_issuer) : null,
+        payment_status: String(latest.payment_status),
+        fulfillment_status: String(latest.fulfillment_status),
+        digiflazz_ref_id: latest.digiflazz_ref_id ? String(latest.digiflazz_ref_id) : null,
+        provider_rc: latest.provider_rc ? String(latest.provider_rc) : null,
+        provider_sn: latest.provider_sn ? String(latest.provider_sn) : null,
+        provider_message: latest.provider_message ? String(latest.provider_message) : null,
+        admin_note: latest.admin_note ? String(latest.admin_note) : null,
+        paid_at: latest.paid_at ?? null,
+        completed_at: latest.completed_at ?? null,
+        created_at: String(latest.created_at),
+      };
+    };
 
     if (data.action === "verify_qris") {
       if (!ord.qr_reservation_id) {
@@ -470,7 +537,11 @@ export const adminActionNataOrder = createServerFn({ method: "POST" })
           entityType: "nata_orders",
           entityId: String(ord.id),
         });
-        return { ok: true as const, message: "Mutasi QRIS cocok! Pesanan dilunasi dan diteruskan ke Digiflazz." };
+        return {
+          ok: true as const,
+          message: "Mutasi QRIS cocok! Pesanan dilunasi dan diteruskan ke Digiflazz.",
+          order: await readUpdatedOrder(),
+        };
       }
       return {
         ok: false as const,
@@ -483,8 +554,53 @@ export const adminActionNataOrder = createServerFn({ method: "POST" })
         return { ok: false as const, error: "Pesanan belum berstatus lunas." };
       }
       if (!["queued", "failed", "review"].includes(String(ord.fulfillment_status))) {
-        return { ok: false as const, error: "Status fulfillment saat ini tidak dapat dikirim ulang." };
+        return { ok: false as const, error: "Status pengiriman saat ini tidak dapat dikirim ulang." };
       }
+      // Perlindungan anti-double-topup & anti RC 63:
+      // Jika pesanan berstatus `review` dan sudah punya `digiflazz_ref_id`, wajib cek status dulu atau konfirmasi paksa oleh Owner.
+      if (ord.fulfillment_status === "review" && ord.digiflazz_ref_id && !data.forceNewRef) {
+        return {
+          ok: false as const,
+          needsForceConfirm: true as const,
+          error:
+            "Pesanan ini sudah pernah dikirim ke Digiflazz (berstatus Perlu Ditinjau). Jalankan 'Cek Status Digiflazz' dulu untuk memastikan belum masuk, atau centang kirim dengan Ref ID baru (khusus Owner).",
+        };
+      }
+      if (data.forceNewRef && admin.role !== "owner") {
+        return {
+          ok: false as const,
+          error: "Hanya Owner yang dapat memaksa kirim ulang dengan Ref ID baru pada pesanan berstatus Review.",
+        };
+      }
+
+      // Cek apakah SKU non-multi sudah punya transaksi sukses pada tanggal WIB yang sama
+      if (!data.forceNewRef) {
+        const cat = await dfz.loadNataResolvedCatalog();
+        const matchedSku = cat.items.find((it) => it.buyer_sku_code === ord.buyer_sku_code);
+        if (matchedSku && !matchedSku.multi) {
+          const wibNow = new Date(Date.now() + 7 * 3600_000);
+          const wibStartUtc = new Date(
+            Date.UTC(wibNow.getUTCFullYear(), wibNow.getUTCMonth(), wibNow.getUTCDate()) - 7 * 3600_000,
+          ).toISOString();
+          const { data: sameDayOk } = await sb
+            .from("nata_orders")
+            .select("invoice_number")
+            .eq("buyer_sku_code", ord.buyer_sku_code)
+            .eq("target_combined", ord.target_combined)
+            .eq("fulfillment_status", "succeeded")
+            .neq("id", ord.id)
+            .gte("created_at", wibStartUtc)
+            .limit(1);
+          if (Array.isArray(sameDayOk) && sameDayOk.length > 0) {
+            return {
+              ok: false as const,
+              needsForceConfirm: true as const,
+              error: `Produk non-multi ini sudah sukses ke tujuan yang sama hari ini (${sameDayOk[0].invoice_number}). Mengirim ulang hari ini akan ditolak Digiflazz (RC 63).`,
+            };
+          }
+        }
+      }
+
       await sb
         .from("nata_orders")
         .update({ fulfillment_status: "queued", digiflazz_ref_id: null, updated_at: new Date().toISOString() })
@@ -495,20 +611,27 @@ export const adminActionNataOrder = createServerFn({ method: "POST" })
         action: "nata.order.retry_dispatch",
         entityType: "nata_orders",
         entityId: String(ord.id),
-        afterData: disp,
+        afterData: { ...disp, forceNewRef: Boolean(data.forceNewRef) },
       });
       return {
         ok: disp.ok,
         message: disp.ok
-          ? `Dispatch ulang berhasil (status: ${disp.status}).`
+          ? `Kirim ulang selesai (status: ${disp.status}).`
           : disp.message || "Gagal mengirim ulang ke Digiflazz.",
         error: disp.ok ? undefined : disp.message || "Gagal mengirim ulang.",
+        order: await readUpdatedOrder(),
       };
     }
 
     if (data.action === "poll_digiflazz") {
-      await dfz.pollNataPendingDigiflazzOrder(String(ord.id));
-      return { ok: true as const, message: "Status terbaru dari Digiflazz telah diperiksa." };
+      const pollRes = await dfz.pollNataPendingDigiflazzOrder(String(ord.id), { bypassCooldown: true });
+      return {
+        ok: true as const,
+        message: pollRes.checked
+          ? `Status terbaru Digiflazz: ${pollRes.status || ord.fulfillment_status}${pollRes.message ? ` (${pollRes.message})` : ""}.`
+          : "Pesanan tidak memiliki Ref ID pending untuk diperiksa di Digiflazz.",
+        order: await readUpdatedOrder(),
+      };
     }
 
     if (data.action === "mark_succeeded_manual") {
@@ -535,7 +658,66 @@ export const adminActionNataOrder = createServerFn({ method: "POST" })
         entityId: String(ord.id),
         afterData: { sn, note: data.note },
       });
-      return { ok: true as const, message: "Pesanan ditandai berhasil secara manual." };
+      return {
+        ok: true as const,
+        message: "Pesanan ditandai berhasil secara manual.",
+        order: await readUpdatedOrder(),
+      };
+    }
+
+    if (data.action === "refund_to_member_balance") {
+      if (admin.role !== "owner") {
+        return { ok: false as const, error: "Hanya Owner yang dapat mengembalikan dana ke saldo member." };
+      }
+      if (ord.payment_status !== "paid") {
+        return { ok: false as const, error: "Hanya pesanan berstatus lunas yang dapat di-refund ke saldo." };
+      }
+      if (!["failed", "review", "queued"].includes(String(ord.fulfillment_status))) {
+        return { ok: false as const, error: "Pesanan yang sudah terkirim atau sudah di-refund tidak bisa di-refund ulang." };
+      }
+      if (!ord.member_id) {
+        return {
+          ok: false as const,
+          error: "Pesanan ini transaksi Guest (tidak terhubung ke akun Member). Gunakan Refund Manual atau Pusat Refund.",
+        };
+      }
+      const refundAmount = Math.max(0, Math.round(Number(ord.payable_amount_idr ?? 0)));
+      const reasonText = data.note?.trim() || `Refund pesanan gagal ${ord.invoice_number}`;
+      const { data: rpcRes, error: rpcErr } = await sb.rpc("nata_admin_adjust_member_balance", {
+        _member_id: ord.member_id,
+        _delta_idr: refundAmount,
+        _reason: reasonText.slice(0, 240),
+        _admin_id: admin.id,
+        _idempotency_key: `nata_ord_ref_${ord.id}`,
+      });
+      if (rpcErr || !rpcRes?.ok) {
+        return { ok: false as const, error: "Gagal mengkreditkan saldo member secara atomik." };
+      }
+      await sb
+        .from("nata_orders")
+        .update({
+          fulfillment_status: "refunded",
+          profit_idr: 0,
+          admin_note: reasonText,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", ord.id);
+      await auth.writeNataAuditLog({
+        admin,
+        action: "nata.order.refund_to_member_balance",
+        entityType: "nata_orders",
+        entityId: String(ord.id),
+        afterData: { memberId: ord.member_id, refundAmount, balanceAfter: rpcRes.balance_after_idr, reused: Boolean(rpcRes.reused) },
+      });
+      const { dispatchNataOrderEventNotifications } = await import("./whatsapp.server");
+      void dispatchNataOrderEventNotifications({ eventKey: "refund_completed", order: ord });
+      return {
+        ok: true as const,
+        message: rpcRes.reused
+          ? "Refund ke saldo member untuk pesanan ini sudah pernah diproses sebelumnya."
+          : `Dana Rp${refundAmount.toLocaleString("id-ID")} berhasil dikembalikan ke Saldo Member.`,
+        order: await readUpdatedOrder(),
+      };
     }
 
     if (data.action === "mark_refunded") {
@@ -558,7 +740,11 @@ export const adminActionNataOrder = createServerFn({ method: "POST" })
         entityId: String(ord.id),
         afterData: { note: data.note },
       });
-      return { ok: true as const, message: "Status pesanan diperbarui menjadi Refunded." };
+      return {
+        ok: true as const,
+        message: "Status pesanan diperbarui menjadi Dikembalikan (Refund).",
+        order: await readUpdatedOrder(),
+      };
     }
 
     if (data.action === "cancel_order") {
@@ -573,14 +759,21 @@ export const adminActionNataOrder = createServerFn({ method: "POST" })
           updated_at: new Date().toISOString(),
         })
         .eq("id", ord.id);
-      return { ok: true as const, message: "Pesanan dibatalkan." };
+      await auth.writeNataAuditLog({
+        admin,
+        action: "nata.order.cancel",
+        entityType: "nata_orders",
+        entityId: String(ord.id),
+        afterData: { note: data.note },
+      });
+      return { ok: true as const, message: "Pesanan dibatalkan.", order: await readUpdatedOrder() };
     }
 
     await sb
       .from("nata_orders")
       .update({ admin_note: data.note?.trim() || null, updated_at: new Date().toISOString() })
       .eq("id", ord.id);
-    return { ok: true as const, message: "Catatan internal tersimpan." };
+    return { ok: true as const, message: "Catatan internal tersimpan.", order: await readUpdatedOrder() };
   });
 
 /* -------------------------------------------------------------------------- */
@@ -594,16 +787,30 @@ export const listNataAdminCatalog = createServerFn({ method: "GET" }).handler(as
     import("./digiflazz.server"),
   ]);
   try {
-    await auth.requireNataAdmin();
+    await auth.requireNataPermission("catalog");
   } catch {
-    return { unauthenticated: true as const, games: [] as any[], skus: [] as any[], overrides: [] as any[] };
+    return {
+      unauthenticated: true as const,
+      sourceMode: "shared_ebrystore" as const,
+      games: [] as any[],
+      skus: [] as any[],
+      overrides: [] as any[],
+      brandRules: {} as Record<string, NataBrandProfitRule>,
+      defaultMargin: {
+        mode: "percent" as const,
+        value: 4,
+        roundTo: 100 as NataProfitRoundStep,
+        minProfitIdr: 0,
+      },
+    };
   }
 
   const sb = supabaseAdmin as any;
-  const [gamesRes, overridesRes, catalog] = await Promise.all([
+  const [gamesRes, overridesRes, catalog, dfzCfg] = await Promise.all([
     sb.from("nata_games").select("*").order("sort_order", { ascending: true }).order("name", { ascending: true }),
     sb.from("nata_sku_overrides").select("*"),
-    dfz.loadNataResolvedCatalog(),
+    dfz.loadNataResolvedCatalog({ includeInactive: true }),
+    dfz.loadNataDigiflazzConfig(),
   ]);
 
   return {
@@ -611,7 +818,14 @@ export const listNataAdminCatalog = createServerFn({ method: "GET" }).handler(as
     sourceMode: catalog.sourceMode,
     games: gamesRes.data ?? [],
     overrides: overridesRes.data ?? [],
-    skus: catalog.items.slice(0, 600),
+    skus: catalog.items.slice(0, 1200),
+    brandRules: dfzCfg.profitStore.brandRules,
+    defaultMargin: {
+      mode: dfzCfg.defaultMarginMode,
+      value: dfzCfg.defaultMarginValue,
+      roundTo: dfzCfg.defaultRoundTo,
+      minProfitIdr: dfzCfg.minProfitIdr,
+    },
   };
 });
 
@@ -660,9 +874,15 @@ export const upsertNataAdminGame = createServerFn({ method: "POST" })
     ]);
     let admin;
     try {
-      admin = await auth.requireNataAdmin();
+      admin = await auth.requireNataPermission("catalog");
     } catch {
-      return { ok: false as const, error: "Sesi admin berakhir." };
+      return { ok: false as const, error: "Izin katalog diperlukan atau sesi berakhir." };
+    }
+
+    const safeCover = sanitizeNataUrl(data.coverUrl, true);
+    const safeBanner = sanitizeNataUrl(data.bannerUrl, true);
+    if (safeCover === null || safeBanner === null) {
+      return { ok: false as const, error: "URL cover/banner tidak valid (hanya izinkan /path atau https://)." };
     }
 
     const sb = supabaseAdmin as any;
@@ -673,8 +893,8 @@ export const upsertNataAdminGame = createServerFn({ method: "POST" })
       category: data.category,
       digiflazz_brands: data.digiflazzBrands.map((b) => b.toUpperCase()),
       digiflazz_categories: data.digiflazzCategories,
-      cover_url: data.coverUrl,
-      banner_url: data.bannerUrl,
+      cover_url: safeCover,
+      banner_url: safeBanner,
       accent_hex: data.accentHex,
       input_mode: data.inputMode,
       user_id_label: data.userIdLabel,
@@ -716,9 +936,9 @@ export const deleteNataAdminGame = createServerFn({ method: "POST" })
     ]);
     let admin;
     try {
-      admin = await auth.requireNataAdmin();
+      admin = await auth.requireNataPermission("catalog");
     } catch {
-      return { ok: false as const, error: "Sesi admin berakhir." };
+      return { ok: false as const, error: "Izin katalog diperlukan atau sesi berakhir." };
     }
     await (supabaseAdmin as any).from("nata_games").delete().eq("id", data.id);
     dfz.clearNataCatalogCache();
@@ -751,28 +971,50 @@ export const upsertNataSkuOverride = createServerFn({ method: "POST" })
     ]);
     let admin;
     try {
-      admin = await auth.requireNataAdmin();
+      admin = await auth.requireNataPermission("catalog");
     } catch {
-      return { ok: false as const, error: "Sesi admin berakhir." };
+      return { ok: false as const, error: "Izin katalog diperlukan atau sesi berakhir." };
     }
 
-    const { error } = await (supabaseAdmin as any).from("nata_sku_overrides").upsert(
-      {
-        buyer_sku_code: data.buyerSkuCode,
-        game_slug: data.gameSlug || null,
-        display_name: data.displayName || null,
-        sub_group: data.subGroup || null,
-        selling_price_idr: data.sellingPriceIdr ?? null,
-        strike_price_idr: data.strikePriceIdr ?? null,
-        badge_text: data.badgeText || null,
-        active: data.active,
-        sort_order: data.sortOrder,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "buyer_sku_code" },
-    );
+    const nowIso = new Date().toISOString();
+    const dfzCfg = await dfz.loadNataDigiflazzConfig();
+    const nextStore = {
+      ...dfzCfg.profitStore,
+      skuRules: { ...dfzCfg.profitStore.skuRules },
+    };
+    if (data.sellingPriceIdr && data.sellingPriceIdr > 0) {
+      nextStore.skuRules[data.buyerSkuCode] = {
+        mode: "manual",
+        value: data.sellingPriceIdr,
+        roundTo: 1,
+        updatedAt: nowIso,
+      };
+    } else {
+      delete nextStore.skuRules[data.buyerSkuCode];
+    }
 
-    if (error) return { ok: false as const, error: "Gagal menyimpan override SKU." };
+    const [ovRes, storeRes] = await Promise.all([
+      (supabaseAdmin as any).from("nata_sku_overrides").upsert(
+        {
+          buyer_sku_code: data.buyerSkuCode,
+          game_slug: data.gameSlug || null,
+          display_name: data.displayName || null,
+          sub_group: data.subGroup || null,
+          selling_price_idr: data.sellingPriceIdr ?? null,
+          strike_price_idr: data.strikePriceIdr ?? null,
+          badge_text: data.badgeText || null,
+          active: data.active,
+          sort_order: data.sortOrder,
+          updated_at: nowIso,
+        },
+        { onConflict: "buyer_sku_code" },
+      ),
+      dfz.saveNataProfitStore(nextStore),
+    ]);
+
+    if (ovRes.error || !storeRes.ok) {
+      return { ok: false as const, error: "Gagal menyimpan override SKU." };
+    }
     dfz.clearNataCatalogCache();
     await auth.writeNataAuditLog({
       admin,
@@ -782,6 +1024,286 @@ export const upsertNataSkuOverride = createServerFn({ method: "POST" })
       afterData: data,
     });
     return { ok: true as const };
+  });
+
+const skuProfitItemSchema = z
+  .object({
+    buyerSkuCode: z.string().trim().min(1).max(80),
+    mode: z.enum(["default", "fixed", "percent", "manual"]),
+    value: z.number().finite().min(0).max(100_000_000),
+    roundTo: z.union([z.literal(1), z.literal(100), z.literal(500), z.literal(1000)]).default(100),
+    displayName: z.string().trim().max(140).optional(),
+    subGroup: z.string().trim().max(80).optional(),
+    strikePriceIdr: z.number().int().positive().max(100_000_000).nullable().optional(),
+    badgeText: z.string().trim().max(40).optional(),
+    active: z.boolean().optional(),
+    sortOrder: z.number().int().min(0).max(9999).optional(),
+  })
+  .strict();
+
+/** Simpan aturan keuntungan custom per SKU (1 hingga 200 SKU sekaligus) + sinkronisasi otomatis saat Digiflazz re-sync. */
+export const batchSaveNataSkuProfitRules = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        items: z.array(skuProfitItemSchema).min(1).max(200),
+      })
+      .strict()
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const [{ supabaseAdmin }, auth, dfz] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("./auth.server"),
+      import("./digiflazz.server"),
+    ]);
+    let admin;
+    try {
+      admin = await auth.requireNataPermission("catalog");
+    } catch {
+      return { ok: false as const, error: "Izin katalog diperlukan atau sesi berakhir." };
+    }
+
+    const [dfzCfg, catalog, existingOverridesRes] = await Promise.all([
+      dfz.loadNataDigiflazzConfig(),
+      dfz.loadNataResolvedCatalog({ includeInactive: true }),
+      (supabaseAdmin as any)
+        .from("nata_sku_overrides")
+        .select("*")
+        .in(
+          "buyer_sku_code",
+          data.items.map((it) => it.buyerSkuCode),
+        ),
+    ]);
+
+    const skuMap = new Map(catalog.items.map((s) => [s.buyer_sku_code, s]));
+    const ovMap = new Map<string, any>(
+      (existingOverridesRes.data ?? []).map((r: any) => [String(r.buyer_sku_code), r]),
+    );
+
+    const nowIso = new Date().toISOString();
+    const nextStore = {
+      ...dfzCfg.profitStore,
+      skuRules: { ...dfzCfg.profitStore.skuRules },
+      brandRules: { ...dfzCfg.profitStore.brandRules },
+    };
+
+    const overrideRows: Array<Record<string, unknown>> = [];
+    const warnings: string[] = [];
+
+    for (const item of data.items) {
+      const current = skuMap.get(item.buyerSkuCode);
+      const prevOv = ovMap.get(item.buyerSkuCode);
+      const baseRef = current
+        ? current.cost_known && current.cost_idr > 0
+          ? current.cost_idr
+          : current.base_catalog_price_idr
+        : 0;
+
+      if (item.mode === "percent" && item.value > 500) {
+        return {
+          ok: false as const,
+          error: `Margin persen pada SKU ${item.buyerSkuCode} maksimal 500%.`,
+        };
+      }
+      if (item.mode === "manual" && item.value < 500) {
+        return {
+          ok: false as const,
+          error: `Harga jual manual pada SKU ${item.buyerSkuCode} minimal Rp500.`,
+        };
+      }
+
+      let computedSell: number | null = null;
+      if (item.mode === "default") {
+        delete nextStore.skuRules[item.buyerSkuCode];
+        computedSell = null;
+      } else {
+        const cleanVal =
+          item.mode === "percent"
+            ? Number(Math.min(500, item.value).toFixed(2))
+            : Math.round(item.value);
+        nextStore.skuRules[item.buyerSkuCode] = {
+          mode: item.mode,
+          value: cleanVal,
+          roundTo: item.mode === "manual" ? 1 : item.roundTo,
+          updatedAt: nowIso,
+        };
+        computedSell = computeCustomSkuSellingPrice(
+          baseRef,
+          item.mode,
+          cleanVal,
+          item.mode === "manual" ? 1 : item.roundTo,
+          current?.base_catalog_price_idr ?? cleanVal,
+        );
+        if (baseRef > 0 && computedSell <= baseRef) {
+          warnings.push(`${item.buyerSkuCode}: harga jual (${computedSell}) tidak lebih tinggi dari dasar (${baseRef}).`);
+        } else if (baseRef > 0 && dfzCfg.minProfitIdr > 0 && computedSell - baseRef < dfzCfg.minProfitIdr) {
+          warnings.push(`${item.buyerSkuCode}: estimasi untung (+Rp${computedSell - baseRef}) di bawah batas aman Rp${dfzCfg.minProfitIdr}.`);
+        }
+      }
+
+      overrideRows.push({
+        buyer_sku_code: item.buyerSkuCode,
+        game_slug: prevOv?.game_slug ?? null,
+        display_name:
+          item.displayName !== undefined
+            ? item.displayName || null
+            : (prevOv?.display_name ?? null),
+        sub_group:
+          item.subGroup !== undefined
+            ? item.subGroup || null
+            : (prevOv?.sub_group ?? null),
+        selling_price_idr: computedSell,
+        strike_price_idr:
+          item.strikePriceIdr !== undefined
+            ? item.strikePriceIdr
+            : (prevOv?.strike_price_idr ?? null),
+        badge_text:
+          item.badgeText !== undefined
+            ? item.badgeText || null
+            : (prevOv?.badge_text ?? null),
+        active: item.active !== undefined ? item.active : (prevOv?.active ?? true),
+        sort_order: item.sortOrder !== undefined ? item.sortOrder : Number(prevOv?.sort_order ?? 100),
+        updated_at: nowIso,
+      });
+    }
+
+    const [storeRes, ovRes] = await Promise.all([
+      dfz.saveNataProfitStore(nextStore),
+      (supabaseAdmin as any)
+        .from("nata_sku_overrides")
+        .upsert(overrideRows, { onConflict: "buyer_sku_code" }),
+    ]);
+
+    if (!storeRes.ok || ovRes.error) {
+      return { ok: false as const, error: "Gagal menyimpan aturan keuntungan SKU." };
+    }
+
+    dfz.clearNataCatalogCache();
+    await auth.writeNataAuditLog({
+      admin,
+      action: "nata.sku.custom_profit_batch",
+      entityType: "nata_sku_overrides",
+      afterData: {
+        count: data.items.length,
+        skus: data.items.slice(0, 12).map((x) => ({
+          sku: x.buyerSkuCode,
+          mode: x.mode,
+          value: x.value,
+        })),
+      },
+    });
+
+    return {
+      ok: true as const,
+      updatedCount: data.items.length,
+      warnings: warnings.slice(0, 5),
+    };
+  });
+
+/** Simpan aturan keuntungan dinamis per Brand Digiflazz (berlaku untuk produk lama & baru saat sinkronisasi API). */
+export const saveNataBrandProfitRule = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        brand: z.string().trim().min(1).max(80),
+        mode: z.enum(["default", "fixed", "percent"]),
+        value: z.number().finite().min(0).max(10_000_000).default(0),
+        roundTo: z.union([z.literal(1), z.literal(100), z.literal(500), z.literal(1000)]).default(100),
+        clearSkuOverridesInBrand: z.boolean().default(false),
+      })
+      .strict()
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const [{ supabaseAdmin }, auth, dfz] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("./auth.server"),
+      import("./digiflazz.server"),
+    ]);
+    let admin;
+    try {
+      admin = await auth.requireNataPermission("catalog");
+    } catch {
+      return { ok: false as const, error: "Izin katalog diperlukan atau sesi berakhir." };
+    }
+
+    if (data.mode === "percent" && data.value > 500) {
+      return { ok: false as const, error: "Margin persen brand maksimal 500%." };
+    }
+
+    const brandKey = data.brand.trim().toUpperCase();
+    const [dfzCfg, catalog] = await Promise.all([
+      dfz.loadNataDigiflazzConfig(),
+      dfz.loadNataResolvedCatalog({ includeInactive: true }),
+    ]);
+
+    const matchingSkus = catalog.items.filter(
+      (s) => s.brand.trim().toUpperCase() === brandKey,
+    );
+    const nowIso = new Date().toISOString();
+    const nextStore = {
+      ...dfzCfg.profitStore,
+      skuRules: { ...dfzCfg.profitStore.skuRules },
+      brandRules: { ...dfzCfg.profitStore.brandRules },
+    };
+
+    if (data.mode === "default") {
+      delete nextStore.brandRules[brandKey];
+    } else {
+      nextStore.brandRules[brandKey] = {
+        mode: data.mode,
+        value: data.mode === "percent" ? Number(Math.min(500, data.value).toFixed(2)) : Math.round(data.value),
+        roundTo: data.roundTo,
+        updatedAt: nowIso,
+      };
+    }
+
+    if (data.clearSkuOverridesInBrand && matchingSkus.length > 0) {
+      const codes = matchingSkus.map((s) => s.buyer_sku_code);
+      for (const code of codes) {
+        delete nextStore.skuRules[code];
+      }
+      await (supabaseAdmin as any)
+        .from("nata_sku_overrides")
+        .update({ selling_price_idr: null, updated_at: nowIso })
+        .in("buyer_sku_code", codes);
+    }
+
+    const saved = await dfz.saveNataProfitStore(nextStore);
+    if (!saved.ok) return { ok: false as const, error: saved.error };
+
+    dfz.clearNataCatalogCache();
+    await auth.writeNataAuditLog({
+      admin,
+      action: "nata.brand.profit_rule",
+      entityType: "nata_digiflazz_config",
+      entityId: brandKey,
+      afterData: {
+        brand: brandKey,
+        mode: data.mode,
+        value: data.value,
+        roundTo: data.roundTo,
+        clearSkuOverridesInBrand: data.clearSkuOverridesInBrand,
+        affectedCount: matchingSkus.length,
+      },
+    });
+
+    const valLabel =
+      data.mode === "percent"
+        ? `${data.value}%`
+        : `Rp${Math.round(data.value).toLocaleString("id-ID")}`;
+    const msgText =
+      data.mode === "default"
+        ? `Aturan keuntungan brand ${brandKey} dikembalikan ke default toko.`
+        : `Aturan keuntungan brand ${brandKey} (+${valLabel}) aktif untuk ${matchingSkus.length} SKU dan otomatis berlaku untuk produk baru hasil sinkronisasi Digiflazz.`;
+
+    return {
+      ok: true as const,
+      brand: brandKey,
+      affectedCount: matchingSkus.length,
+      message: msgText,
+    };
   });
 
 export const bulkRepriceNataSkus = createServerFn({ method: "POST" })
@@ -804,12 +1326,15 @@ export const bulkRepriceNataSkus = createServerFn({ method: "POST" })
     ]);
     let admin;
     try {
-      admin = await auth.requireNataAdmin();
+      admin = await auth.requireNataPermission("catalog");
     } catch {
-      return { ok: false as const, error: "Sesi admin berakhir." };
+      return { ok: false as const, error: "Izin katalog diperlukan atau sesi berakhir." };
     }
 
-    const catalog = await dfz.loadNataResolvedCatalog();
+    const [dfzCfg, catalog] = await Promise.all([
+      dfz.loadNataDigiflazzConfig(),
+      dfz.loadNataResolvedCatalog({ includeInactive: true }),
+    ]);
     const filterLower = data.brandFilter.toLowerCase();
     const targets = catalog.items.filter((s) =>
       filterLower ? s.brand.toLowerCase().includes(filterLower) : true,
@@ -819,20 +1344,42 @@ export const bulkRepriceNataSkus = createServerFn({ method: "POST" })
     }
 
     const nowIso = new Date().toISOString();
+    const nextStore = {
+      ...dfzCfg.profitStore,
+      skuRules: { ...dfzCfg.profitStore.skuRules },
+    };
     const rows = targets.slice(0, 500).map((s) => {
-      const base = s.cost_idr > 0 ? s.cost_idr : s.selling_price_idr;
+      // Gunakan modal asli (mode dedicated) atau harga dasar shared SEBELUM override agar tidak double-compounding
+      const base = s.cost_known && s.cost_idr > 0 ? s.cost_idr : s.base_catalog_price_idr;
+      nextStore.skuRules[s.buyer_sku_code] = {
+        mode: data.marginMode,
+        value: data.marginMode === "percent" ? Number(Math.min(500, data.marginValue).toFixed(2)) : Math.round(data.marginValue),
+        roundTo: data.roundTo,
+        updatedAt: nowIso,
+      };
       return {
         buyer_sku_code: s.buyer_sku_code,
-        selling_price_idr: computeSellingPrice(base, data.marginMode, data.marginValue, data.roundTo),
-        active: true,
+        selling_price_idr: computeCustomSkuSellingPrice(
+          base,
+          data.marginMode,
+          data.marginValue,
+          data.roundTo,
+          s.base_catalog_price_idr,
+        ),
+        active: s.active,
         updated_at: nowIso,
       };
     });
 
-    const { error } = await (supabaseAdmin as any)
-      .from("nata_sku_overrides")
-      .upsert(rows, { onConflict: "buyer_sku_code" });
-    if (error) return { ok: false as const, error: "Gagal memperbarui harga massal." };
+    const [ovRes, storeRes] = await Promise.all([
+      (supabaseAdmin as any)
+        .from("nata_sku_overrides")
+        .upsert(rows, { onConflict: "buyer_sku_code" }),
+      dfz.saveNataProfitStore(nextStore),
+    ]);
+    if (ovRes.error || !storeRes.ok) {
+      return { ok: false as const, error: "Gagal memperbarui harga massal." };
+    }
 
     dfz.clearNataCatalogCache();
     await auth.writeNataAuditLog({
@@ -854,7 +1401,7 @@ export const listNataAdminPromos = createServerFn({ method: "GET" }).handler(asy
     import("./auth.server"),
   ]);
   try {
-    await auth.requireNataAdmin();
+    await auth.requireNataPermission("marketing");
   } catch {
     return { unauthenticated: true as const, banners: [] as any[], vouchers: [] as any[], flashSales: [] as any[] };
   }
@@ -899,9 +1446,14 @@ export const upsertNataBanner = createServerFn({ method: "POST" })
     ]);
     let admin;
     try {
-      admin = await auth.requireNataAdmin();
+      admin = await auth.requireNataPermission("marketing");
     } catch {
-      return { ok: false as const, error: "Sesi admin berakhir." };
+      return { ok: false as const, error: "Izin marketing diperlukan atau sesi berakhir." };
+    }
+    const safeTargetUrl = sanitizeNataUrl(data.targetUrl, false);
+    const safeImageUrl = sanitizeNataUrl(data.imageUrl, true);
+    if (safeTargetUrl === null || safeImageUrl === null) {
+      return { ok: false as const, error: "URL tujuan atau gambar banner tidak aman (hanya izinkan /path atau https://)." };
     }
     const sb = supabaseAdmin as any;
     const payload = {
@@ -909,8 +1461,8 @@ export const upsertNataBanner = createServerFn({ method: "POST" })
       subtitle: data.subtitle,
       badge: data.badge,
       cta_label: data.ctaLabel,
-      target_url: data.targetUrl,
-      image_url: data.imageUrl,
+      target_url: safeTargetUrl,
+      image_url: safeImageUrl,
       accent_hex: data.accentHex,
       is_active: data.isActive,
       sort_order: data.sortOrder,
@@ -931,12 +1483,14 @@ export const deleteNataBanner = createServerFn({ method: "POST" })
       import("@/integrations/supabase/client.server"),
       import("./auth.server"),
     ]);
+    let admin;
     try {
-      await auth.requireNataAdmin();
+      admin = await auth.requireNataPermission("marketing");
     } catch {
-      return { ok: false as const, error: "Sesi admin berakhir." };
+      return { ok: false as const, error: "Izin marketing diperlukan atau sesi berakhir." };
     }
     await (supabaseAdmin as any).from("nata_banners").delete().eq("id", data.id);
+    await auth.writeNataAuditLog({ admin, action: "nata.banner.delete", entityType: "nata_banners", entityId: data.id });
     return { ok: true as const };
   });
 
@@ -966,9 +1520,9 @@ export const upsertNataVoucher = createServerFn({ method: "POST" })
     ]);
     let admin;
     try {
-      admin = await auth.requireNataAdmin();
+      admin = await auth.requireNataPermission("marketing");
     } catch {
-      return { ok: false as const, error: "Sesi admin berakhir." };
+      return { ok: false as const, error: "Izin marketing diperlukan atau sesi berakhir." };
     }
     const sb = supabaseAdmin as any;
     const payload = {
@@ -999,12 +1553,14 @@ export const deleteNataVoucher = createServerFn({ method: "POST" })
       import("@/integrations/supabase/client.server"),
       import("./auth.server"),
     ]);
+    let admin;
     try {
-      await auth.requireNataAdmin();
+      admin = await auth.requireNataPermission("marketing");
     } catch {
-      return { ok: false as const, error: "Sesi admin berakhir." };
+      return { ok: false as const, error: "Izin marketing diperlukan atau sesi berakhir." };
     }
     await (supabaseAdmin as any).from("nata_vouchers").delete().eq("id", data.id);
+    await auth.writeNataAuditLog({ admin, action: "nata.voucher.delete", entityType: "nata_vouchers", entityId: data.id });
     return { ok: true as const };
   });
 
@@ -1033,9 +1589,9 @@ export const upsertNataFlashSale = createServerFn({ method: "POST" })
     ]);
     let admin;
     try {
-      admin = await auth.requireNataAdmin();
+      admin = await auth.requireNataPermission("marketing");
     } catch {
-      return { ok: false as const, error: "Sesi admin berakhir." };
+      return { ok: false as const, error: "Izin marketing diperlukan atau sesi berakhir." };
     }
     const sb = supabaseAdmin as any;
     const payload = {
@@ -1066,13 +1622,15 @@ export const deleteNataFlashSale = createServerFn({ method: "POST" })
       import("./auth.server"),
       import("./digiflazz.server"),
     ]);
+    let admin;
     try {
-      await auth.requireNataAdmin();
+      admin = await auth.requireNataPermission("marketing");
     } catch {
-      return { ok: false as const, error: "Sesi admin berakhir." };
+      return { ok: false as const, error: "Izin marketing diperlukan atau sesi berakhir." };
     }
     await (supabaseAdmin as any).from("nata_flash_sales").delete().eq("id", data.id);
     dfz.clearNataCatalogCache();
+    await auth.writeNataAuditLog({ admin, action: "nata.flash_sale.delete", entityType: "nata_flash_sales", entityId: data.id });
     return { ok: true as const };
   });
 
@@ -1086,7 +1644,7 @@ export const listNataAdminExplore = createServerFn({ method: "GET" }).handler(as
     import("./auth.server"),
   ]);
   try {
-    await auth.requireNataAdmin();
+    await auth.requireNataPermission("community");
   } catch {
     return {
       unauthenticated: true as const,
@@ -1132,9 +1690,13 @@ export const upsertNataArticle = createServerFn({ method: "POST" })
     ]);
     let admin;
     try {
-      admin = await auth.requireNataAdmin();
+      admin = await auth.requireNataPermission("community");
     } catch {
-      return { ok: false as const, error: "Sesi admin berakhir." };
+      return { ok: false as const, error: "Izin konten komunitas diperlukan atau sesi berakhir." };
+    }
+    const safeCoverUrl = sanitizeNataUrl(data.coverUrl, true);
+    if (safeCoverUrl === null) {
+      return { ok: false as const, error: "URL gambar cover artikel tidak aman (hanya izinkan /path atau https://)." };
     }
     const sb = supabaseAdmin as any;
     const payload = {
@@ -1144,7 +1706,7 @@ export const upsertNataArticle = createServerFn({ method: "POST" })
       content: data.content,
       category: data.category,
       game_name: data.gameName,
-      cover_url: data.coverUrl,
+      cover_url: safeCoverUrl,
       is_active: true,
       updated_at: new Date().toISOString(),
     };
@@ -1163,12 +1725,14 @@ export const deleteNataArticle = createServerFn({ method: "POST" })
       import("@/integrations/supabase/client.server"),
       import("./auth.server"),
     ]);
+    let admin;
     try {
-      await auth.requireNataAdmin();
+      admin = await auth.requireNataPermission("community");
     } catch {
-      return { ok: false as const, error: "Sesi admin berakhir." };
+      return { ok: false as const, error: "Izin konten komunitas diperlukan atau sesi berakhir." };
     }
     await (supabaseAdmin as any).from("nata_articles").delete().eq("id", data.id);
+    await auth.writeNataAuditLog({ admin, action: "nata.article.delete", entityType: "nata_articles", entityId: data.id });
     return { ok: true as const };
   });
 
@@ -1196,9 +1760,9 @@ export const upsertNataTournament = createServerFn({ method: "POST" })
     ]);
     let admin;
     try {
-      admin = await auth.requireNataAdmin();
+      admin = await auth.requireNataPermission("community");
     } catch {
-      return { ok: false as const, error: "Sesi admin berakhir." };
+      return { ok: false as const, error: "Izin konten komunitas diperlukan atau sesi berakhir." };
     }
     const sb = supabaseAdmin as any;
     const payload = {
@@ -1228,12 +1792,14 @@ export const deleteNataTournament = createServerFn({ method: "POST" })
       import("@/integrations/supabase/client.server"),
       import("./auth.server"),
     ]);
+    let admin;
     try {
-      await auth.requireNataAdmin();
+      admin = await auth.requireNataPermission("community");
     } catch {
-      return { ok: false as const, error: "Sesi admin berakhir." };
+      return { ok: false as const, error: "Izin konten komunitas diperlukan atau sesi berakhir." };
     }
     await (supabaseAdmin as any).from("nata_tournaments").delete().eq("id", data.id);
+    await auth.writeNataAuditLog({ admin, action: "nata.tournament.delete", entityType: "nata_tournaments", entityId: data.id });
     return { ok: true as const };
   });
 
@@ -1261,9 +1827,9 @@ export const upsertNataLivescore = createServerFn({ method: "POST" })
     ]);
     let admin;
     try {
-      admin = await auth.requireNataAdmin();
+      admin = await auth.requireNataPermission("community");
     } catch {
-      return { ok: false as const, error: "Sesi admin berakhir." };
+      return { ok: false as const, error: "Izin konten komunitas diperlukan atau sesi berakhir." };
     }
     const sb = supabaseAdmin as any;
     const payload = {
@@ -1293,12 +1859,14 @@ export const deleteNataLivescore = createServerFn({ method: "POST" })
       import("@/integrations/supabase/client.server"),
       import("./auth.server"),
     ]);
+    let admin;
     try {
-      await auth.requireNataAdmin();
+      admin = await auth.requireNataPermission("community");
     } catch {
-      return { ok: false as const, error: "Sesi admin berakhir." };
+      return { ok: false as const, error: "Izin konten komunitas diperlukan atau sesi berakhir." };
     }
     await (supabaseAdmin as any).from("nata_livescores").delete().eq("id", data.id);
+    await auth.writeNataAuditLog({ admin, action: "nata.livescore.delete", entityType: "nata_livescores", entityId: data.id });
     return { ok: true as const };
   });
 
@@ -1313,7 +1881,7 @@ export const getNataPaymentAdminStatus = createServerFn({ method: "GET" }).handl
     import("./qris.server"),
   ]);
   try {
-    await auth.requireNataAdmin();
+    await auth.requireNataPermission("finance");
   } catch {
     return { unauthenticated: true as const };
   }
@@ -1437,7 +2005,7 @@ export const saveNataPaymentConfig = createServerFn({ method: "POST" })
         return { ok: false as const, error: "API Key sidecar wajib diisi sebelum mengaktifkan QRIS." };
       }
       if (!data.staticQris && !existing?.staticQris) {
-        return { ok: false as const, error: "String QRIS statis milik akun teman wajib diisi terlebih dahulu." };
+        return { ok: false as const, error: "String QRIS statis akun Shopee Partner wajib diisi terlebih dahulu." };
       }
     }
 
@@ -1467,15 +2035,15 @@ export const saveNataPaymentConfig = createServerFn({ method: "POST" })
 export const checkNataQrisTokenAction = createServerFn({ method: "POST" }).handler(async () => {
   const [auth, qris] = await Promise.all([import("./auth.server"), import("./qris.server")]);
   try {
-    await auth.requireNataAdmin();
+    await auth.requireNataPermission("finance");
   } catch {
-    return { ok: false as const, error: "Sesi admin berakhir." };
+    return { ok: false as const, error: "Izin keuangan diperlukan atau sesi berakhir." };
   }
   const cfg = await qris.loadNataQrisConfig();
   if (!cfg || !cfg.apiKey) {
     return { ok: false as const, error: "Simpan API Key sidecar terlebih dahulu sebelum mengecek token." };
   }
-  const res = await qris.checkNataSidecarTokenStatus(cfg);
+  const res = await qris.checkNataSidecarTokenStatus(cfg, { forceLive: true });
   if (!res.ok) return { ok: false as const, error: res.message };
   return { ok: true as const, valid: res.valid, message: res.message, latencyMs: res.latencyMs };
 });
@@ -1503,8 +2071,16 @@ export const updateNataQrisTokenAction = createServerFn({ method: "POST" })
       action: "nata.payment.token_updated",
       entityType: "nata_payment_configs",
     });
-    const verified = await qris.checkNataSidecarTokenStatus(cfg);
-    return { ok: true as const, message: res.message, valid: verified.ok ? verified.valid : undefined };
+    const verified = await qris.checkNataSidecarTokenStatus(cfg, { forceLive: true });
+    return {
+      ok: true as const,
+      message: verified.ok
+        ? verified.valid
+          ? "Token Shopee Partner berhasil diperbarui dan terverifikasi aktif ke ShopeePay."
+          : `Token terkirim ke sidecar, tetapi uji langsung gagal: ${verified.message}`
+        : `${res.message} (uji langsung tertunda: ${verified.message})`,
+      valid: verified.ok ? verified.valid : false,
+    };
   });
 
 /* -------------------------------------------------------------------------- */
@@ -1514,7 +2090,7 @@ export const updateNataQrisTokenAction = createServerFn({ method: "POST" })
 export const getNataDigiflazzAdminState = createServerFn({ method: "GET" }).handler(async () => {
   const [auth, dfz] = await Promise.all([import("./auth.server"), import("./digiflazz.server")]);
   try {
-    await auth.requireNataAdmin();
+    await auth.requireNataPermission("digiflazz");
   } catch {
     return { unauthenticated: true as const };
   }
@@ -1626,9 +2202,9 @@ export const triggerNataDigiflazzAction = createServerFn({ method: "POST" })
     const [auth, dfz] = await Promise.all([import("./auth.server"), import("./digiflazz.server")]);
     let admin;
     try {
-      admin = await auth.requireNataAdmin();
+      admin = await auth.requireNataPermission("digiflazz");
     } catch {
-      return { ok: false as const, error: "Sesi admin berakhir." };
+      return { ok: false as const, error: "Izin Digiflazz diperlukan atau sesi berakhir." };
     }
     if (data.action === "check_balance") {
       return dfz.checkNataDigiflazzBalanceNow();
@@ -1642,6 +2218,72 @@ export const triggerNataDigiflazzAction = createServerFn({ method: "POST" })
     });
     return res;
   });
+
+/** Ringkasan cepat status bahaya operasional untuk Global Health Banner di Shell Admin. */
+export const getNataAdminAlertsSummary = createServerFn({ method: "GET" }).handler(async () => {
+  const [{ supabaseAdmin }, auth, qris, dfz] = await Promise.all([
+    import("@/integrations/supabase/client.server"),
+    import("./auth.server"),
+    import("./qris.server"),
+    import("./digiflazz.server"),
+  ]);
+  const admin = await auth.readCurrentNataAdmin();
+  if (!admin) {
+    return {
+      authenticated: false as const,
+      qrisReady: false,
+      qrisTokenBad: false,
+      depositIdr: null as number | null,
+      depositBlocked: false,
+      failedOrReviewCount: 0,
+      pendingRefundsCount: 0,
+      customProfitSkuCount: 0,
+      customBrandRuleCount: 0,
+    };
+  }
+  const sb = supabaseAdmin as any;
+  const [qrisCfg, dfzCfg, failedRes, refundRes] = await Promise.all([
+    qris.loadNataQrisConfig(),
+    dfz.loadNataDigiflazzConfig(),
+    sb
+      .from("nata_orders")
+      .select("id", { count: "exact", head: true })
+      .eq("payment_status", "paid")
+      .in("fulfillment_status", ["failed", "review"]),
+    sb
+      .from("nata_refunds")
+      .select("id", { count: "exact", head: true })
+      .in("status", ["requested", "approved"])
+      .then((r: any) => r, () => ({ count: 0 })),
+  ]);
+
+  let depositIdr = dfzCfg.lastDepositIdr;
+  if (dfzCfg.sourceMode === "shared_ebrystore") {
+    try {
+      const { data: creds } = await sb.rpc("digiflazz_read_credentials");
+      if (creds && creds.last_deposit_idr != null) {
+        depositIdr = Number(creds.last_deposit_idr);
+      }
+    } catch {
+      // Pakai deposit terakhir Nata
+    }
+  }
+
+  const qrisReady = qris.isNataQrisReady(qrisCfg);
+  return {
+    authenticated: true as const,
+    qrisReady,
+    qrisTokenBad: Boolean(qrisReady && qrisCfg?.lastTokenValid === false),
+    depositIdr,
+    depositBlocked: Boolean(
+      dfzCfg.enforceDepositGuard && depositIdr !== null && depositIdr < dfzCfg.depositCriticalFloorIdr,
+    ),
+    failedOrReviewCount: Number(failedRes?.count ?? 0),
+    pendingRefundsCount: Number(refundRes?.count ?? 0),
+    customProfitSkuCount: Object.keys(dfzCfg.profitStore.skuRules).length,
+    customBrandRuleCount: Object.keys(dfzCfg.profitStore.brandRules).length,
+  };
+});
 
 /* -------------------------------------------------------------------------- */
 /* 8. PENGATURAN BRAND LENGKAP NATAGAMESTORE                                  */
@@ -1692,10 +2334,11 @@ export const saveNataAdminBrandSettings = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data }) => {
-    const [{ supabaseAdmin }, auth, brandMod] = await Promise.all([
+    const [{ supabaseAdmin }, auth, brandMod, { sanitizeNataUrl }] = await Promise.all([
       import("@/integrations/supabase/client.server"),
       import("./auth.server"),
       import("./brand.server"),
+      import("./admin-modules"),
     ]);
     let admin;
     try {
@@ -1704,9 +2347,27 @@ export const saveNataAdminBrandSettings = createServerFn({ method: "POST" })
       return { ok: false as const, error: "Hanya Owner yang dapat mengubah pengaturan brand." };
     }
 
+    const urlFields = [
+      ["logo_url", "Logo Utama"],
+      ["logo_dark_url", "Logo Mode Gelap"],
+      ["favicon_url", "Favicon"],
+      ["instagram_url", "Instagram"],
+      ["tiktok_url", "TikTok"],
+      ["discord_url", "Discord"],
+      ["seo_og_image_url", "Gambar Open Graph"],
+    ] as const;
+    const sanitized: Record<string, unknown> = { ...data };
+    for (const [field, label] of urlFields) {
+      const cleaned = sanitizeNataUrl(data[field], true);
+      if (cleaned === null) {
+        return { ok: false as const, error: `URL ${label} tidak aman (hanya izinkan /path atau https://).` };
+      }
+      sanitized[field] = cleaned;
+    }
+
     const { error } = await (supabaseAdmin as any)
       .from("nata_brand_settings")
-      .update({ ...data, updated_at: new Date().toISOString() })
+      .update({ ...sanitized, updated_at: new Date().toISOString() })
       .eq("singleton", true);
 
     if (error) return { ok: false as const, error: "Gagal menyimpan pengaturan brand." };
@@ -1729,11 +2390,24 @@ export const listNataAdminTeamAndAudit = createServerFn({ method: "GET" }).handl
     import("@/integrations/supabase/client.server"),
     import("./auth.server"),
   ]);
-  let admin;
-  try {
-    admin = await auth.requireNataAdmin();
-  } catch {
-    return { unauthenticated: true as const, members: [] as any[], auditLogs: [] as any[] };
+  const admin = await auth.readCurrentNataAdmin();
+  if (!admin) {
+    return {
+      unauthenticated: true as const,
+      forbidden: false as const,
+      currentRole: "operator" as const,
+      members: [] as any[],
+      auditLogs: [] as any[],
+    };
+  }
+  if (admin.role !== "owner") {
+    return {
+      unauthenticated: false as const,
+      forbidden: true as const,
+      currentRole: admin.role,
+      members: [] as any[],
+      auditLogs: [] as any[],
+    };
   }
 
   const sb = supabaseAdmin as any;
@@ -1755,6 +2429,7 @@ export const listNataAdminTeamAndAudit = createServerFn({ method: "GET" }).handl
 
   return {
     unauthenticated: false as const,
+    forbidden: false as const,
     currentRole: admin.role,
     members: membersRes.data ?? [],
     auditLogs: logsRes.data ?? [],

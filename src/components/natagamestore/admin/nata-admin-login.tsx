@@ -1,17 +1,20 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertCircle, Loader2, Lock, ShieldCheck } from "@/components/icons/lucide-compat";
+import { Eye, EyeOff, Loader2, Lock } from "@/components/icons/lucide-compat";
 import {
   bootstrapFirstNataOwner,
   getNataAdminAuthState,
   loginNataAdmin,
 } from "@/lib/natagamestore/admin.functions";
 import { resolveNataHref } from "@/lib/natagamestore/types";
+import { NataAdminBanner } from "./nata-admin-ui";
+import "./nata-admin-system.css";
 
 export function NataAdminLoginView() {
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [bootstrapKey, setBootstrapKey] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,21 +61,26 @@ export function NataAdminLoginView() {
       }
       window.location.assign(resolveNataHref("/admin"));
     } catch {
-      setError("Gagal memproses login. Coba lagi.");
+      setError("Gagal memproses login. Periksa koneksi Anda lalu coba lagi.");
     } finally {
       setSubmitting(false);
     }
   };
 
   const brandName = state?.brandName || "NataGamestore";
+  const accentColor =
+    state?.accentColor && !state.accentColor.toLowerCase().startsWith("#38b")
+      ? state.accentColor
+      : "#E11D48";
 
   return (
-    <div className="nata-root nata-admin-precision flex min-h-dvh items-center justify-center px-4 py-12">
+    <main className="nata-root nata-admin-precision flex min-h-dvh items-center justify-center px-4 py-12">
       <div className="nata-card w-full max-w-md p-6 sm:p-8">
         <div className="flex items-center gap-3">
           <span
-            className="flex h-10 w-10 items-center justify-center rounded-xl font-extrabold text-sm"
-            style={{ backgroundColor: state?.accentColor && !state.accentColor.toLowerCase().startsWith("#38b") ? state.accentColor : "#E11D48", color: "#ffffff" }}
+            aria-hidden
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold"
+            style={{ backgroundColor: accentColor, color: "#ffffff" }}
           >
             {brandName.slice(0, 2).toUpperCase()}
           </span>
@@ -89,39 +97,40 @@ export function NataAdminLoginView() {
         </div>
 
         {isLoading ? (
-          <div className="py-12 text-center text-sm text-[var(--nata-muted)]">
-            <Loader2 className="mx-auto h-6 w-6 animate-spin text-[var(--nata-accent)]" />
+          <div role="status" className="py-12 text-center text-sm text-[var(--nata-muted)]">
+            <Loader2 aria-hidden className="mx-auto h-6 w-6 animate-spin text-[var(--nata-accent)]" />
+            <p className="mt-2 text-xs">Memeriksa sesi admin...</p>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             {state?.needsBootstrap ? (
-              <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-200">
-                <ShieldCheck className="mb-1 h-4 w-4 text-amber-300" />
+              <NataAdminBanner tone="warning">
                 {state.canBootstrapDirectly
-                  ? "Terdeteksi sesi Super Admin aktif. Anda dapat langsung membuat akun Owner pertama NataGamestore untuk pemilik toko."
+                  ? "Terdeteksi sesi Super Admin aktif. Anda dapat langsung membuat akun Owner pertama untuk pengelola toko."
                   : "Setup owner pertama mewajibkan sesi Super Admin atau kunci NATA_BOOTSTRAP_KEY dari server."}
-              </div>
+              </NataAdminBanner>
             ) : null}
 
             {state?.needsBootstrap ? (
-              <div>
+              <div className="space-y-1">
                 <label htmlFor="nata-login-name" className="block text-xs font-bold text-[var(--nata-text)]">
                   Nama Owner
                 </label>
                 <input
                   id="nata-login-name"
                   type="text"
+                  autoComplete="name"
                   required
                   minLength={2}
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Nama pengelola NataGamestore"
-                  className="nata-input mt-1.5"
+                  placeholder="Nama pengelola toko"
+                  className="nata-input"
                 />
               </div>
             ) : null}
 
-            <div>
+            <div className="space-y-1">
               <label htmlFor="nata-login-email" className="block text-xs font-bold text-[var(--nata-text)]">
                 Email Admin
               </label>
@@ -129,60 +138,71 @@ export function NataAdminLoginView() {
                 id="nata-login-email"
                 type="email"
                 autoComplete="email"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="owner@natagamestore.com"
-                className="nata-input mt-1.5"
+                placeholder="email@domain.com"
+                className="nata-input"
               />
             </div>
 
-            <div>
+            <div className="space-y-1">
               <label htmlFor="nata-login-pw" className="block text-xs font-bold text-[var(--nata-text)]">
                 Kata Sandi
               </label>
-              <input
-                id="nata-login-pw"
-                type="password"
-                autoComplete={state?.needsBootstrap ? "new-password" : "current-password"}
-                required
-                minLength={state?.needsBootstrap ? 10 : 6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={state?.needsBootstrap ? "Minimal 10 karakter" : "Masukkan kata sandi"}
-                className="nata-input mt-1.5"
-              />
+              <div className="relative">
+                <input
+                  id="nata-login-pw"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete={state?.needsBootstrap ? "new-password" : "current-password"}
+                  required
+                  minLength={state?.needsBootstrap ? 10 : 6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={state?.needsBootstrap ? "Minimal 10 karakter" : "Masukkan kata sandi"}
+                  className="nata-input !pr-12"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-pressed={showPassword}
+                  aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+                  className="absolute right-0 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--nata-muted)] hover:text-[var(--nata-text)]"
+                >
+                  {showPassword ? <EyeOff aria-hidden className="h-4 w-4" /> : <Eye aria-hidden className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
 
             {state?.needsBootstrap && !state.canBootstrapDirectly ? (
-              <div>
+              <div className="space-y-1">
                 <label htmlFor="nata-boot-key" className="block text-xs font-bold text-[var(--nata-text)]">
                   Kunci Bootstrap Server (NATA_BOOTSTRAP_KEY)
                 </label>
                 <input
                   id="nata-boot-key"
                   type="password"
+                  autoComplete="off"
                   required
                   value={bootstrapKey}
                   onChange={(e) => setBootstrapKey(e.target.value)}
                   placeholder="Masukkan kunci bootstrap"
-                  className="nata-input mt-1.5"
+                  className="nata-input nata-mono"
                 />
               </div>
             ) : null}
 
-            {error ? (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200"
-              >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
-                <span>{error}</span>
-              </div>
-            ) : null}
+            {error ? <NataAdminBanner tone="bad">{error}</NataAdminBanner> : null}
 
-            <button type="submit" disabled={submitting} className="nata-btn-primary w-full py-2.5">
-              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
+            <button type="submit" disabled={submitting} className="nata-btn-primary w-full">
+              {submitting ? (
+                <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
+              ) : (
+                <Lock aria-hidden className="h-4 w-4" />
+              )}
               {state?.needsBootstrap ? "Buat Akun Owner & Masuk" : "Masuk Dashboard Admin"}
             </button>
           </form>
@@ -191,12 +211,12 @@ export function NataAdminLoginView() {
         <div className="mt-6 border-t border-[var(--nata-border)] pt-4 text-center">
           <a
             href={resolveNataHref("/")}
-            className="text-xs font-semibold text-[var(--nata-muted)] hover:text-[var(--nata-text)]"
+            className="inline-flex min-h-11 items-center text-xs font-semibold text-[var(--nata-muted)] hover:text-[var(--nata-text)]"
           >
             Kembali ke Storefront {brandName}
           </a>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

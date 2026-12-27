@@ -58,6 +58,10 @@ export function hashNataPassword(plain: string): string {
   return `scrypt:v1:${salt}:${derived}`;
 }
 
+/** Hash scrypt dummy untuk proteksi timing side-channel saat akun tidak ditemukan. */
+export const DUMMY_NATA_SCRYPT_HASH =
+  "scrypt:v1:0123456789abcdef0123456789abcdef:00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000";
+
 export function verifyNataPassword(plain: string, storedHash: string): boolean {
   const parts = storedHash.split(":");
   if (parts.length !== 4 || parts[0] !== "scrypt" || parts[1] !== "v1") return false;

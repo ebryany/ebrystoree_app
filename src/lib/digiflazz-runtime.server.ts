@@ -483,6 +483,27 @@ export async function processDigiflazzWebhook(params: {
   }
 
   const outcome = classifyDigiflazzRc(tx.rc, tx.status);
+
+  // Rute real-time untuk transaksi white-label NataGamestore (`ref_id` berawalan `NATA-`)
+  if (tx.ref_id.startsWith("NATA-")) {
+    const { applyNataDigiflazzWebhookUpdate } = await import("./natagamestore/digiflazz.server");
+    const nataRes = await applyNataDigiflazzWebhookUpdate(tx);
+    if (rec?.id) {
+      await adminDb().rpc("digiflazz_finish_webhook_event", {
+        _event_id: rec.id,
+        _processing_status: nataRes.matched ? "processed" : "ignored",
+        _error_message: null,
+      });
+    }
+    if (typeof tx.buyer_last_saldo === "number" && !process.env.VITEST) {
+      void maybeNotifyDigiflazzLowDeposit();
+    }
+    return {
+      httpStatus: 200 as const,
+      body: { ok: true, outcome, target: "natagamestore", result: nataRes },
+    };
+  }
+
   const { data: applyData, error: applyErr } = await adminDb().rpc(
     "digiflazz_apply_provider_update",
     {

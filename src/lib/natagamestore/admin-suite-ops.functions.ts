@@ -47,7 +47,19 @@ export const getNataExecutiveDashboard = createServerFn({ method: "GET" })
     ]);
 
     const admin = await auth.readCurrentNataAdmin();
-    if (!admin) return { unauthenticated: true as const };
+    if (!admin) return { unauthenticated: true as const, forbidden: false as const };
+    const canViewDashboard =
+      admin.role === "owner" ||
+      admin.permissions?.all === true ||
+      admin.permissions?.orders === true ||
+      admin.permissions?.finance === true;
+    if (!canViewDashboard) {
+      return {
+        unauthenticated: false as const,
+        forbidden: true as const,
+        error: "Ringkasan keuangan hanya tersedia untuk Owner atau Operator dengan izin Pesanan/Keuangan.",
+      };
+    }
 
     const sb = supabaseAdmin as any;
     const sinceIso = new Date(Date.now() - data.days * 86_400_000).toISOString();
@@ -63,6 +75,7 @@ export const getNataExecutiveDashboard = createServerFn({ method: "GET" })
       reconcileRes,
       brand,
       digiState,
+      dfzCfg,
       qrisCfg,
       waHealth,
     ] = await Promise.all([
@@ -95,6 +108,7 @@ export const getNataExecutiveDashboard = createServerFn({ method: "GET" })
         serviceActive: false,
         sourceMode: "shared_ebrystore" as const,
       })),
+      digi.loadNataDigiflazzConfig(),
       qris.loadNataQrisConfig(),
       wa.loadNataWhatsAppStatus().catch(() => ({ health: { ok: false, configured: false, statusText: "Belum aktif" }, config: { enabled: false }, session: null })),
     ]);
@@ -199,6 +213,7 @@ export const getNataExecutiveDashboard = createServerFn({ method: "GET" })
 
     return {
       unauthenticated: false as const,
+      forbidden: false as const,
       days: data.days,
       triage: {
         failedOrReview,
@@ -256,9 +271,13 @@ export const getNataExecutiveDashboard = createServerFn({ method: "GET" })
       counts: {
         activeGames: Number(gamesCountRes.count ?? 0),
         activeSkus: skus.length,
+        customProfitSkus: Object.keys(dfzCfg.profitStore.skuRules).length,
+        customBrandRules: Object.keys(dfzCfg.profitStore.brandRules).length,
         registeredMembers: Number(membersCountRes.count ?? 0),
         uniqueGuests: guestSet.size,
       },
+      depositIdr: digiState.depositIdr,
+      depositSourceMode: digiState.sourceMode,
       recentAudits: auditRes.data ?? [],
     };
   });
@@ -282,7 +301,33 @@ export const listNataAdminUsers = createServerFn({ method: "GET" })
       import("@/integrations/supabase/client.server"),
       import("./auth.server"),
     ]);
-    await auth.requireNataPermission("community");
+    try {
+      await auth.requireNataPermission("community");
+    } catch (err) {
+      return {
+        ok: false as const,
+        forbidden: true as const,
+        error: err instanceof auth.NataForbiddenError ? err.message : "Sesi admin diperlukan.",
+        counts: { all: 0, active: 0, buyers: 0, guest: 0, registered: 0 },
+        totalMemberBalanceIdr: 0,
+        users: [] as Array<{
+          key: string;
+          memberId: string | null;
+          type: "registered" | "guest";
+          displayName: string;
+          whatsapp: string;
+          email: string;
+          points: number;
+          balanceIdr: number;
+          isActive: boolean;
+          orderCount: number;
+          paidCount: number;
+          totalSpent: number;
+          lastActivityAt: string;
+          joinedAt: string;
+        }>,
+      };
+    }
     const sb = supabaseAdmin as any;
 
     let membersRes = await sb
@@ -555,7 +600,35 @@ export const listNataMemberWalletActivityFn = createServerFn({ method: "GET" })
       import("@/integrations/supabase/client.server"),
       import("./auth.server"),
     ]);
-    await auth.requireNataPermission("community");
+    try {
+      await auth.requireNataPermission("community");
+    } catch {
+      return {
+        ok: false as const,
+        forbidden: true as const,
+        ledger: [] as Array<{
+          id: string;
+          member_id: string;
+          entry_type: string;
+          amount_idr: number;
+          balance_before_idr: number;
+          balance_after_idr: number;
+          note: string;
+          created_at: string;
+        }>,
+        topups: [] as Array<{
+          id: string;
+          member_id: string;
+          topup_number: string;
+          base_amount_idr: number;
+          unique_code: number;
+          payable_amount_idr: number;
+          status: string;
+          paid_at: string | null;
+          created_at: string;
+        }>,
+      };
+    }
     const sb = supabaseAdmin as any;
 
     let ledgerQ = sb
@@ -575,8 +648,8 @@ export const listNataMemberWalletActivityFn = createServerFn({ method: "GET" })
     }
 
     const [ledgerRes, topupsRes] = await Promise.all([
-      ledgerQ.then((r: any) => r).catch(() => ({ data: [] })),
-      topupsQ.then((r: any) => r).catch(() => ({ data: [] })),
+      ledgerQ.then((r: any) => r, () => ({ data: [] })),
+      topupsQ.then((r: any) => r, () => ({ data: [] })),
     ]);
 
     const ledger: Array<{
@@ -637,7 +710,16 @@ export const getNataOrderQueue = createServerFn({ method: "GET" }).handler(async
     import("@/integrations/supabase/client.server"),
     import("./auth.server"),
   ]);
-  await auth.requireNataPermission("orders");
+  try {
+    await auth.requireNataPermission("orders");
+  } catch (err) {
+    return {
+      ok: false as const,
+      forbidden: true as const,
+      error: err instanceof auth.NataForbiddenError ? err.message : "Izin pesanan diperlukan.",
+      items: [] as any[],
+    };
+  }
   const sb = supabaseAdmin as any;
   const { data } = await sb
     .from("nata_orders")
@@ -647,7 +729,7 @@ export const getNataOrderQueue = createServerFn({ method: "GET" }).handler(async
     .in("fulfillment_status", ["failed", "review", "pending", "dispatching"])
     .order("updated_at", { ascending: false })
     .limit(100);
-  return { ok: true as const, items: data ?? [] };
+  return { ok: true as const, forbidden: false as const, items: data ?? [] };
 });
 
 export const listNataRefunds = createServerFn({ method: "GET" }).handler(async () => {
@@ -655,11 +737,25 @@ export const listNataRefunds = createServerFn({ method: "GET" }).handler(async (
     import("@/integrations/supabase/client.server"),
     import("./auth.server"),
   ]);
-  await auth.requireNataPermission("orders");
+  let admin;
+  try {
+    admin = await auth.requireNataPermission("orders");
+  } catch (err) {
+    return {
+      ok: false as const,
+      forbidden: true as const,
+      error: err instanceof auth.NataForbiddenError ? err.message : "Izin pesanan diperlukan.",
+      currentRole: "operator" as const,
+      migrationPending: false,
+      items: [] as any[],
+    };
+  }
   const sb = supabaseAdmin as any;
   const { data, error } = await sb.from("nata_refunds").select("*").order("created_at", { ascending: false }).limit(100);
-  if (error && isMissingRelationError(error)) return { ok: true as const, migrationPending: true, items: [] };
-  return { ok: true as const, migrationPending: false, items: data ?? [] };
+  if (error && isMissingRelationError(error)) {
+    return { ok: true as const, forbidden: false as const, currentRole: admin.role, migrationPending: true, items: [] };
+  }
+  return { ok: true as const, forbidden: false as const, currentRole: admin.role, migrationPending: false, items: data ?? [] };
 });
 
 export const createNataRefund = createServerFn({ method: "POST" })
@@ -780,7 +876,16 @@ export const searchNataSnReceipts = createServerFn({ method: "GET" })
       import("@/integrations/supabase/client.server"),
       import("./auth.server"),
     ]);
-    await auth.requireNataPermission("orders");
+    try {
+      await auth.requireNataPermission("orders");
+    } catch (err) {
+      return {
+        ok: false as const,
+        forbidden: true as const,
+        error: err instanceof auth.NataForbiddenError ? err.message : "Izin pesanan diperlukan.",
+        items: [] as any[],
+      };
+    }
     const sb = supabaseAdmin as any;
     const safeQ = sanitizePostgrestQuery(data.query);
     let q = sb
@@ -797,7 +902,7 @@ export const searchNataSnReceipts = createServerFn({ method: "GET" })
       );
     }
     const { data: rows } = await q;
-    return { ok: true as const, items: rows ?? [] };
+    return { ok: true as const, forbidden: false as const, items: rows ?? [] };
   });
 
 export const listNataTargetRules = createServerFn({ method: "GET" }).handler(async () => {
@@ -805,11 +910,21 @@ export const listNataTargetRules = createServerFn({ method: "GET" }).handler(asy
     import("@/integrations/supabase/client.server"),
     import("./auth.server"),
   ]);
-  await auth.requireNataPermission("security");
+  try {
+    await auth.requireNataPermission("security");
+  } catch (err) {
+    return {
+      ok: false as const,
+      forbidden: true as const,
+      error: err instanceof auth.NataForbiddenError ? err.message : "Izin keamanan diperlukan.",
+      migrationPending: false,
+      items: [] as any[],
+    };
+  }
   const sb = supabaseAdmin as any;
   const { data, error } = await sb.from("nata_target_rules").select("*").order("created_at", { ascending: false }).limit(150);
-  if (error && isMissingRelationError(error)) return { ok: true as const, migrationPending: true, items: [] };
-  return { ok: true as const, migrationPending: false, items: data ?? [] };
+  if (error && isMissingRelationError(error)) return { ok: true as const, forbidden: false as const, migrationPending: true, items: [] };
+  return { ok: true as const, forbidden: false as const, migrationPending: false, items: data ?? [] };
 });
 
 export const upsertNataTargetRule = createServerFn({ method: "POST" })
@@ -871,7 +986,19 @@ export const getNataReconcileMonitor = createServerFn({ method: "GET" }).handler
     import("@/integrations/supabase/client.server"),
     import("./auth.server"),
   ]);
-  await auth.requireNataPermission("orders");
+  try {
+    await auth.requireNataPermission("orders");
+  } catch (err) {
+    return {
+      ok: false as const,
+      forbidden: true as const,
+      error: err instanceof auth.NataForbiddenError ? err.message : "Izin pesanan diperlukan.",
+      migrationPending: false,
+      runs: [] as any[],
+      waitingPaymentCount: 0,
+      pendingFulfillmentCount: 0,
+    };
+  }
   const sb = supabaseAdmin as any;
   const [runsRes, waitingRes, pendingRes] = await Promise.all([
     sb.from("nata_reconcile_runs").select("*").order("created_at", { ascending: false }).limit(25),
@@ -880,6 +1007,7 @@ export const getNataReconcileMonitor = createServerFn({ method: "GET" }).handler
   ]);
   return {
     ok: true as const,
+    forbidden: false as const,
     migrationPending: Boolean(runsRes.error && isMissingRelationError(runsRes.error)),
     runs: runsRes.data ?? [],
     waitingPaymentCount: Number(waitingRes.count ?? 0),
@@ -888,40 +1016,135 @@ export const getNataReconcileMonitor = createServerFn({ method: "GET" }).handler
 });
 
 export const triggerNataManualReconcile = createServerFn({ method: "POST" }).handler(async () => {
-  const [{ supabaseAdmin }, auth, digi] = await Promise.all([
+  const [{ supabaseAdmin }, auth, digi, qris] = await Promise.all([
     import("@/integrations/supabase/client.server"),
     import("./auth.server"),
     import("./digiflazz.server"),
+    import("./qris.server"),
   ]);
   const admin = await auth.requireNataPermission("orders");
   const sb = supabaseAdmin as any;
   const started = Date.now();
-  const { data: pendingOrders } = await sb
-    .from("nata_orders")
-    .select("id, fulfillment_status")
-    .eq("payment_status", "paid")
-    .in("fulfillment_status", ["pending", "queued"])
-    .limit(15);
+  const sinceIso = new Date(Date.now() - 4 * 3600_000).toISOString();
+  const stuckBeforeIso = new Date(Date.now() - 2 * 60_000).toISOString();
 
+  const [{ data: waitingOrders }, { data: pendingTopups }, { data: stuckRows }, { data: pendingOrders }] =
+    await Promise.all([
+      sb
+        .from("nata_orders")
+        .select("id, qr_reservation_id, payable_amount_idr, created_at, expired_at")
+        .eq("payment_status", "waiting_payment")
+        .gte("created_at", sinceIso)
+        .order("updated_at", { ascending: true })
+        .limit(8),
+      sb
+        .from("nata_member_topups")
+        .select("id, payable_amount_idr, created_at, expires_at")
+        .eq("status", "pending")
+        .gte("created_at", sinceIso)
+        .limit(6)
+        .then((r: any) => r, () => ({ data: [] })),
+      sb
+        .from("nata_orders")
+        .select("id, digiflazz_ref_id")
+        .eq("payment_status", "paid")
+        .eq("fulfillment_status", "dispatching")
+        .lt("updated_at", stuckBeforeIso)
+        .limit(5),
+      sb
+        .from("nata_orders")
+        .select("id, fulfillment_status")
+        .eq("payment_status", "paid")
+        .in("fulfillment_status", ["pending", "queued"])
+        .limit(15),
+    ]);
+
+  let checkedQris = 0;
+  let matchedQris = 0;
   let completed = 0;
   let failed = 0;
+  let recovered = 0;
+
+  for (const row of stuckRows ?? []) {
+    const nextStatus = row.digiflazz_ref_id ? "pending" : "queued";
+    await sb
+      .from("nata_orders")
+      .update({ fulfillment_status: nextStatus, updated_at: new Date().toISOString() })
+      .eq("id", row.id)
+      .eq("fulfillment_status", "dispatching");
+    recovered++;
+    const p = await digi.pollNataPendingDigiflazzOrder(String(row.id), { bypassCooldown: true }).catch(() => null);
+    if (p?.status === "succeeded") completed++;
+    else if (p?.status === "failed") failed++;
+  }
+
+  for (const row of waitingOrders ?? []) {
+    if (!row.qr_reservation_id) continue;
+    checkedQris++;
+    const res = await qris
+      .checkAndSettleNataOrderQris({
+        orderId: String(row.id),
+        reservationId: String(row.qr_reservation_id),
+        payableAmountIdr: Number(row.payable_amount_idr),
+        createdAtIso: String(row.created_at),
+        bypassCooldown: true,
+      })
+      .catch(() => ({ checked: false, paid: false }));
+    if (res.paid) {
+      matchedQris++;
+      const disp = await digi.dispatchNataOrderToDigiflazz(String(row.id)).catch(() => null);
+      if (disp?.status === "succeeded") completed++;
+      else if (disp?.status === "failed") failed++;
+    } else if (Date.parse(String(row.expired_at)) <= Date.now()) {
+      await sb
+        .from("nata_orders")
+        .update({ payment_status: "expired", updated_at: new Date().toISOString() })
+        .eq("id", row.id)
+        .eq("payment_status", "waiting_payment");
+    }
+  }
+
+  for (const topup of pendingTopups ?? []) {
+    checkedQris++;
+    const res = await qris
+      .checkAndSettleNataMemberTopupQris({
+        topupId: String(topup.id),
+        payableAmountIdr: Number(topup.payable_amount_idr),
+        createdAtIso: String(topup.created_at),
+        bypassCooldown: true,
+      })
+      .catch(() => ({ checked: false, paid: false }));
+    if (res.paid) matchedQris++;
+    else if (Date.parse(String(topup.expires_at)) <= Date.now()) {
+      await sb
+        .from("nata_member_topups")
+        .update({ status: "expired", updated_at: new Date().toISOString() })
+        .eq("id", topup.id)
+        .eq("status", "pending");
+    }
+  }
+
   for (const ord of pendingOrders ?? []) {
     if (ord.fulfillment_status === "queued") {
       const res = await digi.dispatchNataOrderToDigiflazz(String(ord.id)).catch(() => null);
       if (res?.status === "succeeded") completed++;
       else if (res?.status === "failed") failed++;
     } else {
-      await digi.pollNataPendingDigiflazzOrder(String(ord.id)).catch(() => {});
+      const p = await digi.pollNataPendingDigiflazzOrder(String(ord.id), { bypassCooldown: true }).catch(() => null);
+      if (p?.status === "succeeded") completed++;
+      else if (p?.status === "failed") failed++;
     }
   }
 
   const durationMs = Date.now() - started;
-  const summary = `Diproses ${(pendingOrders ?? []).length} order · ${completed} sukses · ${failed} gagal (${durationMs} ms)`;
+  const summary = `Cek ${checkedQris} QRIS (${matchedQris} lunas) · ${(pendingOrders ?? []).length + recovered} Digiflazz · ${completed} sukses · ${failed} gagal (${durationMs} ms)`;
   await sb
     .from("nata_reconcile_runs")
     .insert({
       trigger_source: "manual_admin",
-      polled_digiflazz: (pendingOrders ?? []).length,
+      checked_qris: checkedQris,
+      matched_qris: matchedQris,
+      polled_digiflazz: (pendingOrders ?? []).length + recovered,
       completed_orders: completed,
       failed_orders: failed,
       duration_ms: durationMs,
@@ -933,6 +1156,49 @@ export const triggerNataManualReconcile = createServerFn({ method: "POST" }).han
   return { ok: true as const, message: summary };
 });
 
+/** Kirim langsung struk SN ke WhatsApp pembeli via OpenWA dari Modul #5 (Cari Bukti SN). */
+export const sendNataSnReceiptViaWa = createServerFn({ method: "POST" })
+  .validator((input: unknown) => z.object({ orderId: z.string().uuid() }).strict().parse(input))
+  .handler(async ({ data }) => {
+    const [{ supabaseAdmin }, auth, waSrv, { loadNataBrandSettingsServer }] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("./auth.server"),
+      import("./whatsapp.server"),
+      import("./brand.server"),
+    ]);
+    const admin = await auth.requireNataPermission("orders");
+    const sb = supabaseAdmin as any;
+    const { data: ord } = await sb.from("nata_orders").select("*").eq("id", data.orderId).maybeSingle();
+    if (!ord) return { ok: false as const, error: "Pesanan tidak ditemukan." };
+    if (!ord.guest_whatsapp) return { ok: false as const, error: "Nomor WhatsApp pembeli tidak tersedia." };
+    const brand = await loadNataBrandSettingsServer();
+    const message = [
+      `*Struk Resmi ${brand.brand_name}*`,
+      `Invoice: ${ord.invoice_number}`,
+      `Produk: ${ord.game_name} - ${ord.product_name}`,
+      `Tujuan: ${ord.target_combined}`,
+      `Total: Rp${Math.round(Number(ord.payable_amount_idr || 0)).toLocaleString("id-ID")}`,
+      `SN / Token: ${ord.provider_sn || "-"}`,
+      `Status: SUKSES`,
+    ].join("\n");
+    const res = await waSrv.sendNataWhatsAppMessage({
+      phone: String(ord.guest_whatsapp),
+      message,
+      eventKey: "order_completed_resend",
+      orderInvoice: String(ord.invoice_number),
+    });
+    if (res.ok) {
+      await auth.writeNataAuditLog({
+        admin,
+        action: "nata.sn.resend_wa",
+        entityType: "nata_orders",
+        entityId: String(ord.id),
+      });
+      return { ok: true as const, message: "Struk resmi berhasil dikirim ke WhatsApp pembeli." };
+    }
+    return { ok: false as const, error: res.error || "Gagal mengirim WhatsApp." };
+  });
+
 /* -------------------------------------------------------------------------- */
 /* 4. DOMAIN 2 — KESEHATAN SKU, CUT-OFF WIB & RIWAYAT MODAL (#11 & #14)       */
 /* -------------------------------------------------------------------------- */
@@ -943,32 +1209,75 @@ export const getNataCatalogHealthAndCost = createServerFn({ method: "GET" }).han
     import("./auth.server"),
     import("./digiflazz.server"),
   ]);
-  await auth.requireNataPermission("catalog");
+  try {
+    await auth.requireNataPermission("catalog");
+  } catch (err) {
+    return {
+      ok: false as const,
+      forbidden: true as const,
+      error: err instanceof auth.NataForbiddenError ? err.message : "Izin katalog diperlukan.",
+      sourceMode: "shared_ebrystore" as const,
+      skus: [] as any[],
+      brandRules: {} as Record<string, any>,
+      defaultMargin: {
+        mode: "percent" as const,
+        value: 4,
+        roundTo: 100 as const,
+        minProfitIdr: 0,
+      },
+      summary: { total: 0, ready: 0, cutoff: 0, gangguan: 0, lowMargin: 0, customProfit: 0, inactive: 0 },
+      costHistory: [] as any[],
+    };
+  }
   const sb = supabaseAdmin as any;
 
-  const [cat, costHistRes] = await Promise.all([
-    digi.loadNataResolvedCatalog(),
+  const [cat, dfzCfg, costHistRes] = await Promise.all([
+    digi.loadNataResolvedCatalog({ includeInactive: true }),
+    digi.loadNataDigiflazzConfig(),
     sb.from("nata_cost_history").select("*").order("recorded_at", { ascending: false }).limit(80),
   ]);
 
   const skus = (cat.items ?? []).map((s: any) => {
     const cutoff = isWithinDigiflazzCutOff(String(s.start_cut_off ?? ""), String(s.end_cut_off ?? ""));
+    const baseRef = s.cost_known && Number(s.cost_idr ?? 0) > 0
+      ? Number(s.cost_idr)
+      : Number(s.base_catalog_price_idr ?? 0);
+    const estProfit = Number(s.selling_price_idr ?? 0) - baseRef;
     let health: "ready" | "cutoff" | "buyer_off" | "seller_off" | "low_margin" = "ready";
     if (s.availability === "unavailable") health = "seller_off";
     else if (cutoff || s.availability === "cutoff") health = "cutoff";
-    else if (Number(s.selling_price_idr ?? 0) <= Number(s.cost_idr ?? 0)) health = "low_margin";
+    else if (
+      (s.cost_known && estProfit <= 0) ||
+      (dfzCfg.minProfitIdr > 0 && estProfit < dfzCfg.minProfitIdr && s.profit_source !== "global_default") ||
+      estProfit < 0
+    ) {
+      health = "low_margin";
+    }
     return { ...s, health, isCutoffNow: cutoff };
   });
 
   return {
     ok: true as const,
+    forbidden: false as const,
+    sourceMode: cat.sourceMode,
     skus,
+    brandRules: dfzCfg.profitStore.brandRules,
+    defaultMargin: {
+      mode: dfzCfg.defaultMarginMode,
+      value: dfzCfg.defaultMarginValue,
+      roundTo: dfzCfg.defaultRoundTo,
+      minProfitIdr: dfzCfg.minProfitIdr,
+    },
     summary: {
       total: skus.length,
-      ready: skus.filter((s: any) => s.health === "ready").length,
+      ready: skus.filter((s: any) => s.active && s.health === "ready").length,
       cutoff: skus.filter((s: any) => s.health === "cutoff").length,
       gangguan: skus.filter((s: any) => s.health === "seller_off" || s.health === "buyer_off").length,
       lowMargin: skus.filter((s: any) => s.health === "low_margin").length,
+      customProfit: skus.filter(
+        (s: any) => s.profit_source === "sku_custom" || s.profit_source === "brand_custom" || s.profit_source === "override_legacy",
+      ).length,
+      inactive: skus.filter((s: any) => s.active === false).length,
     },
     costHistory: costHistRes.data ?? [],
   };
@@ -987,7 +1296,31 @@ export const getNataFinanceSuite = createServerFn({ method: "GET" })
       import("@/integrations/supabase/client.server"),
       import("./auth.server"),
     ]);
-    await auth.requireNataPermission("finance");
+    try {
+      await auth.requireNataPermission("finance");
+    } catch (err) {
+      return {
+        ok: false as const,
+        forbidden: true as const,
+        error: err instanceof auth.NataForbiddenError ? err.message : "Izin keuangan diperlukan.",
+        days: data.days,
+        reconcile: {
+          qrisInflow: 0,
+          totalUniqueCodes: 0,
+          totalAdminFees: 0,
+          totalDigiflazzCost: 0,
+          totalRefunded: 0,
+          netCashMargin: 0,
+          recordedProfit: 0,
+        },
+        daily: [] as Array<{ date: string; revenue: number; profit: number; count: number }>,
+        byGame: [] as Array<{ game: string; orders: number; revenue: number; cost: number; profit: number }>,
+        qrisReservations: [] as any[],
+        feeTiers: [] as any[],
+        paidOrdersSample: [] as any[],
+        refundsSample: [] as any[],
+      };
+    }
     const sb = supabaseAdmin as any;
     const sinceIso = new Date(Date.now() - data.days * 86_400_000).toISOString();
 
@@ -1001,7 +1334,13 @@ export const getNataFinanceSuite = createServerFn({ method: "GET" })
         .order("created_at", { ascending: false })
         .limit(3000),
       sb.from("nata_qris_reservations").select("*").order("created_at", { ascending: false }).limit(80),
-      sb.from("nata_refunds").select("amount_idr, status, created_at").gte("created_at", sinceIso).then((r: any) => r, () => ({ data: [] })),
+      sb
+        .from("nata_refunds")
+        .select("id, order_id, amount_idr, method, destination, reason, status, proof_reference, created_at")
+        .gte("created_at", sinceIso)
+        .order("created_at", { ascending: false })
+        .limit(300)
+        .then((r: any) => r, () => ({ data: [] })),
       sb.from("nata_fee_tiers").select("*").order("min_amount_idr", { ascending: true }).then((r: any) => r, () => ({ data: [] })),
     ]);
 
@@ -1014,6 +1353,11 @@ export const getNataFinanceSuite = createServerFn({ method: "GET" })
     let totalProfit = 0;
     let totalRefunded = 0;
     const byGame = new Map<string, { game: string; orders: number; revenue: number; cost: number; profit: number }>();
+    const dailyMap = new Map<string, { date: string; revenue: number; profit: number; count: number }>();
+    for (let i = data.days - 1; i >= 0; i--) {
+      const d = new Date(Date.now() - i * 86_400_000).toISOString().slice(0, 10);
+      dailyMap.set(d, { date: d, revenue: 0, profit: 0, count: 0 });
+    }
 
     for (const o of orders) {
       if (o.payment_status !== "paid") continue;
@@ -1025,6 +1369,13 @@ export const getNataFinanceSuite = createServerFn({ method: "GET" })
       totalAdminFees += Number(o.admin_fee_idr ?? 0);
       totalDigiflazzCost += cost;
       totalProfit += prof;
+      const dayKey = String(o.created_at ?? "").slice(0, 10);
+      const bucket = dailyMap.get(dayKey);
+      if (bucket) {
+        bucket.revenue += payable;
+        bucket.profit += prof;
+        bucket.count += 1;
+      }
       const g = String(o.game_name || o.game_slug || "Lainnya");
       const cur = byGame.get(g) ?? { game: g, orders: 0, revenue: 0, cost: 0, profit: 0 };
       cur.orders += 1;
@@ -1040,6 +1391,7 @@ export const getNataFinanceSuite = createServerFn({ method: "GET" })
 
     return {
       ok: true as const,
+      forbidden: false as const,
       days: data.days,
       reconcile: {
         qrisInflow,
@@ -1050,10 +1402,12 @@ export const getNataFinanceSuite = createServerFn({ method: "GET" })
         netCashMargin: qrisInflow - totalDigiflazzCost - totalRefunded,
         recordedProfit: totalProfit,
       },
+      daily: Array.from(dailyMap.values()),
       byGame: Array.from(byGame.values()).sort((a, b) => b.revenue - a.revenue),
       qrisReservations: qrisRes.data ?? [],
       feeTiers: tiersRes.data ?? [],
       paidOrdersSample: orders.filter((o) => o.payment_status === "paid").slice(0, 500),
+      refundsSample: refunds,
     };
   });
 
@@ -1116,7 +1470,11 @@ export const getNataCustomPaymentMethods = createServerFn({ method: "GET" }).han
     import("./auth.server"),
     import("../crypto.server"),
   ]);
-  await auth.requireNataAdmin("owner");
+  try {
+    await auth.requireNataAdmin("owner");
+  } catch {
+    return { ok: false as const, forbidden: true as const, methods: [] as NataCustomPaymentMethod[] };
+  }
   const { data } = await (supabaseAdmin as any)
     .from("nata_payment_configs")
     .select("custom_payment_methods_enc")
@@ -1132,7 +1490,7 @@ export const getNataCustomPaymentMethods = createServerFn({ method: "GET" }).han
       methods = [];
     }
   }
-  return { ok: true as const, methods };
+  return { ok: true as const, forbidden: false as const, methods };
 });
 
 export const saveNataCustomPaymentMethods = createServerFn({ method: "POST" })
@@ -1184,6 +1542,33 @@ export const saveNataCustomPaymentMethods = createServerFn({ method: "POST" })
 /* -------------------------------------------------------------------------- */
 /* 6. DOMAIN 4 — DIGIFLAZZ ANTI-BONCOS, DEPOSIT LEDGER & SANDBOX (#21–#24)    */
 /* -------------------------------------------------------------------------- */
+
+export const getNataDigiflazzAntiBoncos = createServerFn({ method: "GET" }).handler(async () => {
+  const [auth, dfz] = await Promise.all([import("./auth.server"), import("./digiflazz.server")]);
+  try {
+    await auth.requireNataPermission("digiflazz");
+  } catch {
+    return { ok: false as const, forbidden: true as const };
+  }
+  const cfg = await dfz.loadNataDigiflazzConfig();
+  return {
+    ok: true as const,
+    forbidden: false as const,
+    config: {
+      minProfitIdr: cfg.minProfitIdr,
+      maxAutoSkuCostIdr: cfg.maxAutoSkuCostIdr,
+      enforceDepositGuard: cfg.enforceDepositGuard,
+      depositAlertThresholdIdr: cfg.depositAlertThresholdIdr,
+      depositCriticalFloorIdr: cfg.depositCriticalFloorIdr,
+      enforcePriceSpikeGuard: cfg.enforcePriceSpikeGuard,
+      priceSpikeThresholdPercent: cfg.priceSpikeThresholdPercent,
+      costBufferPercent: cfg.costBufferPercent,
+      enforceNonMultiGuard: cfg.enforceNonMultiGuard,
+      autoSyncEnabled: cfg.autoSyncEnabled,
+      autoRepriceOnSync: cfg.autoRepriceOnSync,
+    },
+  };
+});
 
 export const saveNataDigiflazzAntiBoncos = createServerFn({ method: "POST" })
   .validator((input: unknown) =>
@@ -1238,7 +1623,20 @@ export const listNataDepositLedger = createServerFn({ method: "GET" }).handler(a
     import("@/integrations/supabase/client.server"),
     import("./auth.server"),
   ]);
-  await auth.requireNataPermission("digiflazz");
+  try {
+    await auth.requireNataPermission("digiflazz");
+  } catch (err) {
+    return {
+      ok: false as const,
+      forbidden: true as const,
+      error: err instanceof auth.NataForbiddenError ? err.message : "Izin Digiflazz diperlukan.",
+      migrationPending: false,
+      currentDeposit: null as number | null,
+      dailyBurnRate: 0,
+      estimatedDaysLeft: null as number | null,
+      entries: [] as any[],
+    };
+  }
   const sb = supabaseAdmin as any;
   const [entriesRes, cfgRes, cost7dRes] = await Promise.all([
     sb.from("nata_deposit_ledger").select("*").order("created_at", { ascending: false }).limit(60),
@@ -1257,6 +1655,7 @@ export const listNataDepositLedger = createServerFn({ method: "GET" }).handler(a
 
   return {
     ok: true as const,
+    forbidden: false as const,
     migrationPending: Boolean(entriesRes.error && isMissingRelationError(entriesRes.error)),
     currentDeposit,
     dailyBurnRate,
@@ -1303,11 +1702,22 @@ export const listNataSupplierLogs = createServerFn({ method: "GET" }).handler(as
     import("@/integrations/supabase/client.server"),
     import("./auth.server"),
   ]);
-  await auth.requireNataPermission("digiflazz");
+  try {
+    await auth.requireNataPermission("digiflazz");
+  } catch (err) {
+    return {
+      ok: false as const,
+      forbidden: true as const,
+      error: err instanceof auth.NataForbiddenError ? err.message : "Izin Digiflazz diperlukan.",
+      migrationPending: false,
+      logs: [] as any[],
+    };
+  }
   const sb = supabaseAdmin as any;
   const { data, error } = await sb.from("nata_supplier_logs").select("*").order("created_at", { ascending: false }).limit(80);
   return {
     ok: true as const,
+    forbidden: false as const,
     migrationPending: Boolean(error && isMissingRelationError(error)),
     logs: data ?? [],
   };

@@ -12,7 +12,9 @@ import {
   NATA_ADMIN_MODULES,
   NATA_MODULE_BY_KEY,
   escapeCsvFormulaCell,
+  isPrivateOrReservedIp,
   isSafeBotWebhookUrl,
+  isSafeSmtpHost,
   isValidHexColor,
   isValidVerificationToken,
   sanitizeNataUrl,
@@ -22,12 +24,22 @@ import {
 import { hashNataPassword, verifyNataPassword } from "../natagamestore/auth.server";
 import {
   combineGameTarget,
+  computeCustomSkuSellingPrice,
+  computeNataTieredAdminFee,
   computeSellingPrice,
+  formatNataFulfillmentStatusLabel,
+  formatNataPaymentStatusLabel,
+  formatNataSkuCardTitle,
   formatPlnToken20,
+  isInternalInquiryDigiflazzSku,
+  isNataSpotlightSku,
   isValidIndonesianWhatsapp,
   maskWhatsappNumber,
+  parseNataCustomProfitStore,
   resolveNataHref,
+  sanitizeNataProviderMessage,
 } from "../natagamestore/types";
+import { matchSkusForGame } from "../natagamestore/digiflazz.server";
 
 function walkTsx(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
@@ -436,5 +448,386 @@ describe("NataGamestore SQL migration & UI Anti-Slop invariants", () => {
     const reconcileSrc = readFileSync("src/routes/api/public/jobs/nata-reconcile.ts", "utf8");
     expect(reconcileSrc).toContain("nata_member_topups");
     expect(reconcileSrc).toContain("checkAndSettleNataMemberTopupQris");
+  });
+
+  it("Hardening Transaksi QRIS, Digiflazz, RBAC & Anti-Slop 40 Modul Admin (2026-12-26)", () => {
+    // 1. Bebas crash `.rpc(...).catch(` / `.insert(...).catch(` pada seluruh backend NataGamestore
+    const backendFiles = walkTsx("src/lib/natagamestore");
+    for (const file of backendFiles) {
+      const src = readFileSync(file, "utf8");
+      expect(src, `${file} memanggil .rpc(...).catch() yang crash pada Supabase PostgrestBuilder`).not.toMatch(
+        /\.rpc\([^)]*\)\s*\.catch\(/,
+      );
+      expect(src, `${file} memanggil .insert(...).catch() yang crash pada Supabase PostgrestBuilder`).not.toMatch(
+        /\.insert\([^)]*\)\s*\.catch\(/,
+      );
+    }
+
+    // 2. Digiflazz check balance memakai RPC nyata `digiflazz_record_deposit` (bukan `digiflazz_record_deposit_snapshot`)
+    const dfzSrc = readFileSync("src/lib/natagamestore/digiflazz.server.ts", "utf8");
+    expect(dfzSrc).toContain("digiflazz_record_deposit");
+    expect(dfzSrc).not.toContain("digiflazz_record_deposit_snapshot");
+    expect(dfzSrc).toContain("nata_supplier_logs");
+    expect(dfzSrc).toContain("nata_cost_history");
+    expect(dfzSrc).toContain("dispatchNataOrderEventNotifications");
+
+    // 3. QRIS sidecar mendeteksi login timeout / code 200020 pada HTTP 400/500 & melakukan uji langsung token
+    const qrisSrc = readFileSync("src/lib/natagamestore/qris.server.ts", "utf8");
+    expect(qrisSrc).toContain("isShopeepayTokenInvalidPayload");
+    expect(qrisSrc).toContain("200020");
+    expect(qrisSrc).toContain("login timeout");
+    expect(qrisSrc).toContain("forceLive");
+
+    const ebryQrisSrc = readFileSync("src/lib/shopeepay-qris.server.ts", "utf8");
+    expect(ebryQrisSrc).toContain("200020");
+    expect(ebryQrisSrc).toContain("GATEWAY_TOKEN_INVALID");
+
+    // 4. Storefront menegakkan Non-Multi Guard, Fee Tiers, Quick Top-Up Config & Expiry Blacklist
+    const sfSrc = readFileSync("src/lib/natagamestore/storefront.functions.ts", "utf8");
+    expect(sfSrc).toContain("enforceNonMultiGuard");
+    expect(sfSrc).toContain("nata_fee_tiers");
+    expect(sfSrc).toContain("quick_topup_config");
+    expect(sfSrc).toContain("expires_at.is.null");
+
+    // 5. Reconcile memulihkan order `dispatching` macet & mencatat ke `nata_reconcile_runs`
+    const recSrc = readFileSync("src/routes/api/public/jobs/nata-reconcile.ts", "utf8");
+    expect(recSrc).toContain("dispatching");
+    expect(recSrc).toContain("nata_reconcile_runs");
+
+    // 6. Admin actions memiliki guard `needsForceConfirm`, refund saldo member, URL sanitization & RBAC
+    const adminFnSrc = readFileSync("src/lib/natagamestore/admin.functions.ts", "utf8");
+    expect(adminFnSrc).toContain("needsForceConfirm");
+    expect(adminFnSrc).toContain("refund_to_member_balance");
+    expect(adminFnSrc).toContain("getNataAdminAlertsSummary");
+    expect(adminFnSrc).toContain("sanitizeNataUrl");
+
+    // 7. Penolakan klaim reward mengembalikan poin member & stok item secara aman
+    const sysFnSrc = readFileSync("src/lib/natagamestore/admin-suite-system.functions.ts", "utf8");
+    expect(sysFnSrc).toContain("pointsRefunded");
+    expect(sysFnSrc).toContain('.eq("status", "pending")');
+    expect(sysFnSrc).toContain("toggleNataRewardItem");
+    expect(sysFnSrc).toContain("deleteNataRewardItem");
+
+    // 8. Template email & WA default bebas em-dash
+    const emailSrv = readFileSync("src/lib/natagamestore/email.server.ts", "utf8");
+    const waSrv = readFileSync("src/lib/natagamestore/whatsapp.server.ts", "utf8");
+    expect(emailSrv).not.toContain("\u2014");
+    expect(waSrv).not.toContain("\u2014");
+
+    // 9. Seluruh file UI Admin NataGamestore bebas pola AI slop, bebas window.confirm, bebas dark-only classes
+    const adminUiFiles = walkTsx("src/components/natagamestore/admin");
+    expect(adminUiFiles.length).toBeGreaterThanOrEqual(14);
+    for (const file of adminUiFiles) {
+      const content = readFileSync(file, "utf8");
+      expect(content, `${file} memakai window.confirm`).not.toContain("window.confirm");
+      expect(content, `${file} memakai warna gelap hardcoded bg-[#0d121c] / bg-[#0f1c2e]`).not.toMatch(
+        /bg-\[#0[df]/i,
+      );
+      expect(content, `${file} memakai kelas kontras dark-only text-emerald/rose/amber-200/300/400`).not.toMatch(
+        /\btext-(emerald|rose|amber)-(200|300|400)\b/,
+      );
+      expect(content, `${file} mengandung kata tidak profesional "milik teman" / "Khusus Teman"`).not.toMatch(
+        /milik teman|khusus teman|akun teman/i,
+      );
+      expect(content, `${file} mengandung em-dash`).not.toContain("\u2014");
+      expect(content, `${file} mengandung Sparkles atau Zap`).not.toMatch(/\b(Sparkles|Zap)\b/);
+    }
+
+    // 10. Perbaikan bug spesifik UI terverifikasi di kode sumber
+    const teamSrc = readFileSync("src/components/natagamestore/admin/nata-admin-team.tsx", "utf8");
+    expect(teamSrc).toContain("hadAll");
+    expect(teamSrc).toContain("reset_password");
+
+    const catSrc = readFileSync("src/components/natagamestore/admin/nata-admin-catalog.tsx", "utf8");
+    expect(catSrc).toContain("parseServerOptions");
+    expect(catSrc).toContain("serializeServerOptions");
+
+    const finSrc = readFileSync(
+      "src/components/natagamestore/admin/modules/domain-finance-supplier-views.tsx",
+      "utf8",
+    );
+    expect(finSrc).toContain("getNataDigiflazzAntiBoncos");
+    expect(finSrc).toContain("Daftar Refund");
+
+    const mktSrc = readFileSync(
+      "src/components/natagamestore/admin/modules/domain-marketing-community-views.tsx",
+      "utf8",
+    );
+    expect(mktSrc).toContain("Katalog Hadiah Poin");
+    expect(mktSrc).toContain("toggleNataRewardItem");
+
+    const sysUiSrc = readFileSync(
+      "src/components/natagamestore/admin/modules/domain-system-views.tsx",
+      "utf8",
+    );
+    expect(sysUiSrc).toContain("Peristiwa Pengiriman WhatsApp Otomatis");
+    expect(sysUiSrc).toContain('activeNavKey="seo-legal"');
+  });
+
+  it("Custom Profit Engine per SKU & Brand + Executive Command Center (2026-12-27)", () => {
+    const fromArr = parseNataCustomProfitStore([{ min: 0, max: 10000, pct: 5 }]);
+    expect(fromArr.version).toBe(2);
+    expect(fromArr.tiers.length).toBe(1);
+    expect(Object.keys(fromArr.skuRules)).toHaveLength(0);
+    expect(Object.keys(fromArr.brandRules)).toHaveLength(0);
+
+    const parsed = parseNataCustomProfitStore({
+      version: 2,
+      tiers: [],
+      skuRules: {
+        ff50: { mode: "fixed", value: 500, roundTo: 100, updatedAt: "2026-12-27T00:00:00Z" },
+        ml86: { mode: "percent", value: 9999, roundTo: 500, updatedAt: "2026-12-27T00:00:00Z" },
+        bad: { mode: "invalid", value: -10, roundTo: 999 },
+      },
+      brandRules: {
+        "free fire": { mode: "fixed", value: 350, roundTo: 100, updatedAt: "2026-12-27T00:00:00Z" },
+      },
+    });
+    expect(parsed.skuRules.ff50?.mode).toBe("fixed");
+    expect(parsed.skuRules.ff50?.value).toBe(500);
+    expect(parsed.skuRules.ml86?.value).toBe(500);
+    expect(parsed.skuRules.bad).toBeUndefined();
+    expect(parsed.brandRules["FREE FIRE"]?.value).toBe(350);
+
+    expect(computeCustomSkuSellingPrice(7413, "default", 0, 100, 7800)).toBe(7800);
+    expect(computeCustomSkuSellingPrice(7413, "fixed", 500, 100, 7800)).toBe(8000);
+    expect(computeCustomSkuSellingPrice(7413, "fixed", 500, 1, 7800)).toBe(7913);
+    expect(computeCustomSkuSellingPrice(10000, "percent", 5, 100, 10400)).toBe(10500);
+    expect(computeCustomSkuSellingPrice(7413, "manual", 8250, 100, 7800)).toBe(8250);
+    expect(computeCustomSkuSellingPrice(7413, "manual", 100, 1, 7800)).toBe(500);
+
+    const adminFnSrc = readFileSync("src/lib/natagamestore/admin.functions.ts", "utf8");
+    expect(adminFnSrc).toContain("batchSaveNataSkuProfitRules");
+    expect(adminFnSrc).toContain("saveNataBrandProfitRule");
+    expect(adminFnSrc).toContain('requireNataPermission("catalog")');
+
+    const sysCss = readFileSync(
+      "src/components/natagamestore/admin/nata-admin-system.css",
+      "utf8",
+    );
+    expect(sysCss).toContain("@layer components");
+
+    const studioSrc = readFileSync(
+      "src/components/natagamestore/admin/nata-sku-pricing-studio.tsx",
+      "utf8",
+    );
+    expect(studioSrc).toContain("batchSaveNataSkuProfitRules");
+    expect(studioSrc).toContain("saveNataBrandProfitRule");
+    expect(studioSrc).not.toContain("\u2014");
+  });
+
+  it("Storefront Wave 1-4: Anti-IDOR, Inquiry SKU Filter, 12 Brand PPOB, Fee Tier & Light Mode Hygiene (2026-12-27)", () => {
+    // 1. resolveNataHref aman terhadap URL eksternal https dan blokir skema berbahaya
+    expect(resolveNataHref("https://instagram.com/natagamestore", "localhost")).toBe(
+      "https://instagram.com/natagamestore",
+    );
+    expect(resolveNataHref("javascript:alert(1)", "localhost")).toBe("/nata");
+    expect(resolveNataHref("//evil.example/phish", "natagamestore.com")).toBe("/");
+
+    // 2. SKU inquiry internal Digiflazz wajib tersaring dari etalase publik
+    expect(isInternalInquiryDigiflazzSku("Cek Nama Token PLN", "pln-cek")).toBe(true);
+    expect(isInternalInquiryDigiflazzSku("Cek Status Voucher Telkomsel", "tsel-chk")).toBe(true);
+    expect(isInternalInquiryDigiflazzSku("Token Listrik PLN 20.000", "pln20")).toBe(false);
+    expect(isInternalInquiryDigiflazzSku("Telkomsel 10.000", "tsel10")).toBe(false);
+
+    // 3. Sanitasi pesan provider agar detail teknis tidak bocor ke pembeli
+    expect(sanitizeNataProviderMessage("TypeError: fetch failed ECONNREFUSED 127.0.0.1")).not.toContain("127.0.0.1");
+    expect(sanitizeNataProviderMessage("Nomor tujuan salah")).toBe("Nomor tujuan salah");
+    expect(formatNataPaymentStatusLabel("waiting_payment")).toBe("Menunggu Pembayaran");
+    expect(formatNataFulfillmentStatusLabel("succeeded")).toBe("Berhasil Terkirim");
+
+    // 4. Perhitungan biaya admin QRIS bertingkat
+    const tiers = [
+      { min_amount_idr: 1_000, max_amount_idr: 50_000, fee_flat_idr: 500, fee_percent: 0 },
+      { min_amount_idr: 50_001, max_amount_idr: 500_000, fee_flat_idr: 0, fee_percent: 1 },
+    ];
+    expect(computeNataTieredAdminFee(20_000, tiers, 0, 0)).toBe(500);
+    expect(computeNataTieredAdminFee(100_000, tiers, 0, 0)).toBe(1_000);
+    expect(computeNataTieredAdminFee(600_000, tiers, 300, 0.5)).toBe(3_300);
+
+    // 5. matchSkusForGame untuk 12 brand PPOB spesifik tidak lagi bocor lintas operator/e-wallet
+    const sampleSkus = [
+      { buyer_sku_code: "tsel10", brand: "TELKOMSEL", category: "Pulsa", availability: "ready" },
+      { buyer_sku_code: "isat10", brand: "INDOSAT", category: "Pulsa", availability: "ready" },
+      { buyer_sku_code: "dana20", brand: "DANA", category: "E-Money", availability: "ready" },
+      { buyer_sku_code: "ovo20", brand: "OVO", category: "E-Money", availability: "ready" },
+    ] as any[];
+
+    const telkomselMatches = matchSkusForGame(
+      {
+        category: "pulsa",
+        digiflazz_brands: ["TELKOMSEL"],
+        digiflazz_categories: ["Pulsa", "Data"],
+      } as any,
+      sampleSkus,
+    );
+    expect(telkomselMatches.map((s) => s.buyer_sku_code)).toEqual(["tsel10"]);
+
+    const danaMatches = matchSkusForGame(
+      {
+        category: "ewallet",
+        digiflazz_brands: ["DANA"],
+        digiflazz_categories: ["E-Money"],
+      } as any,
+      sampleSkus,
+    );
+    expect(danaMatches.map((s) => s.buyer_sku_code)).toEqual(["dana20"]);
+
+    // 6. Anti-IDOR pada member state & invoice: wajib berbasis member_id, bukan guest_whatsapp
+    const storefrontSrc = readFileSync("src/lib/natagamestore/storefront.functions.ts", "utf8");
+    expect(storefrontSrc).toContain('.eq("member_id", member.id)');
+    expect(storefrontSrc).toContain("rollbackClaimedPromo");
+    expect(storefrontSrc).toContain("listNataMemberRewardsFn");
+    expect(storefrontSrc).toContain("redeemNataMemberRewardFn");
+
+    // 7. Cron anti-starvation pada nata-reconcile
+    const reconcileSrc = readFileSync("src/routes/api/public/jobs/nata-reconcile.ts", "utf8");
+    expect(reconcileSrc).toContain("Anti-starvation");
+    expect(reconcileSrc).toContain("updated_at: new Date().toISOString()");
+
+    // 8. Light Mode & Mobile Checkout Hygiene: tidak ada text-white / bg-[#0b0c0e] / bg-[#0d1624] hardcoded di halaman publik
+    for (const file of [
+      "src/components/natagamestore/nata-articles-index-view.tsx",
+      "src/components/natagamestore/nata-article-detail-view.tsx",
+      "src/components/natagamestore/nata-tournament-detail-view.tsx",
+      "src/components/natagamestore/nata-member-modal.tsx",
+      "src/components/natagamestore/nata-invoice-view.tsx",
+      "src/components/natagamestore/nata-track-view.tsx",
+      "src/components/natagamestore/nata-pricelist-view.tsx",
+    ]) {
+      const src = readFileSync(file, "utf8");
+      expect(src, `${file} masih mengandung bg-[#0b0c0e]`).not.toContain("bg-[#0b0c0e]");
+      expect(src, `${file} masih mengandung bg-[#0d1624]`).not.toContain("bg-[#0d1624]");
+      expect(src, `${file} masih mengandung text-[#D4D6DC]`).not.toContain("text-[#D4D6DC]");
+    }
+    const topupSrc = readFileSync("src/components/natagamestore/nata-topup-view.tsx", "utf8");
+    expect(topupSrc).toContain("hideMobileBottomNav");
+    expect(topupSrc).toContain("computeNataTieredAdminFee");
+  });
+
+  it("Security Hardening + Top-Up Algorithm Suite: Anti-IDOR Idempotency, Spray/CSRF/SMTP SSRF, 85d Guard, Webhook NATA- & CAS Points (2026-12-27)", () => {
+    // 1. Anti-SSRF Custom SMTP Host & DNS IP Guard
+    expect(isSafeSmtpHost("smtp.mailgun.org")).toBe(true);
+    expect(isSafeSmtpHost("smtp.sumopod.com")).toBe(true);
+    expect(isSafeSmtpHost("smtp.gmail.com")).toBe(true);
+    expect(isSafeSmtpHost("127.0.0.1")).toBe(false);
+    expect(isSafeSmtpHost("localhost")).toBe(false);
+    expect(isSafeSmtpHost("169.254.169.254")).toBe(false);
+    expect(isSafeSmtpHost("10.0.0.5")).toBe(false);
+    expect(isSafeSmtpHost("192.168.1.10")).toBe(false);
+    expect(isSafeSmtpHost("metadata.google.internal")).toBe(false);
+    expect(isSafeSmtpHost("redis.local")).toBe(false);
+    expect(isSafeSmtpHost("::1")).toBe(false);
+    expect(isSafeSmtpHost("https://smtp.gmail.com")).toBe(false);
+
+    expect(isPrivateOrReservedIp("127.0.0.1")).toBe(true);
+    expect(isPrivateOrReservedIp("10.0.0.1")).toBe(true);
+    expect(isPrivateOrReservedIp("172.16.5.2")).toBe(true);
+    expect(isPrivateOrReservedIp("192.168.0.1")).toBe(true);
+    expect(isPrivateOrReservedIp("169.254.169.254")).toBe(true);
+    expect(isPrivateOrReservedIp("100.64.0.1")).toBe(true);
+    expect(isPrivateOrReservedIp("::1")).toBe(true);
+    expect(isPrivateOrReservedIp("::ffff:127.0.0.1")).toBe(true);
+    expect(isPrivateOrReservedIp("fc00::1")).toBe(true);
+    expect(isPrivateOrReservedIp("fe80::1")).toBe(true);
+    expect(isPrivateOrReservedIp("8.8.8.8")).toBe(false);
+    expect(isPrivateOrReservedIp("34.117.59.81")).toBe(false);
+
+    // 2. Anti-IDOR idempotency replay, anti-DoS pool QRIS, dual rate limit, constant-time scrypt & reward join
+    const storefrontSrc = readFileSync("src/lib/natagamestore/storefront.functions.ts", "utf8");
+    expect(storefrontSrc).toContain("String(existingIdem.target_combined) === target.combined");
+    expect(storefrontSrc).toContain("String(existingIdem.guest_whatsapp) === cleanWa");
+    expect(storefrontSrc).toContain("member.login.ip");
+    expect(storefrontSrc).toContain("DUMMY_NATA_SCRYPT_HASH");
+    expect(storefrontSrc).toContain("NATA_ENFORCE_TURNSTILE");
+    expect(storefrontSrc).toContain("nata_reward_items(title)");
+    expect(storefrontSrc).toContain("member.register.day");
+
+    // 3. Admin login anti-spray + constant-time scrypt
+    const adminFnSrc = readFileSync("src/lib/natagamestore/admin.functions.ts", "utf8");
+    expect(adminFnSrc).toContain("admin.login.ip");
+    expect(adminFnSrc).toContain("DUMMY_NATA_SCRYPT_HASH");
+
+    // 4. Anti-CSRF Origin & Sec-Fetch-Site pada mutasi /_serverFn/*
+    const serverSrc = readFileSync("src/server.ts", "utf8");
+    expect(serverSrc).toContain("isCrossSiteMutationToServerFn");
+    expect(serverSrc).toContain("CSRF_ORIGIN_MISMATCH");
+
+    // 5. Anti-SSRF SMTP DNS resolution guard di runtime email
+    const emailSrc = readFileSync("src/lib/natagamestore/email.server.ts", "utf8");
+    expect(emailSrc).toContain("isSafeSmtpHost(host)");
+    expect(emailSrc).toContain("isPrivateOrReservedIp");
+
+    // 6. Algoritma top-up Digiflazz: hard-guard <85 hari, 60s cooldown, anti-boncos, CAS poin, webhook NATA-
+    const dfzSrc = readFileSync("src/lib/natagamestore/digiflazz.server.ts", "utf8");
+    expect(dfzSrc).toContain("checkPrepaidStatus");
+    expect(dfzSrc).toContain("age_85d_guard");
+    expect(dfzSrc).toContain("60_000");
+    expect(dfzSrc).toContain("depositCriticalFloorIdr");
+    expect(dfzSrc).toContain("minProfitIdr");
+    expect(dfzSrc).toContain("applyNataDigiflazzWebhookUpdate");
+    expect(dfzSrc).toContain("poin_awarded:");
+
+    const dfzRuntimeSrc = readFileSync("src/lib/digiflazz-runtime.server.ts", "utf8");
+    expect(dfzRuntimeSrc).toContain('tx.ref_id.startsWith("NATA-")');
+    expect(dfzRuntimeSrc).toContain("applyNataDigiflazzWebhookUpdate");
+
+    const reconcileSrc = readFileSync("src/routes/api/public/jobs/nata-reconcile.ts", "utf8");
+    expect(reconcileSrc).toContain("lateRecovered");
+    expect(reconcileSrc).toContain("lateExpiredRows");
+  });
+
+  it("Top-Up Checkout Anti-Slop & UX Helpers: formatNataSkuCardTitle, isNataSpotlightSku & Modern Web Guidance", () => {
+    expect(
+      formatNataSkuCardTitle("MOBILE LEGENDS 85 Diamond", "Mobile Legends: Bang Bang", "mlbb", "MOBILE LEGENDS"),
+    ).toBe("85 Diamond");
+    expect(
+      formatNataSkuCardTitle("Free Fire 70 Diamond", "Free Fire", "free-fire", "FREE FIRE"),
+    ).toBe("70 Diamond");
+    expect(
+      formatNataSkuCardTitle("PLN 20.000", "Token Listrik PLN", "token-pln", "PLN", "Token Listrik"),
+    ).toBe("Token 20.000");
+    expect(
+      formatNataSkuCardTitle("Telkomsel Data Internet Sakti 4 GB 30 Hari", "Telkomsel", "telkomsel", "TELKOMSEL", "Paket Internet"),
+    ).toBe("Data Internet Sakti 4 GB 30 Hari");
+    expect(
+      formatNataSkuCardTitle("Telkomsel 10.000", "Telkomsel", "telkomsel", "TELKOMSEL", "Pulsa Reguler"),
+    ).toBe("Pulsa 10.000");
+    expect(
+      formatNataSkuCardTitle("MOBILE LEGENDS WEEKLY DIAMOND PASS", "Mobile Legends: Bang Bang", "mlbb"),
+    ).toBe("Weekly Diamond Pass");
+
+    expect(
+      isNataSpotlightSku({ availability: "ready", flash_sale: null, display_name: "MOBILE LEGENDS Weekly Diamond Pass" }),
+    ).toBe(true);
+    expect(
+      isNataSpotlightSku({ availability: "unavailable", flash_sale: null, display_name: "MOBILE LEGENDS Weekly Diamond Pass" }),
+    ).toBe(false);
+    expect(
+      isNataSpotlightSku({ availability: "ready", flash_sale: null, display_name: "MOBILE LEGENDS 85 Diamond" }),
+    ).toBe(false);
+
+    const topupSrc = readFileSync("src/components/natagamestore/nata-topup-view.tsx", "utf8");
+    expect(topupSrc).toContain("nata-sku-grid-container");
+    expect(topupSrc).toContain("nata-disclosure");
+    expect(topupSrc).toContain('aria-invalid={uidInvalid ? "true" : "false"}');
+    expect(topupSrc).toContain('aria-live="polite"');
+    expect(topupSrc).not.toContain("\u2014");
+
+    const css = readFileSync("src/styles/natagamestore.css", "utf8");
+    expect(css).toContain("container: sku-grid / inline-size");
+    expect(css).toContain("scroll-padding-bottom");
+    expect(css).toContain(".nata-disclosure > summary::before");
+    expect(css).toContain(".nata-store-tile");
+    expect(css).toContain(".nata-elevated-panel");
+
+    // Home Anti-Slop: bebas marquee duplikat, bebas eyebrow badge palsu di atas H1, bersih nama SKU di Top Up Kilat
+    const homeSrc = readFileSync("src/components/natagamestore/nata-home-view.tsx", "utf8");
+    expect(homeSrc).toContain("formatNataSkuCardTitle");
+    expect(homeSrc).toContain("nata-store-tile");
+    expect(homeSrc).toContain("nata-elevated-panel");
+    expect(homeSrc).not.toContain("nata-marquee-track");
+    expect(homeSrc).not.toContain("MEMBER_TEASER_SLIDES");
+    expect(homeSrc).not.toContain("INSTAN 24 JAM");
   });
 });

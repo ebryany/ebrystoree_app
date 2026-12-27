@@ -157,6 +157,33 @@ function isUnsafeServerFnNavigation(request: Request): boolean {
   );
 }
 
+/** Anti-CSRF defense-in-depth untuk mutasi `/_serverFn/*` (validasi Origin & Sec-Fetch-Site). */
+function isCrossSiteMutationToServerFn(request: Request, requestHost: string): boolean {
+  const method = request.method.toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") return false;
+
+  const secFetchSite = (request.headers.get("sec-fetch-site") ?? "").trim().toLowerCase();
+  if (secFetchSite === "cross-site") return true;
+
+  const originHeader = (request.headers.get("origin") ?? "").trim();
+  if (!originHeader) return false;
+  if (originHeader.toLowerCase() === "null") return true;
+
+  try {
+    const originHost = new URL(originHeader).hostname.toLowerCase();
+    const targetHost = requestHost.split(":")[0]?.toLowerCase() ?? "";
+    if (!targetHost) return false;
+    if (originHost === targetHost) return false;
+    // Izinkan paritas loopback lokal saat dev
+    const isLocalOrigin = originHost === "localhost" || originHost === "127.0.0.1";
+    const isLocalTarget = targetHost === "localhost" || targetHost === "127.0.0.1";
+    if (!isProduction && isLocalOrigin && isLocalTarget) return false;
+    return true;
+  } catch {
+    return true;
+  }
+}
+
 function isPrivatePortalPath(url: string, requestHost = ""): boolean {
   if (isIsolatedPortalHost(requestHost)) return true;
   try {
@@ -483,6 +510,40 @@ export default {
       return applySecurityHeaders(response, requestId, request.url, requestHost, {
         isDeterrentHtml: true,
       });
+    }
+
+    if (isServerFnPath(pathname) && isCrossSiteMutationToServerFn(request, requestHost)) {
+      recordHttpRequestTelemetry({
+        ip: clientIp,
+        path: pathname,
+        method: request.method,
+        status: 403,
+        userAgent,
+        requestId,
+      });
+      return applySecurityHeaders(
+        new Response(
+          JSON.stringify({
+            ok: false,
+            error: {
+              code: "CSRF_ORIGIN_MISMATCH",
+              message: "Permintaan mutasi lintas origin ditolak.",
+              requestId,
+              status: 403,
+            },
+          }),
+          {
+            status: 403,
+            headers: {
+              "content-type": "application/json; charset=utf-8",
+              "cache-control": "no-store",
+            },
+          },
+        ),
+        requestId,
+        request.url,
+        requestHost,
+      );
     }
 
     if (isServerFnPath(pathname) && isUnsafeServerFnNavigation(request)) {

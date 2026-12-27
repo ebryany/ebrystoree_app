@@ -8,9 +8,10 @@
  * - Seluruh pengiriman dicatat ke `public.nata_email_logs` dengan email bertopeng.
  */
 import { createHash } from "node:crypto";
+import { lookup as dnsLookup } from "node:dns/promises";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { decryptSecret, encryptSecret } from "../crypto.server";
-import { maskEmailAddress } from "./admin-modules";
+import { isPrivateOrReservedIp, isSafeSmtpHost, maskEmailAddress } from "./admin-modules";
 
 export type NataEmailPresetKey =
   | "mailgun"
@@ -86,21 +87,21 @@ export interface NataEmailTemplateDef {
 
 export const DEFAULT_NATA_EMAIL_TEMPLATES: Record<NataEmailTemplateKey, NataEmailTemplateDef> = {
   order_created: {
-    subject: "Tagihan QRIS {{invoice_number}} — {{product_name}}",
+    subject: "Tagihan QRIS {{invoice_number}} - {{product_name}}",
     heading: "Tagihan Pesanan Anda Siap Dibayar",
     intro:
       "Pesanan {{game_name}} ({{product_name}}) untuk tujuan {{target}} sudah dibuat. Segera selesaikan pembayaran QRIS sebelum batas waktu berakhir.",
     footerNote: "Simpan nomor invoice {{invoice_number}} untuk melacak status pesanan kapan saja.",
   },
   payment_received: {
-    subject: "Pembayaran Diterima — {{invoice_number}}",
+    subject: "Pembayaran Diterima - {{invoice_number}}",
     heading: "Pembayaran QRIS Terverifikasi",
     intro:
       "Pembayaran sebesar {{total}} untuk pesanan {{product_name}} sudah masuk. Sistem kami sedang memproses pengiriman otomatis ke akun {{target}}.",
-    footerNote: "Proses normal selesai dalam 5–30 detik.",
+    footerNote: "Proses normal selesai dalam 5-30 detik.",
   },
   order_completed: {
-    subject: "Struk Sukses {{invoice_number}} — {{product_name}}",
+    subject: "Struk Sukses {{invoice_number}} - {{product_name}}",
     heading: "Top-Up Berhasil Dikirim!",
     intro:
       "Pesanan {{game_name}} ({{product_name}}) ke tujuan {{target}} telah berhasil dikirim. Berikut nomor referensi / Serial Number (SN) resmi transaksi Anda.",
@@ -114,7 +115,7 @@ export const DEFAULT_NATA_EMAIL_TEMPLATES: Record<NataEmailTemplateKey, NataEmai
     footerNote: "Hubungi WhatsApp CS resmi {{brand_name}} dengan menyertakan nomor invoice {{invoice_number}}.",
   },
   refund_completed: {
-    subject: "Refund Selesai — {{invoice_number}}",
+    subject: "Refund Selesai - {{invoice_number}}",
     heading: "Pengembalian Dana Telah Diproses",
     intro:
       "Pengembalian dana untuk pesanan {{invoice_number}} ({{product_name}}) sebesar {{total}} telah diselesaikan oleh admin {{brand_name}}.",
@@ -211,7 +212,7 @@ export function renderNataEmailTemplate(args: {
 </html>`;
 
   const text = [
-    `${vars.brand_name} — ${heading}`,
+    `${vars.brand_name} - ${heading}`,
     "",
     intro,
     "",
@@ -266,6 +267,28 @@ export async function sendNataSmtpEmail(args: {
     };
   }
 
+  // OWASP Anti-SSRF: tolak host non-publik & resolusi DNS ke IP privat / loopback / cloud metadata
+  if (!isSafeSmtpHost(host)) {
+    return {
+      ok: false,
+      error: "Host SMTP tidak diizinkan oleh kebijakan keamanan anti-SSRF (wajib domain publik valid).",
+    };
+  }
+  try {
+    const resolved = await dnsLookup(host, { all: true });
+    if (!resolved.length || resolved.some((rec) => isPrivateOrReservedIp(rec.address))) {
+      return {
+        ok: false,
+        error: "Host SMTP mengarah ke alamat IP internal/privat dan diblokir oleh kebijakan anti-SSRF.",
+      };
+    }
+  } catch {
+    return {
+      ok: false,
+      error: "Host SMTP tidak dapat diresolusi melalui DNS publik.",
+    };
+  }
+
   const rendered = renderNataEmailTemplate({
     templateKey: args.eventKey,
     customTemplates: cfg?.templates_json ?? {},
@@ -302,29 +325,34 @@ export async function sendNataSmtpEmail(args: {
       html: rendered.html,
     });
 
-    await sb().from("nata_email_logs").insert({
-      event_key: args.eventKey,
-      recipient_masked: maskEmailAddress(args.to),
-      subject: rendered.subject.slice(0, 180),
-      entity_id: args.entityId ?? "",
-      status: "sent",
-      error_message: "",
-    });
+    try {
+      await sb().from("nata_email_logs").insert({
+        event_key: args.eventKey,
+        recipient_masked: maskEmailAddress(args.to),
+        subject: rendered.subject.slice(0, 180),
+        entity_id: args.entityId ?? "",
+        status: "sent",
+        error_message: "",
+      });
+    } catch {
+      // Log gagal tidak boleh menggagalkan hasil kirim email
+    }
 
     return { ok: true };
   } catch (err) {
     const safeMsg = err instanceof Error ? err.message.slice(0, 220) : "Gagal mengirim email SMTP.";
-    await sb()
-      .from("nata_email_logs")
-      .insert({
+    try {
+      await sb().from("nata_email_logs").insert({
         event_key: args.eventKey,
         recipient_masked: maskEmailAddress(args.to),
         subject: rendered.subject.slice(0, 180),
         entity_id: args.entityId ?? "",
         status: "failed",
         error_message: safeMsg,
-      })
-      .catch(() => {});
-    return { ok: false, error: `Pengiriman SMTP gagal: ${safeMsg}` };
+      });
+    } catch {
+      // Abaikan bila tabel log tidak tersedia
+    }
+    return { ok: false, error: "Pengiriman email SMTP gagal. Periksa host, port, username, dan password SMTP." };
   }
 }

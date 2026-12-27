@@ -459,6 +459,104 @@ export function roundUpToNearest(value: number, roundTo: number): number {
   return Math.ceil(value / step) * step;
 }
 
+export type NataProfitMode = "default" | "fixed" | "percent" | "manual";
+export type NataProfitRoundStep = 1 | 100 | 500 | 1000;
+export type NataProfitSource =
+  | "sku_custom"
+  | "brand_custom"
+  | "override_legacy"
+  | "global_default";
+
+export interface NataSkuProfitRule {
+  mode: "fixed" | "percent" | "manual";
+  value: number;
+  roundTo: NataProfitRoundStep;
+  updatedAt: string;
+}
+
+export interface NataBrandProfitRule {
+  mode: "fixed" | "percent";
+  value: number;
+  roundTo: NataProfitRoundStep;
+  updatedAt: string;
+}
+
+export interface NataCustomProfitStore {
+  version: 2;
+  tiers: Array<Record<string, string | number | boolean | null>>;
+  skuRules: Record<string, NataSkuProfitRule>;
+  brandRules: Record<string, NataBrandProfitRule>;
+}
+
+export function normalizeNataRoundStep(raw: unknown): NataProfitRoundStep {
+  const n = Number(raw);
+  return n === 1 || n === 100 || n === 500 || n === 1000 ? n : 100;
+}
+
+function sanitizeJsonTiers(raw: unknown): Array<Record<string, string | number | boolean | null>> {
+  if (!Array.isArray(raw)) return [];
+  const out: Array<Record<string, string | number | boolean | null>> = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const clean: Record<string, string | number | boolean | null> = {};
+    for (const [k, v] of Object.entries(item as Record<string, unknown>)) {
+      if (v === null || typeof v === "string" || typeof v === "number" || typeof v === "boolean") {
+        clean[k] = v;
+      }
+    }
+    out.push(clean);
+  }
+  return out;
+}
+
+export function parseNataCustomProfitStore(raw: unknown): NataCustomProfitStore {
+  if (Array.isArray(raw)) {
+    return { version: 2, tiers: sanitizeJsonTiers(raw), skuRules: {}, brandRules: {} };
+  }
+  if (!raw || typeof raw !== "object") {
+    return { version: 2, tiers: [], skuRules: {}, brandRules: {} };
+  }
+  const obj = raw as Record<string, unknown>;
+  const tiers = sanitizeJsonTiers(obj.tiers);
+  const skuRules: Record<string, NataSkuProfitRule> = {};
+  const brandRules: Record<string, NataBrandProfitRule> = {};
+
+  if (obj.skuRules && typeof obj.skuRules === "object" && !Array.isArray(obj.skuRules)) {
+    for (const [code, val] of Object.entries(obj.skuRules as Record<string, unknown>)) {
+      if (!code.trim() || !val || typeof val !== "object") continue;
+      const r = val as Record<string, unknown>;
+      const mode = r.mode === "fixed" || r.mode === "percent" || r.mode === "manual" ? r.mode : null;
+      const num = Number(r.value);
+      if (!mode || !Number.isFinite(num) || num < 0) continue;
+      skuRules[code.trim()] = {
+        mode,
+        value: mode === "percent" ? Math.min(500, num) : Math.min(100_000_000, Math.round(num)),
+        roundTo: normalizeNataRoundStep(r.roundTo),
+        updatedAt: typeof r.updatedAt === "string" ? r.updatedAt : "",
+      };
+    }
+  }
+
+  if (obj.brandRules && typeof obj.brandRules === "object" && !Array.isArray(obj.brandRules)) {
+    for (const [brandKey, val] of Object.entries(obj.brandRules as Record<string, unknown>)) {
+      const normBrand = brandKey.trim().toUpperCase();
+      if (!normBrand || !val || typeof val !== "object") continue;
+      const r = val as Record<string, unknown>;
+      const mode = r.mode === "fixed" || r.mode === "percent" ? r.mode : null;
+      const num = Number(r.value);
+      if (!mode || !Number.isFinite(num) || num < 0) continue;
+      brandRules[normBrand] = {
+        mode,
+        value: mode === "percent" ? Math.min(500, num) : Math.min(10_000_000, Math.round(num)),
+        roundTo: normalizeNataRoundStep(r.roundTo),
+        updatedAt: typeof r.updatedAt === "string" ? r.updatedAt : "",
+      };
+    }
+  }
+
+  return { version: 2, tiers, skuRules, brandRules };
+}
+
 export function computeSellingPrice(
   costIdr: number,
   marginMode: "fixed" | "percent",
@@ -469,6 +567,37 @@ export function computeSellingPrice(
   const raw =
     marginMode === "percent" ? base * (1 + Math.max(0, marginValue) / 100) : base + Math.max(0, marginValue);
   return Math.max(base + 100, roundUpToNearest(raw, roundTo));
+}
+
+/**
+ * Hitung harga jual SKU berdasarkan aturan keuntungan custom:
+ * - `default`: ikuti harga dasar global/katalog
+ * - `fixed`: modal/dasar + nominal Rp tetap (dibulatkan ke atas sesuai roundTo)
+ * - `percent`: modal/dasar + persen % (dibulatkan ke atas sesuai roundTo)
+ * - `manual`: harga jual akhir sesuai angka yang diketik owner (min Rp500)
+ */
+export function computeCustomSkuSellingPrice(
+  baseRefIdr: number,
+  mode: NataProfitMode,
+  value: number,
+  roundTo: NataProfitRoundStep,
+  fallbackDefaultPrice: number,
+): number {
+  const base = Math.max(0, Math.round(baseRefIdr));
+  const safeVal = Number.isFinite(value) ? Math.max(0, value) : 0;
+  if (mode === "default") {
+    return Math.max(0, Math.round(fallbackDefaultPrice));
+  }
+  if (mode === "manual") {
+    return Math.max(500, Math.round(safeVal));
+  }
+  if (mode === "percent") {
+    const raw = base * (1 + Math.min(500, safeVal) / 100);
+    return Math.max(base, roundUpToNearest(raw, roundTo));
+  }
+  // mode === "fixed"
+  const raw = base + Math.round(safeVal);
+  return Math.max(base, roundUpToNearest(raw, roundTo));
 }
 
 export const NATA_LOCAL_HISTORY_KEY = "natagamestore.guest.orders.v1";
@@ -511,6 +640,111 @@ export function saveLocalNataOrder(item: NataLocalOrderBookmark): void {
   }
 }
 
+export interface NataFeeTierPublic {
+  min_amount_idr: number;
+  max_amount_idr: number;
+  fee_flat_idr: number;
+  fee_percent: number;
+}
+
+/** Hitung biaya admin pembayaran QRIS yang 100% identik antara checkout UI dan backend. */
+export function computeNataTieredAdminFee(
+  subtotalIdr: number,
+  tiers: readonly NataFeeTierPublic[] | undefined,
+  fallbackFlatIdr: number,
+  fallbackPercent: number,
+): number {
+  const amt = Math.max(0, Math.round(subtotalIdr));
+  if (amt <= 0) return 0;
+  if (Array.isArray(tiers) && tiers.length > 0) {
+    const matched = tiers.find((t) => amt >= t.min_amount_idr && amt <= t.max_amount_idr);
+    if (matched) {
+      const flat = Math.max(0, Math.round(Number(matched.fee_flat_idr ?? 0)));
+      const pct = Math.max(0, Number(matched.fee_percent ?? 0));
+      return flat + (pct > 0 ? Math.ceil((amt * pct) / 100) : 0);
+    }
+  }
+  const flat = Math.max(0, Math.round(fallbackFlatIdr || 0));
+  const pct = Math.max(0, Number(fallbackPercent || 0));
+  return flat + (pct > 0 ? Math.ceil((amt * pct) / 100) : 0);
+}
+
+/** Deteksi SKU internal Digiflazz (Cek Nama PLN, Cek Status Voucher, Cek Tagihan) agar tidak dijual ke pembeli publik. */
+export function isInternalInquiryDigiflazzSku(displayName: string, buyerSkuCode = ""): boolean {
+  const name = displayName.trim().toLowerCase();
+  const code = buyerSkuCode.trim().toLowerCase();
+  if (/^(cek\s+(nama|status|id|saldo|tagihan|akun|nomor|pelanggan|pln|voucher)\b|inquiry\b|check\s+)/i.test(name)) {
+    return true;
+  }
+  if (/^(cek|inq|check)[-_]?/i.test(code)) {
+    return true;
+  }
+  return false;
+}
+
+/** Sanitasi pesan status provider agar tidak membocorkan pesan error teknis/stack internal ke pembeli. */
+export function sanitizeNataProviderMessage(raw: string | null | undefined): string | null {
+  if (!raw || typeof raw !== "string") return null;
+  const clean = raw.trim();
+  if (!clean) return null;
+  if (
+    /fetch failed|econnrefused|etimedout|socket hang up|syntaxerror|typeerror|postgrest|supabase|postgres|relation "|column "|stack|http:\/\/127\.|localhost/i.test(
+      clean,
+    )
+  ) {
+    return "Sedang disinkronkan dengan server penyedia. Status akan diperbarui otomatis.";
+  }
+  return clean.slice(0, 180);
+}
+
+/** Label status pembayaran ramah pengguna (ID / EN) tanpa membocorkan enum database mentah. */
+export function formatNataPaymentStatusLabel(
+  status: string,
+  lang: "id" | "en" = "id",
+): string {
+  const idMap: Record<string, string> = {
+    waiting_payment: "Menunggu Pembayaran",
+    paid: "Lunas",
+    expired: "Kedaluwarsa",
+    cancelled: "Dibatalkan",
+    refunded: "Dana Dikembalikan",
+  };
+  const enMap: Record<string, string> = {
+    waiting_payment: "Awaiting Payment",
+    paid: "Paid",
+    expired: "Expired",
+    cancelled: "Cancelled",
+    refunded: "Refunded",
+  };
+  return (lang === "en" ? enMap[status] : idMap[status]) ?? status;
+}
+
+/** Label status pengiriman ramah pengguna (ID / EN) tanpa membocorkan enum database mentah. */
+export function formatNataFulfillmentStatusLabel(
+  status: string,
+  lang: "id" | "en" = "id",
+): string {
+  const idMap: Record<string, string> = {
+    queued: "Dalam Antrean",
+    dispatching: "Sedang Dikirim",
+    pending: "Sedang Diproses",
+    succeeded: "Berhasil Terkirim",
+    failed: "Gagal Dikirim",
+    review: "Perlu Peninjauan CS",
+    refunded: "Dana Dikembalikan",
+  };
+  const enMap: Record<string, string> = {
+    queued: "Queued",
+    dispatching: "Dispatching",
+    pending: "Processing",
+    succeeded: "Delivered",
+    failed: "Delivery Failed",
+    review: "Under CS Review",
+    refunded: "Refunded",
+  };
+  return (lang === "en" ? enMap[status] : idMap[status]) ?? status;
+}
+
 export function formatPlnToken20(sn: string): string {
   const digits = sn.replace(/[^0-9]/g, "");
   if (digits.length === 20) {
@@ -521,7 +755,14 @@ export function formatPlnToken20(sn: string): string {
 
 /** Tentukan base URL path (`/nata` saat preview di domain Ebrystore, atau `""` saat di natagamestore.com). */
 export function resolveNataHref(path: string, hostname?: string): string {
-  const clean = path.startsWith("/") ? path : `/${path}`;
+  const trimmed = path.trim();
+  if (/^https:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  if (/^(javascript|data|vbscript):/i.test(trimmed) || trimmed.startsWith("//")) {
+    return resolveNataHref("/", hostname);
+  }
+  const clean = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
   const host = (
     hostname ??
     (typeof window !== "undefined" ? window.location.hostname : "")
@@ -540,4 +781,132 @@ export function resolveNataHref(path: string, hostname?: string): string {
   if (clean === "/") return "/nata";
   if (clean.startsWith("/nata")) return clean;
   return `/nata${clean}`;
+}
+
+const NATA_GAME_PREFIX_ALIASES: Record<string, string[]> = {
+  mlbb: ["mobile legends: bang bang", "mobile legends bang bang", "mobile legends", "mlbb"],
+  "free-fire": ["free fire max", "free fire", "ff"],
+  "pubg-mobile": ["pubg mobile", "pubgm", "pubg"],
+  "honor-of-kings": ["honor of kings", "hok"],
+  "call-of-duty-mobile": ["call of duty: mobile", "call of duty mobile", "cod mobile", "codm"],
+  "genshin-impact": ["genshin impact", "genshin"],
+  "magic-chess-gogo": ["magic chess: go go", "magic chess go go", "magic chess", "mcgg"],
+  "garena-shell": ["garena shells", "garena shell"],
+  valorant: ["valorant"],
+  roblox: ["roblox"],
+  "google-play": ["google play indonesia", "google play"],
+  "steam-wallet": ["steam wallet code", "steam wallet", "steam"],
+};
+
+const NATA_UPPERCASE_KEEP_WORDS = new Set([
+  "UC",
+  "VP",
+  "CP",
+  "GB",
+  "MB",
+  "TB",
+  "PLN",
+  "VIP",
+  "MAX",
+  "WD",
+  "WDP",
+  "ID",
+  "SMS",
+  "WA",
+  "UKM",
+  "OMG",
+  "MLBB",
+  "FF",
+  "CODM",
+  "HOK",
+  "MCGG",
+  "IDR",
+  "RP",
+  "XL",
+  "IM3",
+  "BYU",
+  "4G",
+  "5G",
+]);
+
+function escapeRegexLiteral(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function normalizeAllCapsSkuLabel(raw: string): string {
+  const letters = raw.replace(/[^A-Za-z]/g, "");
+  if (letters.length < 5 || raw !== raw.toUpperCase()) return raw;
+  return raw
+    .split(/\s+/)
+    .map((word) => {
+      const bare = word.replace(/[^A-Za-z0-9]/g, "");
+      if (NATA_UPPERCASE_KEEP_WORDS.has(bare)) return word;
+      if (/^\d/.test(word)) return word.toLowerCase();
+      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+    })
+    .join(" ");
+}
+
+/**
+ * Bersihkan prefix redundan nama game/brand pada kartu SKU (misal "MOBILE LEGENDS 85 Diamond" -> "85 Diamond")
+ * sambil menjaga konteks satuan pada produk angka polos seperti Pulsa & Token PLN.
+ */
+export function formatNataSkuCardTitle(
+  displayName: string,
+  gameName: string,
+  gameSlug: string,
+  brand?: string,
+  subGroup?: string,
+): string {
+  const original = displayName.trim().replace(/\s+/g, " ");
+  if (!original) return original;
+
+  if (gameSlug === "token-pln") {
+    const plnAmount = original.replace(/^token\s+listrik\s+/i, "").replace(/^pln\s+/i, "Token ");
+    return normalizeAllCapsSkuLabel(plnAmount);
+  }
+
+  const candidates = new Set<string>();
+  if (gameName.trim()) candidates.add(gameName.trim());
+  if (brand?.trim()) candidates.add(brand.trim());
+  for (const alias of NATA_GAME_PREFIX_ALIASES[gameSlug] ?? []) {
+    candidates.add(alias);
+  }
+
+  const sortedPrefixes = Array.from(candidates)
+    .map((c) => c.trim())
+    .filter((c) => c.length >= 2)
+    .sort((a, b) => b.length - a.length);
+
+  let cleaned = original;
+  for (const prefix of sortedPrefixes) {
+    const regex = new RegExp(`^${escapeRegexLiteral(prefix)}(?:\\s*[-:/|]\\s*|\\s+)`, "i");
+    if (regex.test(cleaned)) {
+      const next = cleaned.replace(regex, "").trim();
+      if (next.length >= 2) {
+        cleaned = next;
+        break;
+      }
+    }
+  }
+
+  if (/^(?:rp\.?\s*)?[\d.,]+$/i.test(cleaned)) {
+    const lowerSub = (subGroup ?? "").toLowerCase();
+    if (lowerSub.includes("pulsa")) return `Pulsa ${cleaned}`;
+    if (lowerSub.includes("token")) return `Token ${cleaned}`;
+    return `${brand?.trim() || gameName.trim()} ${cleaned}`;
+  }
+
+  return normalizeAllCapsSkuLabel(cleaned);
+}
+
+/** Tandai SKU unggulan (Flash Sale atau Pass/Membership) untuk pembeda hierarki di halaman top-up. */
+export function isNataSpotlightSku(
+  sku: Pick<NataPublicSku, "availability" | "flash_sale" | "display_name">,
+): boolean {
+  if (sku.availability !== "ready") return false;
+  if (sku.flash_sale) return true;
+  return /\b(weekly|twilight|starlight|welkin|blessing|pass|membership|member|battle\s*pass)\b/i.test(
+    sku.display_name,
+  );
 }

@@ -56,6 +56,35 @@ type CooldownEntry = { checkedAt: number; paid: boolean };
 const nataCheckCooldown = new Map<string, CooldownEntry>();
 const MAX_COOLDOWN_ENTRIES = 500;
 
+const TOKEN_INVALID_PATTERN =
+  /200020|login\s*timeout|please\s*login\s*again|token\s*(invalid|expired|empty|missing)|cookie|session\s*(expired|invalid|timeout)|unauthorized|not\s*logged\s*in/i;
+
+const LIVE_PROBE_CACHE_TTL_MS = 45_000;
+let liveProbeCache: { checkedAt: number; baseUrl: string; valid: boolean; message: string; latencyMs: number } | null = null;
+
+export function isShopeepayTokenInvalidPayload(status: number, bodyText: string): boolean {
+  if (status === 401 || status === 403) {
+    return /token|cookie|session|expired|login|200020/i.test(bodyText);
+  }
+  return TOKEN_INVALID_PATTERN.test(bodyText);
+}
+
+async function persistNataTokenState(valid: boolean, message: string): Promise<void> {
+  try {
+    await sb()
+      .from("nata_payment_configs")
+      .update({
+        last_token_check_at: new Date().toISOString(),
+        last_token_valid: valid,
+        last_token_message: message.slice(0, 180),
+      })
+      .eq("singleton", true);
+    clearNataQrisConfigCache();
+  } catch {
+    // Abaikan bila DB sementara sibuk
+  }
+}
+
 function sb() {
   return supabaseAdmin as any;
 }
@@ -166,18 +195,36 @@ async function callNataSidecarJson<T>(
       parsed = null;
     }
 
-    if (res.status === 401 || res.status === 403) {
-      const tokenInvalid = /token|cookie|session|expired|unauthorized/i.test(
-        String(parsed?.message ?? parsed?.error ?? rawText),
-      );
+    const detailStr = String(parsed?.message ?? parsed?.error ?? parsed?.data?.message ?? rawText ?? "");
+    const tokenInvalid = isShopeepayTokenInvalidPayload(res.status, detailStr);
+
+    if (tokenInvalid) {
+      const msg =
+        "Token sesi Shopee Partner NataGamestore kedaluwarsa (login timeout). Segera perbarui token di menu Pembayaran.";
+      liveProbeCache = {
+        checkedAt: Date.now(),
+        baseUrl: safeBase,
+        valid: false,
+        message: msg,
+        latencyMs,
+      };
+      void persistNataTokenState(false, msg);
       return {
         ok: false,
-        code: tokenInvalid ? "GATEWAY_TOKEN_INVALID" : "GATEWAY_UNAUTHORIZED",
-        message: tokenInvalid
-          ? "Token sesi Shopee Partner NataGamestore kedaluwarsa. Perbarui token di menu Pembayaran."
-          : "API Key sidecar QRIS NataGamestore ditolak.",
+        code: "GATEWAY_TOKEN_INVALID",
+        message: msg,
         retryable: false,
-        tokenInvalid,
+        tokenInvalid: true,
+      };
+    }
+
+    if (res.status === 401 || res.status === 403) {
+      return {
+        ok: false,
+        code: "GATEWAY_UNAUTHORIZED",
+        message: "API Key sidecar QRIS NataGamestore ditolak. Periksa API Key di pengaturan QRIS.",
+        retryable: false,
+        tokenInvalid: false,
       };
     }
 
@@ -187,6 +234,26 @@ async function callNataSidecarJson<T>(
         code: `GATEWAY_HTTP_${res.status}`,
         message: "Sidecar QRIS NataGamestore sedang tidak merespons dengan baik.",
         retryable: res.status >= 500 || res.status === 429,
+      };
+    }
+
+    if (parsed.success === false && TOKEN_INVALID_PATTERN.test(detailStr)) {
+      const msg =
+        "Token sesi Shopee Partner NataGamestore kedaluwarsa (login timeout). Segera perbarui token di menu Pembayaran.";
+      liveProbeCache = {
+        checkedAt: Date.now(),
+        baseUrl: safeBase,
+        valid: false,
+        message: msg,
+        latencyMs,
+      };
+      void persistNataTokenState(false, msg);
+      return {
+        ok: false,
+        code: "GATEWAY_TOKEN_INVALID",
+        message: msg,
+        retryable: false,
+        tokenInvalid: true,
       };
     }
 
@@ -203,9 +270,27 @@ async function callNataSidecarJson<T>(
 
 export async function checkNataSidecarTokenStatus(
   cfg: Pick<NataQrisConfig, "baseUrl" | "apiKey">,
+  opts?: { forceLive?: boolean },
 ): Promise<
-  { ok: true; valid: boolean; message: string; latencyMs: number } | NataQrisGatewayError
+  { ok: true; valid: boolean; message: string; latencyMs: number; liveVerified?: boolean } | NataQrisGatewayError
 > {
+  const safeBase = normalizeShopeepayQrisBaseUrl(cfg.baseUrl) ?? cfg.baseUrl;
+  if (
+    !opts?.forceLive &&
+    !process.env.VITEST &&
+    liveProbeCache &&
+    liveProbeCache.baseUrl === safeBase &&
+    Date.now() - liveProbeCache.checkedAt < LIVE_PROBE_CACHE_TTL_MS
+  ) {
+    return {
+      ok: true,
+      valid: liveProbeCache.valid,
+      message: liveProbeCache.message,
+      latencyMs: liveProbeCache.latencyMs,
+      liveVerified: true,
+    };
+  }
+
   const res = await callNataSidecarJson<{
     success?: boolean;
     message?: string;
@@ -214,24 +299,60 @@ export async function checkNataSidecarTokenStatus(
 
   if (!res.ok) return res;
   const statusStr = String(res.data?.data?.token_status ?? "").trim().toLowerCase();
-  const valid = res.data?.success === true && statusStr === "valid";
-  const message =
+  let valid = res.data?.success === true && statusStr === "valid";
+  let latencyMs = res.latencyMs;
+  let message =
     String(res.data?.data?.message ?? res.data?.message ?? "").trim().slice(0, 180) ||
     (valid
       ? "Token Shopee Partner NataGamestore aktif dan siap menerima pembayaran."
       : "Token Shopee Partner tidak valid atau sudah kedaluwarsa.");
 
-  await sb()
-    .from("nata_payment_configs")
-    .update({
-      last_token_check_at: new Date().toISOString(),
-      last_token_valid: valid,
-      last_token_message: message,
-    })
-    .eq("singleton", true);
-  clearNataQrisConfigCache();
+  // Sidecar `/token-status` sering menjawab dari cache RAM (~1 ms) tanpa menghubungi ShopeePay.
+  // Lakukan live probe nyata via `POST /check-payment` nominal sentinel Rp1 agar nol false-positive!
+  if (valid) {
+    const probeRes = await callNataSidecarJson<{
+      success?: boolean;
+      paid?: boolean;
+      message?: string;
+      error?: string;
+    }>(cfg, "/check-payment", {
+      method: "POST",
+      body: {
+        amount: 1,
+        startTime: Math.floor((Date.now() - 60_000) / 1000),
+      },
+    });
+    if (!probeRes.ok) {
+      if (probeRes.tokenInvalid || probeRes.code === "GATEWAY_TOKEN_INVALID") {
+        valid = false;
+        message = probeRes.message;
+      } else {
+        return probeRes;
+      }
+    } else {
+      latencyMs = probeRes.latencyMs;
+      const probeText = String(probeRes.data?.message ?? probeRes.data?.error ?? "");
+      if (probeRes.data?.success === false && TOKEN_INVALID_PATTERN.test(probeText)) {
+        valid = false;
+        message =
+          "Token sesi Shopee Partner kedaluwarsa (uji langsung ke ShopeePay mengembalikan login timeout). Perbarui token sekarang.";
+      } else {
+        message = "Token Shopee Partner terverifikasi aktif langsung ke server ShopeePay.";
+      }
+    }
+  }
 
-  return { ok: true, valid, message, latencyMs: res.latencyMs };
+  liveProbeCache = {
+    checkedAt: Date.now(),
+    baseUrl: safeBase,
+    valid,
+    message,
+    latencyMs,
+  };
+
+  await persistNataTokenState(valid, message);
+
+  return { ok: true, valid, message, latencyMs, liveVerified: true };
 }
 
 export async function updateNataSidecarToken(
@@ -262,6 +383,7 @@ export async function updateNataSidecarToken(
       retryable: false,
     };
   }
+  liveProbeCache = null;
   return {
     ok: true,
     message: String(res.data?.message ?? "Token Shopee Partner NataGamestore berhasil diperbarui.").slice(0, 180),
@@ -378,6 +500,21 @@ export async function checkAndSettleNataOrderQris(params: {
   const cfg = await loadNataQrisConfig();
   if (!isNataQrisReady(cfg)) {
     return { checked: false, paid: false, error: "QRIS NataGamestore belum aktif." };
+  }
+
+  // Multi-worker guard (:3000 vs :3001 vs cron): cek status DB terbaru sebelum memukul sidecar
+  try {
+    const { data: freshOrder } = await sb()
+      .from("nata_orders")
+      .select("payment_status")
+      .eq("id", params.orderId)
+      .maybeSingle();
+    if (freshOrder?.payment_status === "paid") {
+      writeCooldown(params.reservationId, { checkedAt: Date.now(), paid: true });
+      return { checked: false, paid: true, alreadyPaid: true };
+    }
+  } catch {
+    // Lanjutkan pemeriksaan sidecar bila query gagal
   }
 
   const nowMs = Date.now();
@@ -601,6 +738,21 @@ export async function checkAndSettleNataMemberTopupQris(params: {
   const cfg = await loadNataQrisConfig();
   if (!isNataQrisReady(cfg)) {
     return { checked: false, paid: false, error: "QRIS NataGamestore belum aktif." };
+  }
+
+  // Multi-worker guard: cek status DB terbaru sebelum memukul sidecar
+  try {
+    const { data: freshTopup } = await sb()
+      .from("nata_member_topups")
+      .select("status")
+      .eq("id", params.topupId)
+      .maybeSingle();
+    if (freshTopup?.status === "paid") {
+      writeCooldown(`topup:${params.topupId}`, { checkedAt: Date.now(), paid: true });
+      return { checked: false, paid: true, alreadyPaid: true };
+    }
+  } catch {
+    // Lanjutkan pemeriksaan sidecar
   }
 
   const cooldownKey = `topup:${params.topupId}`;

@@ -11,14 +11,21 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { decryptSecret, encryptionReady } from "../crypto.server";
 import { classifyDigiflazzRc } from "../digiflazz";
-import { createDigiflazzClient } from "../digiflazz.server";
+import { createDigiflazzClient, DigiflazzApiError } from "../digiflazz.server";
 import { configuredDigiflazzClient } from "../digiflazz-runtime.server";
 import { clearServerCache, getOrLoad } from "../server-cache.server";
 import {
   classifySkuSubGroup,
+  computeCustomSkuSellingPrice,
   computeSellingPrice,
+  isInternalInquiryDigiflazzSku,
   isWithinWibCutoffNow,
+  parseNataCustomProfitStore,
+  type NataCustomProfitStore,
   type NataGameItem,
+  type NataProfitMode,
+  type NataProfitRoundStep,
+  type NataProfitSource,
   type NataPublicSku,
   type NataSkuAvailabilityReason,
 } from "./types";
@@ -43,6 +50,12 @@ export interface NataDigiflazzConfig {
   depositCriticalFloorIdr: number;
   enforcePriceSpikeGuard: boolean;
   priceSpikeThresholdPercent: number;
+  minProfitIdr: number;
+  maxAutoSkuCostIdr: number;
+  enforceNonMultiGuard: boolean;
+  autoSyncEnabled: boolean;
+  autoRepriceOnSync: boolean;
+  profitStore: NataCustomProfitStore;
   lastDepositIdr: number | null;
   lastDepositCheckedAt: string | null;
   lastCatalogSyncedAt: string | null;
@@ -50,9 +63,17 @@ export interface NataDigiflazzConfig {
 
 export interface NataResolvedSku extends NataPublicSku {
   cost_idr: number;
+  cost_known: boolean;
+  base_catalog_price_idr: number;
   max_cost_idr: number;
   active: boolean;
   override_game_slug: string | null;
+  profit_source: NataProfitSource;
+  profit_mode: NataProfitMode;
+  profit_value: number;
+  profit_round_to: NataProfitRoundStep;
+  estimated_profit_idr: number;
+  estimated_margin_pct: number;
 }
 
 function sb() {
@@ -92,10 +113,32 @@ export async function loadNataDigiflazzConfig(): Promise<NataDigiflazzConfig> {
     depositCriticalFloorIdr: Number(row.deposit_critical_floor_idr ?? 50_000),
     enforcePriceSpikeGuard: row.enforce_price_spike_guard !== false,
     priceSpikeThresholdPercent: Number(row.price_spike_threshold_percent ?? 15),
+    minProfitIdr: Math.max(0, Number(row.min_profit_idr ?? 0)),
+    maxAutoSkuCostIdr: Math.max(0, Number(row.max_auto_sku_cost_idr ?? 500_000)),
+    enforceNonMultiGuard: row.enforce_non_multi_guard !== false,
+    autoSyncEnabled: row.auto_sync_enabled !== false,
+    autoRepriceOnSync: row.auto_reprice_on_sync !== false,
+    profitStore: parseNataCustomProfitStore(row.tiered_margin_rules),
     lastDepositIdr: row.last_deposit_idr != null ? Number(row.last_deposit_idr) : null,
     lastDepositCheckedAt: typeof row.last_deposit_checked_at === "string" ? row.last_deposit_checked_at : null,
     lastCatalogSyncedAt: typeof row.last_catalog_synced_at === "string" ? row.last_catalog_synced_at : null,
   };
+}
+
+/** Simpan peta aturan keuntungan custom per SKU & per Brand ke `nata_digiflazz_config.tiered_margin_rules`. */
+export async function saveNataProfitStore(store: NataCustomProfitStore): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { error } = await sb()
+    .from("nata_digiflazz_config")
+    .update({
+      tiered_margin_rules: store,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("singleton", true);
+  if (error) {
+    return { ok: false, error: "Gagal menyimpan aturan keuntungan custom ke database." };
+  }
+  clearNataCatalogCache();
+  return { ok: true };
 }
 
 /** Muat klien Digiflazz aktif untuk NataGamestore sesuai `source_mode`. */
@@ -145,15 +188,17 @@ export async function resolveNataDigiflazzClient(opts?: { allowWhileDisabled?: b
 
 /**
  * Muat seluruh katalog SKU ter-resolusi (dengan harga jual NataGamestore,
+ * aturan keuntungan custom per SKU/Brand yang tetap terjaga saat sinkronisasi Digiflazz,
  * flash sale aktif, cut-off WIB, dan alasan ketersediaan jujur).
  */
-export async function loadNataResolvedCatalog(): Promise<{
+export async function loadNataResolvedCatalog(opts?: { includeInactive?: boolean }): Promise<{
   serviceActive: boolean;
   depositBlocked: boolean;
   depositIdr: number | null;
   sourceMode: "shared_ebrystore" | "dedicated_nata";
   items: NataResolvedSku[];
 }> {
+  const includeInactive = Boolean(opts?.includeInactive);
   const loader = async () => {
     const [cfg, overridesRes, flashRes] = await Promise.all([
       loadNataDigiflazzConfig(),
@@ -289,16 +334,67 @@ export async function loadNataResolvedCatalog(): Promise<{
       depositIdr < cfg.depositCriticalFloorIdr;
 
     const items: NataResolvedSku[] = [];
+    const { skuRules, brandRules } = cfg.profitStore;
+
     for (const row of rawRows) {
       const ov = overrideMap.get(row.buyer_sku_code);
-      if (ov && ov.active === false) continue;
+      const isRowActive = !(ov && ov.active === false);
+      if (!includeInactive && !isRowActive) continue;
 
       const displayName = (ov?.display_name?.trim() || row.display_name).trim();
-      const sellingPrice =
-        ov?.selling_price_idr && Number(ov.selling_price_idr) > 0
-          ? Number(ov.selling_price_idr)
-          : row.base_selling_idr;
+      // Sembunyikan SKU inquiry internal Digiflazz (Cek Nama PLN, Cek Status Voucher) dari etalase publik
+      if (!includeInactive && isInternalInquiryDigiflazzSku(displayName, row.buyer_sku_code)) {
+        continue;
+      }
+      const costKnown = cfg.sourceMode === "dedicated_nata" && row.cost_idr > 0;
+      const baseRef = costKnown ? row.cost_idr : row.base_selling_idr;
+      const brandKey = row.brand.trim().toUpperCase();
+      const skuRule = skuRules[row.buyer_sku_code];
+      const brandRule = brandRules[brandKey];
+
+      let sellingPrice = row.base_selling_idr;
+      let profitSource: NataProfitSource = "global_default";
+      let profitMode: NataProfitMode = "default";
+      let profitValue = 0;
+      let profitRoundTo: NataProfitRoundStep = cfg.defaultRoundTo;
+
+      if (skuRule) {
+        sellingPrice = computeCustomSkuSellingPrice(
+          baseRef,
+          skuRule.mode,
+          skuRule.value,
+          skuRule.roundTo,
+          row.base_selling_idr,
+        );
+        profitSource = "sku_custom";
+        profitMode = skuRule.mode;
+        profitValue = skuRule.value;
+        profitRoundTo = skuRule.roundTo;
+      } else if (brandRule) {
+        sellingPrice = computeCustomSkuSellingPrice(
+          baseRef,
+          brandRule.mode,
+          brandRule.value,
+          brandRule.roundTo,
+          row.base_selling_idr,
+        );
+        profitSource = "brand_custom";
+        profitMode = brandRule.mode;
+        profitValue = brandRule.value;
+        profitRoundTo = brandRule.roundTo;
+      } else if (ov?.selling_price_idr && Number(ov.selling_price_idr) > 0) {
+        sellingPrice = Number(ov.selling_price_idr);
+        profitSource = "override_legacy";
+        profitMode = "manual";
+        profitValue = sellingPrice;
+        profitRoundTo = 1;
+      }
+
       if (sellingPrice <= 0) continue;
+
+      const estimatedProfitIdr = sellingPrice - baseRef;
+      const estimatedMarginPct =
+        baseRef > 0 ? Number(((estimatedProfitIdr / baseRef) * 100).toFixed(2)) : 0;
 
       const strikePrice =
         ov?.strike_price_idr && Number(ov.strike_price_idr) > sellingPrice
@@ -344,9 +440,17 @@ export async function loadNataResolvedCatalog(): Promise<{
         sort_order: ov?.sort_order != null ? Number(ov.sort_order) : row.sort_order,
         flash_sale: flashSale,
         cost_idr: row.cost_idr,
+        cost_known: costKnown,
+        base_catalog_price_idr: row.base_selling_idr,
         max_cost_idr: ov?.max_cost_idr ? Number(ov.max_cost_idr) : row.base_max_cost_idr,
-        active: true,
+        active: isRowActive,
         override_game_slug: typeof ov?.game_slug === "string" && ov.game_slug.trim() ? ov.game_slug.trim() : null,
+        profit_source: profitSource,
+        profit_mode: profitMode,
+        profit_value: profitValue,
+        profit_round_to: profitRoundTo,
+        estimated_profit_idr: estimatedProfitIdr,
+        estimated_margin_pct: estimatedMarginPct,
       });
     }
 
@@ -362,13 +466,19 @@ export async function loadNataResolvedCatalog(): Promise<{
   };
 
   if (process.env.VITEST) return loader();
-  return getOrLoad(NATA_DFZ_CACHE_NS, "resolved-catalog", 25_000, loader);
+  return getOrLoad(
+    NATA_DFZ_CACHE_NS,
+    includeInactive ? "resolved-catalog-all" : "resolved-catalog",
+    25_000,
+    loader,
+  );
 }
 
-/** Cocokkan SKU Digiflazz ke kartu Game / Layanan NataGamestore. */
+/** Cocokkan SKU Digiflazz ke kartu Game / Layanan NataGamestore (termasuk 12 tile brand PPOB individual). */
 export function matchSkusForGame(game: NataGameItem, allSkus: NataResolvedSku[]): NataResolvedSku[] {
   const brandSet = new Set(game.digiflazz_brands.map((b) => b.trim().toLowerCase()).filter(Boolean));
   const catSet = new Set(game.digiflazz_categories.map((c) => c.trim().toLowerCase()).filter(Boolean));
+  const wantsData = Array.from(catSet).some((c) => c.includes("data") || c.includes("internet"));
 
   return allSkus.filter((sku) => {
     if (sku.override_game_slug) {
@@ -385,32 +495,145 @@ export function matchSkusForGame(game: NataGameItem, allSkus: NataResolvedSku[])
       catSet.has(skuCat) ||
       Array.from(catSet).some((c) => skuCat.includes(c));
 
-    if (game.category === "pulsa") return skuCat.includes("pulsa");
-    if (game.category === "data") return skuCat.includes("data") || skuCat.includes("internet");
-    if (game.category === "pln") return skuCat.includes("pln") || skuBrand === "pln";
+    if (game.category === "pulsa") {
+      const isPulsaOrData =
+        skuCat.includes("pulsa") ||
+        (wantsData && (skuCat.includes("data") || skuCat.includes("internet")));
+      if (brandSet.size > 0) return brandMatch && isPulsaOrData;
+      return isPulsaOrData;
+    }
+    if (game.category === "data") {
+      const isData = skuCat.includes("data") || skuCat.includes("internet");
+      return brandSet.size > 0 ? brandMatch && isData : isData;
+    }
+    if (game.category === "pln") {
+      return skuCat.includes("pln") || skuBrand === "pln";
+    }
     if (game.category === "ewallet") {
-      return (
-        skuCat.includes("e-money") ||
-        skuCat.includes("emoney") ||
-        skuCat.includes("wallet") ||
-        brandMatch
-      );
+      const isWalletCat =
+        skuCat.includes("e-money") || skuCat.includes("emoney") || skuCat.includes("wallet");
+      if (brandSet.size > 0) return brandMatch;
+      return isWalletCat;
     }
 
     return brandMatch && catMatch;
   });
 }
 
-/** Dispatch atomik pesanan NataGamestore yang sudah lunas ke Digiflazz (anti double-dispatch). */
+/**
+ * Kreditkan bonus Nata Poin ke member saat transaksi sukses (strict at-most-once via CAS pada admin_note).
+ * Mencegah double-award bila webhook, polling browser, dan cron reconcile berjalan bersamaan.
+ */
+async function awardNataMemberOrderPoints(orderId: string, memberId: string | null | undefined, netRevenueIdr: number) {
+  if (!memberId) return;
+  const bonusPoints = Math.max(10, Math.floor(Math.max(0, netRevenueIdr) / 100));
+  if (bonusPoints <= 0) return;
+  try {
+    const { data: ord } = await sb()
+      .from("nata_orders")
+      .select("id, fulfillment_status, admin_note")
+      .eq("id", orderId)
+      .maybeSingle();
+    if (!ord || ord.fulfillment_status !== "succeeded") return;
+    const prevNote = typeof ord.admin_note === "string" ? ord.admin_note : null;
+    if (prevNote && prevNote.includes("poin_awarded:")) return;
+
+    const marker = `poin_awarded:${bonusPoints}`;
+    const nextNote = prevNote ? `${prevNote} | ${marker}` : marker;
+
+    // Compare-and-swap (CAS) agar hanya 1 worker yang berhasil mengklaim hak pemberian poin
+    let casQuery = sb()
+      .from("nata_orders")
+      .update({ admin_note: nextNote, updated_at: new Date().toISOString() })
+      .eq("id", orderId)
+      .eq("fulfillment_status", "succeeded");
+    casQuery = prevNote === null ? casQuery.is("admin_note", null) : casQuery.eq("admin_note", prevNote);
+    const { data: claimed } = await casQuery.select("id").maybeSingle();
+    if (!claimed) return;
+
+    const { data: mem } = await sb()
+      .from("nata_members")
+      .select("id, points")
+      .eq("id", memberId)
+      .maybeSingle();
+    if (!mem) return;
+    await sb()
+      .from("nata_members")
+      .update({
+        points: Number(mem.points ?? 0) + bonusPoints,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", memberId);
+  } catch {
+    // Abaikan kegagalan non-kritis pemberian poin agar tidak mengganggu pengiriman item
+  }
+}
+
+/** Dispatch atomik pesanan NataGamestore yang sudah lunas ke Digiflazz (anti double-dispatch & anti-boncos). */
 export async function dispatchNataOrderToDigiflazz(orderId: string): Promise<{
   ok: boolean;
   status: string;
   sn?: string | null;
   message?: string;
 }> {
-  const conn = await resolveNataDigiflazzClient();
+  const [conn, cfg, preOrderRes] = await Promise.all([
+    resolveNataDigiflazzClient(),
+    loadNataDigiflazzConfig(),
+    sb()
+      .from("nata_orders")
+      .select("id, payment_status, fulfillment_status, buyer_sku_code, base_price_idr, discount_idr, max_cost_idr")
+      .eq("id", orderId)
+      .maybeSingle(),
+  ]);
   if (!conn) {
     return { ok: false, status: "provider_unavailable", message: "Koneksi Digiflazz belum aktif." };
+  }
+
+  const preOrd = preOrderRes?.data;
+  if (preOrd && preOrd.payment_status === "paid" && preOrd.fulfillment_status === "queued") {
+    const netRevenuePre = Math.max(0, Number(preOrd.base_price_idr ?? 0) - Number(preOrd.discount_idr ?? 0));
+    const expectedCostPre = Math.max(0, Number(preOrd.max_cost_idr ?? 0));
+
+    // Guard 1: Anti-order tanpa saldo deposit Digiflazz (dedicated mode)
+    if (
+      cfg.enforceDepositGuard &&
+      cfg.sourceMode === "dedicated_nata" &&
+      cfg.lastDepositIdr !== null &&
+      cfg.lastDepositIdr - expectedCostPre < cfg.depositCriticalFloorIdr
+    ) {
+      await sb()
+        .from("nata_orders")
+        .update({
+          fulfillment_status: "review",
+          provider_message: "Saldo deposit Digiflazz di bawah batas aman. Perlu pengecekan admin.",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", orderId)
+        .eq("fulfillment_status", "queued");
+      return {
+        ok: false,
+        status: "review",
+        message: "Saldo deposit Digiflazz di bawah batas aman.",
+      };
+    }
+
+    // Guard 2: Anti-boncos (pastikan margin minimum `min_profit_idr` tetap terjaga sebelum tembak supplier)
+    if (cfg.minProfitIdr > 0 && expectedCostPre > 0 && netRevenuePre - expectedCostPre < cfg.minProfitIdr) {
+      await sb()
+        .from("nata_orders")
+        .update({
+          fulfillment_status: "review",
+          provider_message: "Ditahan otomatis oleh pengaman anti-boncos (laba di bawah batas minimum).",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", orderId)
+        .eq("fulfillment_status", "queued");
+      return {
+        ok: false,
+        status: "review",
+        message: "Pesanan ditahan oleh pengaman anti-boncos untuk peninjauan admin.",
+      };
+    }
   }
 
   const { data: claim, error: claimErr } = await sb().rpc("nata_claim_order_for_dispatch", {
@@ -427,7 +650,18 @@ export async function dispatchNataOrderToDigiflazz(orderId: string): Promise<{
   const refId = String(claim.digiflazz_ref_id);
   const skuCode = String(claim.buyer_sku_code);
   const customerNo = String(claim.target_combined);
-  const maxCost = Number(claim.max_cost_idr ?? 0);
+  const rawMaxCost = Number(claim.max_cost_idr ?? 0);
+  const netRevCap = preOrd
+    ? Math.max(0, Number(preOrd.base_price_idr ?? 0) - Number(preOrd.discount_idr ?? 0) - cfg.minProfitIdr)
+    : 0;
+  const maxCost =
+    rawMaxCost > 0 && netRevCap > 0
+      ? Math.min(rawMaxCost, netRevCap)
+      : rawMaxCost > 0
+        ? rawMaxCost
+        : netRevCap > 0
+          ? netRevCap
+          : 0;
 
   try {
     const res = await conn.client.createPrepaidTransaction({
@@ -444,7 +678,7 @@ export async function dispatchNataOrderToDigiflazz(orderId: string): Promise<{
 
     const { data: ord } = await sb()
       .from("nata_orders")
-      .select("base_price_idr, discount_idr")
+      .select("id, member_id, invoice_number, game_name, product_name, target_combined, guest_whatsapp, guest_email, payable_amount_idr, base_price_idr, discount_idr")
       .eq("id", orderId)
       .maybeSingle();
 
@@ -475,6 +709,21 @@ export async function dispatchNataOrderToDigiflazz(orderId: string): Promise<{
       })
       .eq("id", orderId);
 
+    // Catat log respons Digiflazz (best-effort)
+    try {
+      await sb().from("nata_supplier_logs").insert({
+        log_kind: "dispatch",
+        ref_id: refId,
+        buyer_sku_code: skuCode,
+        customer_no_masked: customerNo.length > 6 ? `${customerNo.slice(0, 3)}****${customerNo.slice(-3)}` : "***",
+        provider_rc: String(res.rc ?? ""),
+        provider_status: String(res.status ?? ""),
+        provider_message: typeof res.message === "string" ? res.message.slice(0, 240) : "",
+      });
+    } catch {
+      // Abaikan bila tabel log tidak tersedia
+    }
+
     // Auto-refund penuh ke Saldo Member secara atomik & idempoten bila transaksi provider gagal permanen
     let finalFulfillment = nextFulfillment;
     if (nextFulfillment === "failed") {
@@ -493,14 +742,34 @@ export async function dispatchNataOrderToDigiflazz(orderId: string): Promise<{
       }
     }
 
+    if (nextFulfillment === "succeeded" && ord?.member_id) {
+      await awardNataMemberOrderPoints(orderId, String(ord.member_id), netRevenue);
+    }
+
+    // Kirim notifikasi WA & Email otomatis (non-blocking) bila order selesai / gagal / refund
+    if (ord && (finalFulfillment === "succeeded" || finalFulfillment === "failed" || finalFulfillment === "refunded")) {
+      const { dispatchNataOrderEventNotifications } = await import("./whatsapp.server");
+      const evtKey =
+        finalFulfillment === "succeeded"
+          ? "order_completed"
+          : finalFulfillment === "refunded"
+            ? "refund_completed"
+            : "order_failed";
+      void dispatchNataOrderEventNotifications({
+        eventKey: evtKey,
+        order: { ...ord, provider_sn: sn },
+      });
+    }
+
     return { ok: true, status: finalFulfillment, sn, message: res.message };
   } catch (err) {
+    console.error("[nata-digiflazz] dispatch error:", err instanceof Error ? err.message : err);
     // Error jaringan / timeout -> tandai pending agar rekonsiliasi mengecek ulang dengan ref_id yang sama
     await sb()
       .from("nata_orders")
       .update({
         fulfillment_status: "pending",
-        provider_message: ((err as Error)?.message ?? "Menunggu konfirmasi server provider").slice(0, 200),
+        provider_message: "Menunggu konfirmasi server penyedia. Status diperbarui otomatis.",
         updated_at: new Date().toISOString(),
       })
       .eq("id", orderId);
@@ -508,35 +777,46 @@ export async function dispatchNataOrderToDigiflazz(orderId: string): Promise<{
   }
 }
 
-/** Cek ulang status pesanan NataGamestore yang masih `pending` di Digiflazz (idempoten via ref_id sama). */
-export async function pollNataPendingDigiflazzOrder(orderId: string): Promise<void> {
+/** Cek ulang status pesanan NataGamestore yang masih `pending` di Digiflazz (idempoten + hard-guard < 85 hari + cooldown 60 dtk). */
+export async function pollNataPendingDigiflazzOrder(
+  orderId: string,
+  opts?: { bypassCooldown?: boolean },
+): Promise<{ checked: boolean; status?: string; message?: string }> {
   const { data: ord } = await sb()
     .from("nata_orders")
     .select(
-      "id, payment_status, fulfillment_status, digiflazz_ref_id, buyer_sku_code, target_combined, base_price_idr, discount_idr, updated_at",
+      "id, member_id, invoice_number, game_name, product_name, guest_whatsapp, guest_email, payable_amount_idr, payment_status, fulfillment_status, digiflazz_ref_id, buyer_sku_code, target_combined, base_price_idr, discount_idr, max_cost_idr, dispatched_at, created_at, updated_at",
     )
     .eq("id", orderId)
     .maybeSingle();
 
-  if (!ord || ord.payment_status !== "paid") return;
+  if (!ord || ord.payment_status !== "paid") return { checked: false };
   if (ord.fulfillment_status === "queued") {
-    await dispatchNataOrderToDigiflazz(orderId);
-    return;
+    const res = await dispatchNataOrderToDigiflazz(orderId);
+    return { checked: true, status: res.status, message: res.message };
   }
-  if (ord.fulfillment_status !== "pending" || !ord.digiflazz_ref_id) return;
+  if (!["pending", "review", "dispatching"].includes(String(ord.fulfillment_status)) || !ord.digiflazz_ref_id) {
+    return { checked: false };
+  }
 
-  // Cooldown 12 detik antar poll status Digiflazz agar bebas rate-limit
-  const lastMs = Date.parse(String(ord.updated_at ?? ""));
-  if (Number.isFinite(lastMs) && Date.now() - lastMs < 12_000) return;
+  // Cooldown resmi >= 60 detik antar poll status Digiflazz agar bebas rate-limit rc:86 (kecuali manual admin)
+  if (!opts?.bypassCooldown) {
+    const lastMs = Date.parse(String(ord.updated_at ?? ""));
+    if (Number.isFinite(lastMs) && Date.now() - lastMs < 60_000) return { checked: false };
+  }
 
   const conn = await resolveNataDigiflazzClient();
-  if (!conn) return;
+  if (!conn) return { checked: false, message: "Koneksi Digiflazz belum aktif." };
 
+  const maxCost = Number(ord.max_cost_idr ?? 0);
   try {
-    const res = await conn.client.createPrepaidTransaction({
+    // Wajib lewat checkPrepaidStatus (hard-guard < 85 hari agar ref_id lama tidak pernah jadi transaksi baru)
+    const res = await conn.client.checkPrepaidStatus({
       buyerSkuCode: String(ord.buyer_sku_code),
       customerNo: String(ord.target_combined),
       refId: String(ord.digiflazz_ref_id),
+      dispatchedAt: String(ord.dispatched_at ?? ord.created_at),
+      maxPrice: maxCost > 0 ? maxCost : undefined,
       testing: conn.mode === "sandbox",
     });
 
@@ -568,23 +848,184 @@ export async function pollNataPendingDigiflazzOrder(orderId: string): Promise<vo
         ...(nextFulfillment === "succeeded" ? { completed_at: new Date().toISOString() } : {}),
         updated_at: new Date().toISOString(),
       })
-      .eq("id", orderId);
+      .eq("id", orderId)
+      .in("fulfillment_status", ["dispatching", "pending", "review"]);
 
+    let finalStatus = nextFulfillment;
     if (nextFulfillment === "failed") {
       try {
-        await sb().rpc("nata_refund_order_to_member_balance", {
+        const { data: refRes } = await sb().rpc("nata_refund_order_to_member_balance", {
           _order_id: orderId,
           _reason: typeof res.message === "string" && res.message.trim()
             ? `Gagal provider (${res.message.slice(0, 120)})`
             : "Transaksi gagal dari server provider",
         });
+        if (refRes?.ok) finalStatus = "refunded";
       } catch {
         // Tetap aman: admin dapat meninjau di antrean gagal
       }
     }
-  } catch {
-    // Biarkan pending untuk siklus berikutnya
+
+    if (nextFulfillment === "succeeded" && ord.member_id) {
+      await awardNataMemberOrderPoints(orderId, String(ord.member_id), netRevenue);
+    }
+
+    if (finalStatus === "succeeded" || finalStatus === "failed" || finalStatus === "refunded") {
+      const { dispatchNataOrderEventNotifications } = await import("./whatsapp.server");
+      void dispatchNataOrderEventNotifications({
+        eventKey:
+          finalStatus === "succeeded"
+            ? "order_completed"
+            : finalStatus === "refunded"
+              ? "refund_completed"
+              : "order_failed",
+        order: { ...ord, provider_sn: sn },
+      });
+    }
+
+    return { checked: true, status: finalStatus, message: typeof res.message === "string" ? res.message : undefined };
+  } catch (err) {
+    if (err instanceof DigiflazzApiError && err.code === "age_85d_guard") {
+      await sb()
+        .from("nata_orders")
+        .update({
+          fulfillment_status: "review",
+          provider_message: "Cek status otomatis dihentikan (melewati batas aman 85 hari Digiflazz). Verifikasi manual.",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", orderId)
+        .in("fulfillment_status", ["pending", "dispatching"]);
+      return { checked: true, status: "review", message: "Melewati batas aman 85 hari Digiflazz." };
+    }
+    return { checked: true, status: "pending", message: "Belum mendapat respons baru dari Digiflazz." };
   }
+}
+
+/**
+ * Terapkan pembaruan status real-time dari Webhook Digiflazz terverifikasi HMAC untuk order `NATA-*`.
+ * Idempoten: tidak pernah menimpa order yang sudah `succeeded` atau `refunded`.
+ */
+export async function applyNataDigiflazzWebhookUpdate(tx: {
+  ref_id: string;
+  buyer_sku_code?: string | null;
+  customer_no?: string | null;
+  status?: string | null;
+  rc?: string | null;
+  message?: string | null;
+  sn?: string | null;
+  price?: number | null;
+}): Promise<{ matched: boolean; state?: string; transitionedToSucceeded?: boolean }> {
+  const refId = String(tx.ref_id ?? "").trim();
+  if (!refId || !refId.startsWith("NATA-")) {
+    return { matched: false };
+  }
+
+  const { data: ord } = await sb()
+    .from("nata_orders")
+    .select(
+      "id, member_id, invoice_number, game_name, product_name, guest_whatsapp, guest_email, payable_amount_idr, payment_status, fulfillment_status, digiflazz_ref_id, buyer_sku_code, target_combined, base_price_idr, discount_idr",
+    )
+    .eq("digiflazz_ref_id", refId)
+    .maybeSingle();
+
+  if (!ord || ord.payment_status !== "paid") {
+    return { matched: false };
+  }
+
+  // Jangan timpa status final (`succeeded` / `refunded`)
+  if (ord.fulfillment_status === "succeeded" || ord.fulfillment_status === "refunded") {
+    return { matched: true, state: String(ord.fulfillment_status), transitionedToSucceeded: false };
+  }
+
+  const outcome = classifyDigiflazzRc(tx.rc ?? "", tx.status ?? "");
+  const actualCost = typeof tx.price === "number" && tx.price > 0 ? Math.round(tx.price) : null;
+  const sn = typeof tx.sn === "string" && tx.sn.trim() ? tx.sn.trim() : null;
+  const netRevenue = Math.max(0, Number(ord.base_price_idr ?? 0) - Number(ord.discount_idr ?? 0));
+  const profit = actualCost !== null ? netRevenue - actualCost : null;
+
+  const nextFulfillment =
+    outcome === "success"
+      ? "succeeded"
+      : outcome === "pending"
+        ? "pending"
+        : outcome === "permanent_fail"
+          ? "failed"
+          : "review";
+
+  const { data: updated } = await sb()
+    .from("nata_orders")
+    .update({
+      fulfillment_status: nextFulfillment,
+      provider_status: tx.status ?? null,
+      provider_rc: tx.rc ?? null,
+      ...(sn ? { provider_sn: sn } : {}),
+      provider_message: typeof tx.message === "string" ? tx.message.slice(0, 240) : null,
+      ...(actualCost !== null ? { actual_cost_idr: actualCost } : {}),
+      ...(profit !== null && nextFulfillment === "succeeded" ? { profit_idr: profit } : {}),
+      ...(nextFulfillment === "succeeded" ? { completed_at: new Date().toISOString() } : {}),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", ord.id)
+    .in("fulfillment_status", ["queued", "dispatching", "pending", "review"])
+    .select("id")
+    .maybeSingle();
+
+  if (!updated) {
+    return { matched: true, state: String(ord.fulfillment_status), transitionedToSucceeded: false };
+  }
+
+  try {
+    const cust = String(ord.target_combined ?? "");
+    await sb().from("nata_supplier_logs").insert({
+      log_kind: "webhook",
+      ref_id: refId,
+      buyer_sku_code: String(ord.buyer_sku_code ?? tx.buyer_sku_code ?? ""),
+      customer_no_masked: cust.length > 6 ? `${cust.slice(0, 3)}****${cust.slice(-3)}` : "***",
+      provider_rc: String(tx.rc ?? ""),
+      provider_status: String(tx.status ?? ""),
+      provider_message: typeof tx.message === "string" ? tx.message.slice(0, 240) : "",
+    });
+  } catch {
+    // Abaikan kegagalan log non-kritis
+  }
+
+  let finalStatus = nextFulfillment;
+  if (nextFulfillment === "failed") {
+    try {
+      const { data: refRes } = await sb().rpc("nata_refund_order_to_member_balance", {
+        _order_id: ord.id,
+        _reason: typeof tx.message === "string" && tx.message.trim()
+          ? `Gagal provider (${tx.message.slice(0, 120)})`
+          : "Transaksi gagal dari server provider",
+      });
+      if (refRes?.ok) finalStatus = "refunded";
+    } catch {
+      // Tetap aman di antrean gagal untuk ditinjau admin
+    }
+  }
+
+  if (nextFulfillment === "succeeded" && ord.member_id) {
+    await awardNataMemberOrderPoints(String(ord.id), String(ord.member_id), netRevenue);
+  }
+
+  if (finalStatus === "succeeded" || finalStatus === "failed" || finalStatus === "refunded") {
+    const { dispatchNataOrderEventNotifications } = await import("./whatsapp.server");
+    void dispatchNataOrderEventNotifications({
+      eventKey:
+        finalStatus === "succeeded"
+          ? "order_completed"
+          : finalStatus === "refunded"
+            ? "refund_completed"
+            : "order_failed",
+      order: { ...ord, provider_sn: sn },
+    });
+  }
+
+  return {
+    matched: true,
+    state: finalStatus,
+    transitionedToSucceeded: finalStatus === "succeeded",
+  };
 }
 
 /** Sinkronisasi daftar harga Digiflazz (hanya saat `dedicated_nata`, atau memicu sinkronisasi shared). */
@@ -634,6 +1075,40 @@ export async function syncNataDigiflazzCatalogNow(): Promise<
       synced_at: nowIso,
     }));
 
+    // Rekam selisih perubahan harga modal ke `nata_cost_history` (best-effort) agar Modul #14 selalu akurat
+    try {
+      const { data: prevRows } = await sb()
+        .from("nata_dedicated_catalog_cache")
+        .select("buyer_sku_code, price_idr");
+      const prevMap = new Map<string, number>();
+      for (const r of prevRows ?? []) {
+        prevMap.set(String(r.buyer_sku_code), Number(r.price_idr ?? 0));
+      }
+      const deltas: Array<Record<string, unknown>> = [];
+      for (const item of mapped) {
+        const oldPrice = prevMap.get(item.buyer_sku_code);
+        if (oldPrice !== undefined && oldPrice > 0 && item.price_idr !== oldPrice) {
+          const deltaIdr = item.price_idr - oldPrice;
+          const deltaPercent = Number(((deltaIdr / oldPrice) * 100).toFixed(2));
+          deltas.push({
+            buyer_sku_code: item.buyer_sku_code,
+            product_name: item.product_name,
+            old_cost_idr: oldPrice,
+            new_cost_idr: item.price_idr,
+            delta_idr: deltaIdr,
+            delta_percent: deltaPercent,
+            recorded_at: nowIso,
+          });
+          if (deltas.length >= 100) break;
+        }
+      }
+      if (deltas.length > 0) {
+        await sb().from("nata_cost_history").insert(deltas);
+      }
+    } catch {
+      // Abaikan bila tabel nata_cost_history belum tersedia
+    }
+
     // Batch upsert 300 baris per panggilan agar cepat dan aman
     for (let i = 0; i < mapped.length; i += 300) {
       const chunk = mapped.slice(i, i + 300);
@@ -653,9 +1128,10 @@ export async function syncNataDigiflazzCatalogNow(): Promise<
     clearNataCatalogCache();
     return { ok: true, syncedCount: mapped.length, sourceMode: "dedicated_nata" };
   } catch (err) {
+    console.error("[nata-digiflazz] sync catalog gagal:", err instanceof Error ? err.message : err);
     return {
       ok: false,
-      error: (err as Error)?.message?.slice(0, 180) || "Gagal sinkronisasi katalog Digiflazz.",
+      error: "Gagal sinkronisasi katalog Digiflazz. Periksa koneksi, IP whitelist, atau coba 5 menit lagi.",
     };
   }
 }
@@ -682,15 +1158,36 @@ export async function checkNataDigiflazzBalanceNow(): Promise<
       .eq("singleton", true);
 
     if (conn.sourceMode === "shared_ebrystore") {
-      await sb().rpc("digiflazz_record_deposit_snapshot", { _deposit_idr: depositIdr }).catch(() => {});
+      try {
+        await sb().rpc("digiflazz_record_deposit", {
+          _actor_id: null,
+          _deposit_idr: depositIdr,
+        });
+        clearServerCache("terasppob");
+      } catch {
+        // Jangan gagalkan cek saldo Nata bila snapshot shared gagal dicatat
+      }
+    }
+
+    try {
+      await sb().from("nata_deposit_ledger").insert({
+        entry_type: "snapshot_api",
+        amount_idr: 0,
+        balance_after_idr: depositIdr,
+        reference_no: `CHECK-${conn.sourceMode}`,
+        note: "Cek saldo langsung via API Digiflazz",
+      });
+    } catch {
+      // Tabel opsional
     }
 
     clearNataCatalogCache();
     return { ok: true, depositIdr, sourceMode: conn.sourceMode };
   } catch (err) {
+    console.error("[nata-digiflazz] cek saldo gagal:", err instanceof Error ? err.message : err);
     return {
       ok: false,
-      error: (err as Error)?.message?.slice(0, 180) || "Gagal mengecek saldo deposit Digiflazz.",
+      error: "Gagal mengecek saldo deposit Digiflazz. Periksa kredensial, IP whitelist, atau koneksi server.",
     };
   }
 }

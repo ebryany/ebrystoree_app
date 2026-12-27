@@ -1021,11 +1021,27 @@ export const NATA_PERMISSION_DOMAINS: Array<{
 const SAFE_HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const SAFE_VERIFY_TOKEN_RE = /^[A-Za-z0-9._~-]{0,120}$/;
 
+function hasAsciiControlChar(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    if (value.charCodeAt(i) < 32) return true;
+  }
+  return false;
+}
+
+function stripAsciiControlChars(value: string): string {
+  let out = "";
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    out += code < 32 ? " " : value[i];
+  }
+  return out;
+}
+
 /** Validasi URL anti-XSS: hanya izinkan path internal `/...` atau `https://...`. */
 export function sanitizeNataUrl(raw: string | null | undefined, allowEmpty = true): string | null {
   const value = (raw ?? "").trim();
   if (!value) return allowEmpty ? "" : null;
-  if (/[\x00-\x1f<>`"']/.test(value)) return null;
+  if (hasAsciiControlChar(value) || /[<>`"']/.test(value)) return null;
   const lower = value.toLowerCase();
   if (lower.startsWith("javascript:") || lower.startsWith("data:") || lower.startsWith("vbscript:")) {
     return null;
@@ -1054,8 +1070,8 @@ export function isValidVerificationToken(token: string): boolean {
 
 /** Sanitasi input pencarian untuk query PostgREST `.or()` / `.ilike()` (anti filter injection). */
 export function sanitizePostgrestQuery(raw: string, maxLen = 80): string {
-  return raw
-    .replace(/[\x00-\x1f,()\\'"`%_*;]/g, " ")
+  return stripAsciiControlChars(raw)
+    .replace(/[,()\\'"`%_*;]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, maxLen);
@@ -1073,7 +1089,7 @@ export function escapeCsvFormulaCell(value: unknown): string {
 /** Validasi SSRF ketat untuk URL Webhook Bot Alert (hanya Discord & Telegram resmi via HTTPS). */
 export function isSafeBotWebhookUrl(channelType: "discord" | "telegram", rawUrl: string): boolean {
   const value = rawUrl.trim();
-  if (!value || /[\x00-\x1f\s]/.test(value)) return false;
+  if (!value || hasAsciiControlChar(value) || /\s/.test(value)) return false;
   try {
     const u = new URL(value);
     if (u.protocol !== "https:") return false;
@@ -1092,6 +1108,66 @@ export function isSafeBotWebhookUrl(channelType: "discord" | "telegram", rawUrl:
   } catch {
     return false;
   }
+}
+
+/** Validasi SSRF ketat untuk host SMTP Custom (hanya FQDN publik valid, blokir IP literal & host internal). */
+export function isSafeSmtpHost(rawHost: string): boolean {
+  const host = rawHost.trim().toLowerCase().replace(/\.$/, "");
+  if (!host || host.length > 160 || hasAsciiControlChar(host) || /[\s/:@?#\\]/.test(host)) return false;
+  // Tolak IPv6 literal, IPv4 literal, atau numerik murni
+  if (host.includes(":") || /^[0-9.]+$/.test(host) || /^0x[0-9a-f]+$/i.test(host)) return false;
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host.endsWith(".lan") ||
+    host.endsWith(".home") ||
+    host.endsWith(".arpa") ||
+    host === "metadata.google.internal"
+  ) {
+    return false;
+  }
+  const labels = host.split(".");
+  if (labels.length < 2) return false;
+  const tld = labels[labels.length - 1] ?? "";
+  if (!/^[a-z]{2,24}$/.test(tld)) return false;
+  return labels.every((lbl) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(lbl));
+}
+
+/** Cek apakah alamat IP hasil resolusi DNS termasuk rentang privat / loopback / metadata (Anti-SSRF). */
+export function isPrivateOrReservedIp(ipRaw: string): boolean {
+  const ip = ipRaw.trim().toLowerCase();
+  if (!ip) return true;
+  // IPv6 mapped IPv4 (::ffff:127.0.0.1)
+  if (ip.startsWith("::ffff:")) {
+    return isPrivateOrReservedIp(ip.slice(7));
+  }
+  if (ip.includes(":")) {
+    return (
+      ip === "::" ||
+      ip === "::1" ||
+      ip.startsWith("fc") ||
+      ip.startsWith("fd") ||
+      ip.startsWith("fe8") ||
+      ip.startsWith("fe9") ||
+      ip.startsWith("fea") ||
+      ip.startsWith("feb") ||
+      ip.startsWith("ff")
+    );
+  }
+  const parts = ip.split(".").map((n) => Number.parseInt(n, 10));
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+    return true;
+  }
+  const [a, b] = parts;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+  if (a === 169 && b === 254) return true; // Cloud metadata / link-local
+  if (a === 172 && b >= 16 && b <= 31) return true; // RFC1918
+  if (a === 192 && b === 168) return true; // RFC1918
+  if (a >= 224) return true; // Multicast / reserved
+  return false;
 }
 
 export function maskSensitiveValue(raw: string | null | undefined, visibleTail = 4): string {
