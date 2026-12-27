@@ -50,8 +50,8 @@ function parseBoolSetting(raw: unknown, fallback: boolean): boolean {
 
 function isMissingGovernanceRelation(err: unknown): boolean {
   const code = String((err as any)?.code ?? "");
-  const msg = String((err as any)?.message ?? "");
-  return code === "42P01" || code === "PGRST205" || msg.includes("Could not find the table");
+  // Jangan anggap PGRST205 (reload cache skema sesaat) sebagai tabel hilang agar tetap fail-closed saat strict=true.
+  return code === "42P01";
 }
 
 type ExtendedRuleSets = ActiveModerationRuleSets & {
@@ -256,7 +256,7 @@ export async function checkSocialWriteGuard(
     };
   }
 
-  if (input.action === "post") {
+  if (input.action === "post" || input.action === "reel_upload") {
     if (!flags.social_posting_enabled) {
       return { ok: false, error: "Publikasi kiriman dan balasan baru sedang dijeda sementara." };
     }
@@ -309,7 +309,7 @@ export async function checkSocialWriteGuard(
             severity: "HIGH",
             category: "security_violation",
             actorUserId: userId,
-            endpoint: "serverFn:social:post",
+            endpoint: `serverFn:social:${input.action}`,
             actionName: "social.freebie",
             statusCode: 400,
             reasonCode: "BLOCKED_DOMAIN_FREEBIE",
@@ -323,8 +323,15 @@ export async function checkSocialWriteGuard(
         }
       }
     }
-    for (const text of input.texts ?? []) {
-      // SEC-07: Periksa juga URL tertanam di body/Auto-DM terhadap blockedDomains
+  }
+
+  // Pindai teks untuk semua aksi yang membawa teks (post, reel_upload, maupun interact seperti catatan Tip)
+  if (
+    (input.action === "post" || input.action === "reel_upload" || input.action === "interact") &&
+    Array.isArray(input.texts) &&
+    input.texts.length > 0
+  ) {
+    for (const text of input.texts) {
       const embeddedUrls = text.match(/https?:\/\/[^\s<>")']+/gi) ?? [];
       for (const rawUrl of embeddedUrls) {
         const host = extractUrlHostname(rawUrl);
@@ -336,8 +343,8 @@ export async function checkSocialWriteGuard(
             severity: "HIGH",
             category: "security_violation",
             actorUserId: userId,
-            endpoint: "serverFn:social:post",
-            actionName: "social.post",
+            endpoint: `serverFn:social:${input.action}`,
+            actionName: `social.${input.action}`,
             statusCode: 400,
             reasonCode: "BLOCKED_DOMAIN_BODY",
             sourceSystem: "server_fn",
@@ -357,8 +364,8 @@ export async function checkSocialWriteGuard(
           severity: "MEDIUM",
           category: "security_violation",
           actorUserId: userId,
-          endpoint: "serverFn:social:post",
-          actionName: "social.post",
+          endpoint: `serverFn:social:${input.action}`,
+          actionName: `social.${input.action}`,
           statusCode: 400,
           reasonCode: "BLOCKED_KEYWORD",
           sourceSystem: "server_fn",
@@ -366,10 +373,9 @@ export async function checkSocialWriteGuard(
         });
         return {
           ok: false,
-          error: "Kiriman mengandung kata kunci yang dibatasi kebijakan keamanan komunitas.",
+          error: "Konten mengandung kata kunci yang dibatasi kebijakan keamanan komunitas.",
         };
       }
-      // SEC-021: Catat event keamanan untuk aturan bertipe action === "flag"
       const flaggedKw = findMatchedBlockedKeyword(text, rules.flaggedKeywords ?? []);
       const flaggedDom = embeddedUrls
         .map((u) => isHostnameBlocked(extractUrlHostname(u), rules.flaggedDomains ?? []))
@@ -381,8 +387,8 @@ export async function checkSocialWriteGuard(
           severity: "MEDIUM",
           category: "suspicious_activity",
           actorUserId: userId,
-          endpoint: "serverFn:social:post",
-          actionName: "social.post.flag",
+          endpoint: `serverFn:social:${input.action}`,
+          actionName: `social.${input.action}.flag`,
           statusCode: 200,
           reasonCode: flaggedDom ? "FLAGGED_DOMAIN" : "FLAGGED_KEYWORD",
           sourceSystem: "server_fn",

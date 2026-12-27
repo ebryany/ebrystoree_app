@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { compress } from "hono/compress";
 import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
@@ -46,6 +47,13 @@ export function createApp(deps: {
 
   app.use("*", secureHeaders());
   app.use("*", compress());
+  app.use(
+    "/v1/*",
+    bodyLimit({
+      maxSize: 7 * 1024 * 1024, // 7 MB maks (cukup untuk unggahan base64 <= 5.2 MB, blokir memory DoS)
+      onError: (c) => fail(c, "PAYLOAD_TOO_LARGE", "Ukuran permintaan melebihi batas maksimal.", 413),
+    }),
+  );
   app.use(
     "*",
     cors({

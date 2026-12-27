@@ -25,10 +25,27 @@ export type StoreSocial = {
   rating_total: number;
 };
 
+async function getPublicSocialIp(): Promise<string> {
+  try {
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const req = getRequest();
+    return (
+      req?.headers?.get("cf-connecting-ip") ??
+      req?.headers?.get("x-real-ip") ??
+      req?.headers?.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+      "anon"
+    );
+  } catch {
+    return "anon";
+  }
+}
+
 /** Agregat publik toko: pengikut, total suka produk, rating. */
 export const getStoreSocial = createServerFn({ method: "GET" })
-  .validator((data: unknown) => z.object({ storeId: z.string().uuid() }).parse(data))
+  .validator((data: unknown) => z.object({ storeId: z.string().uuid() }).strict().parse(data))
   .handler(async ({ data }) => {
+    const rl = await enforceRateLimit(`social-pub:${await getPublicSocialIp()}`, "social.public_read");
+    if (rl) return { social: null as StoreSocial | null };
     const { createPublicClient } = await import("./supabase-public.server");
     const { data: row, error } = await createPublicClient().rpc("store_social_summary", {
       _store_id: data.storeId,
@@ -46,8 +63,10 @@ export const getStoreSocial = createServerFn({ method: "GET" })
   });
 
 export const getProductLikes = createServerFn({ method: "GET" })
-  .validator((data: unknown) => z.object({ productId: z.string().uuid() }).parse(data))
+  .validator((data: unknown) => z.object({ productId: z.string().uuid() }).strict().parse(data))
   .handler(async ({ data }) => {
+    const rl = await enforceRateLimit(`social-pub:${await getPublicSocialIp()}`, "social.public_read");
+    if (rl) return { likes: 0 };
     const { createPublicClient } = await import("./supabase-public.server");
     const { data: row } = await createPublicClient().rpc("product_like_summary", {
       _product_id: data.productId,
@@ -61,6 +80,7 @@ export const getMySocialState = createServerFn({ method: "GET" })
   .validator((data: unknown) =>
     z
       .object({ storeId: z.string().uuid().optional(), productId: z.string().uuid().optional() })
+      .strict()
       .parse(data),
   )
   .handler(async ({ data, context }) => {
@@ -88,7 +108,7 @@ export const getMySocialState = createServerFn({ method: "GET" })
 
 export const toggleStoreFollow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((data: unknown) => z.object({ storeId: z.string().uuid() }).parse(data))
+  .validator((data: unknown) => z.object({ storeId: z.string().uuid() }).strict().parse(data))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as Ctx;
     const limited = await enforceRateLimit(userId, "social.toggle");
@@ -103,7 +123,7 @@ export const toggleStoreFollow = createServerFn({ method: "POST" })
 
 export const toggleProductLike = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((data: unknown) => z.object({ productId: z.string().uuid() }).parse(data))
+  .validator((data: unknown) => z.object({ productId: z.string().uuid() }).strict().parse(data))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as Ctx;
     const limited = await enforceRateLimit(userId, "social.toggle");
@@ -171,8 +191,10 @@ export const listMyFollowsAndLikes = createServerFn({ method: "GET" })
 
 /** Slug produk dari id; dipakai tautan notifikasi "produk baru". */
 export const getProductSlugById = createServerFn({ method: "GET" })
-  .validator((data: unknown) => z.object({ id: z.string().uuid() }).parse(data))
+  .validator((data: unknown) => z.object({ id: z.string().uuid() }).strict().parse(data))
   .handler(async ({ data }) => {
+    const rl = await enforceRateLimit(`social-pub:${await getPublicSocialIp()}`, "social.public_read");
+    if (rl) return { slug: null };
     const { createPublicClient } = await import("./supabase-public.server");
     const { data: row } = await createPublicClient()
       .from("digital_products")

@@ -201,10 +201,10 @@ const postSegmentSchema = z
       Boolean(s.freebieUrl) ||
       Boolean(
         s.interactive?.spoiler ||
-          s.interactive?.scratchVoucher ||
-          s.interactive?.beforeAfter ||
-          s.interactive?.photoHotspots?.length ||
-          s.interactive?.bounty,
+        s.interactive?.scratchVoucher ||
+        s.interactive?.beforeAfter ||
+        s.interactive?.photoHotspots?.length ||
+        s.interactive?.bounty,
       ) ||
       Boolean(s.attachedProductId) ||
       Boolean(s.attachedServiceId),
@@ -469,10 +469,10 @@ async function hydrateAuthors(
         .eq("status", "active"),
       viewerId
         ? supabaseAdmin
-            .from("social_follows")
-            .select("following_id")
-            .eq("follower_id", viewerId)
-            .in("following_id", uniqueIds)
+          .from("social_follows")
+          .select("following_id")
+          .eq("follower_id", viewerId)
+          .in("following_id", uniqueIds)
         : Promise.resolve({ data: [] }),
     ]);
 
@@ -504,17 +504,17 @@ async function hydrateAuthors(
   const [, oauthAvatars] = await Promise.all([
     avatarPaths.length
       ? (async () => {
-          try {
-            const { data: signed } = await supabaseAdmin.storage
-              .from("avatars")
-              .createSignedUrls(Array.from(new Set(avatarPaths)), 1800);
-            for (const s of (signed ?? []) as Array<{ path?: string; signedUrl?: string }>) {
-              if (s.path && s.signedUrl) signedAvatars.set(s.path, s.signedUrl);
-            }
-          } catch {
-            /* fallback ke OAuth / inisial */
+        try {
+          const { data: signed } = await supabaseAdmin.storage
+            .from("avatars")
+            .createSignedUrls(Array.from(new Set(avatarPaths)), 1800);
+          for (const s of (signed ?? []) as Array<{ path?: string; signedUrl?: string }>) {
+            if (s.path && s.signedUrl) signedAvatars.set(s.path, s.signedUrl);
           }
-        })()
+        } catch {
+          /* fallback ke OAuth / inisial */
+        }
+      })()
       : Promise.resolve(),
     missingAvatarUserIds.length
       ? fetchOAuthAvatars(supabaseAdmin, missingAvatarUserIds)
@@ -555,8 +555,8 @@ async function hydrateAuthors(
     );
     const customBadges = Array.isArray(sp?.custom_badges)
       ? (sp.custom_badges.filter(
-          (b: unknown) => b === "top_creator" || b === "verified_mentor" || b === "early_adopter",
-        ) as SocialCustomBadge[])
+        (b: unknown) => b === "top_creator" || b === "verified_mentor" || b === "early_adopter",
+      ) as SocialCustomBadge[])
       : [];
 
     map.set(uid, {
@@ -577,11 +577,11 @@ async function hydrateAuthors(
       customBadges,
       verifiedStore: st
         ? {
-            id: st.id,
-            name: st.name,
-            slug: st.slug,
-            logoUrl: st.logo_url ?? null,
-          }
+          id: st.id,
+          name: st.name,
+          slug: st.slug,
+          logoUrl: st.logo_url ?? null,
+        }
         : null,
     });
   }
@@ -618,21 +618,23 @@ async function hydrateCommerceAttachments(
     productIds.length
       ? supabaseAdmin
           .from("digital_products")
-          .select("id, slug, name, price, discount_price, thumbnail_url, store_id, stores(name, slug)")
+          .select("id, slug, name, price, discount_price, thumbnail_url, store_id, stores(name, slug, status)")
           .in("id", productIds)
           .eq("status", "published")
+          .eq("moderation_status", "approved")
           .is("deleted_at", null)
       : Promise.resolve({ data: [] }),
     serviceIds.length
       ? supabaseAdmin
           .from("marketplace_services")
-          .select("id, name, price, agreement, store_id, stores(name, slug)")
+          .select("id, name, price, agreement, store_id, stores(name, slug, status)")
           .in("id", serviceIds)
           .eq("status", "approved")
       : Promise.resolve({ data: [] }),
   ]);
 
   for (const p of (prodRes.data ?? []) as any[]) {
+    if (p.store_id && p.stores?.status !== "active") continue;
     const pd = priceDetails(p.price, p.discount_price);
     products.set(p.id, {
       kind: "product",
@@ -649,6 +651,7 @@ async function hydrateCommerceAttachments(
   }
 
   for (const s of (svcRes.data ?? []) as any[]) {
+    if (s.store_id && s.stores?.status !== "active") continue;
     services.set(s.id, {
       kind: "service",
       id: s.id,
@@ -777,19 +780,19 @@ async function hydrateThreadPosts(
   const entitlementPromise =
     parentProductId && allAuthorIds.length
       ? supabaseAdmin
-          .from("digital_entitlements")
-          .select("user_id")
-          .eq("product_id", parentProductId)
-          .in("user_id", Array.from(new Set(allAuthorIds)))
+        .from("digital_entitlements")
+        .select("user_id")
+        .eq("product_id", parentProductId)
+        .in("user_id", Array.from(new Set(allAuthorIds)))
       : Promise.resolve({ data: [] });
 
   const pollVotesPromise = pollPostIds.length
     ? supabaseAdmin
-        .from("social_post_poll_votes")
-        .select("post_id, user_id, option_index")
-        .in("post_id", pollPostIds)
-        .then((r: any) => r)
-        .catch(() => ({ data: [] }))
+      .from("social_post_poll_votes")
+      .select("post_id, user_id, option_index")
+      .in("post_id", pollPostIds)
+      .then((r: any) => r)
+      .catch(() => ({ data: [] }))
     : Promise.resolve({ data: [] });
 
   // P0 #2: Freebie URLs live in isolated `social_post_freebies` table (service_role only)
@@ -798,38 +801,38 @@ async function hydrateThreadPosts(
     .map((e) => e.target.id as string);
   const freebiesPromise = freebiePostIds.length
     ? supabaseAdmin
-        .from("social_post_freebies")
-        .select("post_id, title, url, requires_follow")
-        .in("post_id", freebiePostIds)
-        .then((r: any) => r)
-        .catch(() => ({ data: [] }))
+      .from("social_post_freebies")
+      .select("post_id, title, url, requires_follow")
+      .in("post_id", freebiePostIds)
+      .then((r: any) => r)
+      .catch(() => ({ data: [] }))
     : Promise.resolve({ data: [] });
 
   const reactionsPromise = allTargetIds.length
     ? supabaseAdmin
-        .from("social_post_reactions")
-        .select("post_id, user_id, reaction")
-        .in("post_id", allTargetIds)
-        .then((r: any) => r)
-        .catch(() => ({ data: [] }))
+      .from("social_post_reactions")
+      .select("post_id, user_id, reaction")
+      .in("post_id", allTargetIds)
+      .then((r: any) => r)
+      .catch(() => ({ data: [] }))
     : Promise.resolve({ data: [] });
 
   const tipsPromise = allTargetIds.length
     ? supabaseAdmin
-        .from("social_post_tips")
-        .select("post_id, sender_id, amount")
-        .in("post_id", allTargetIds)
-        .then((r: any) => r)
-        .catch(() => ({ data: [] }))
+      .from("social_post_tips")
+      .select("post_id, sender_id, amount")
+      .in("post_id", allTargetIds)
+      .then((r: any) => r)
+      .catch(() => ({ data: [] }))
     : Promise.resolve({ data: [] });
 
   const hypesPromise = allTargetIds.length
     ? supabaseAdmin
-        .from("social_post_hypes")
-        .select("post_id, user_id")
-        .in("post_id", allTargetIds)
-        .then((r: any) => r)
-        .catch(() => ({ data: [] }))
+      .from("social_post_hypes")
+      .select("post_id, user_id")
+      .in("post_id", allTargetIds)
+      .then((r: any) => r)
+      .catch(() => ({ data: [] }))
     : Promise.resolve({ data: [] });
 
   const [
@@ -852,26 +855,26 @@ async function hydrateThreadPosts(
     }),
     viewerId
       ? supabaseAdmin
-          .from("social_post_likes")
-          .select("post_id")
-          .eq("user_id", viewerId)
-          .in("post_id", allTargetIds)
+        .from("social_post_likes")
+        .select("post_id")
+        .eq("user_id", viewerId)
+        .in("post_id", allTargetIds)
       : Promise.resolve({ data: [] }),
     viewerId
       ? supabaseAdmin
-          .from("social_post_bookmarks")
-          .select("post_id")
-          .eq("user_id", viewerId)
-          .in("post_id", allTargetIds)
+        .from("social_post_bookmarks")
+        .select("post_id")
+        .eq("user_id", viewerId)
+        .in("post_id", allTargetIds)
       : Promise.resolve({ data: [] }),
     viewerId
       ? supabaseAdmin
-          .from("social_posts")
-          .select("repost_of_id")
-          .eq("author_id", viewerId)
-          .eq("is_repost_only", true)
-          .is("deleted_at", null)
-          .in("repost_of_id", allTargetIds)
+        .from("social_posts")
+        .select("repost_of_id")
+        .eq("author_id", viewerId)
+        .eq("is_repost_only", true)
+        .is("deleted_at", null)
+        .in("repost_of_id", allTargetIds)
       : Promise.resolve({ data: [] }),
     entitlementPromise,
     pollVotesPromise,
@@ -981,14 +984,14 @@ async function hydrateThreadPosts(
 
     const quotedPost: EmbeddedQuotedPost | null = quoted
       ? {
-          id: quoted.id,
-          body: quoted.deleted_at ? "" : String(quoted.body ?? ""),
-          media: quoted.deleted_at ? [] : parseMedia(quoted.media),
-          createdAt: quoted.created_at,
-          author: authorMap.get(quoted.author_id) ?? fallbackAuthor(quoted.author_id),
-          attachedCommerce: quoted.deleted_at ? null : attachOf(quoted),
-          deleted: Boolean(quoted.deleted_at),
-        }
+        id: quoted.id,
+        body: quoted.deleted_at ? "" : String(quoted.body ?? ""),
+        media: quoted.deleted_at ? [] : parseMedia(quoted.media),
+        createdAt: quoted.created_at,
+        author: authorMap.get(quoted.author_id) ?? fallbackAuthor(quoted.author_id),
+        attachedCommerce: quoted.deleted_at ? null : attachOf(quoted),
+        deleted: Boolean(quoted.deleted_at),
+      }
       : null;
 
     const previewIds = replyPreviewMap.get(target.id) ?? [];
@@ -1022,9 +1025,9 @@ async function hydrateThreadPosts(
     const autoDm =
       target.auto_dm_keyword && String(target.auto_dm_keyword).trim()
         ? {
-            keyword: String(target.auto_dm_keyword).trim(),
-            triggeredCount: Number(target.auto_dm_count ?? 0),
-          }
+          keyword: String(target.auto_dm_keyword).trim(),
+          triggeredCount: Number(target.auto_dm_count ?? 0),
+        }
         : null;
 
     // P0 #2: Hydrate Freebie Lead Magnet from isolated `social_post_freebies` table
@@ -1073,11 +1076,11 @@ async function hydrateThreadPosts(
       viewsCount: Number(target.views_count ?? 0),
       repostedBy: reposter
         ? {
-            id: reposter.id,
-            handle: reposter.handle,
-            displayName: reposter.displayName,
-            repostedAt: row.created_at,
-          }
+          id: reposter.id,
+          handle: reposter.handle,
+          displayName: reposter.displayName,
+          repostedAt: row.created_at,
+        }
         : null,
       targetPostId: target.id,
       author: targetAuthor,
@@ -1108,7 +1111,7 @@ async function hydrateThreadPosts(
       isVerifiedBuyer: verifiedBuyerSet.has(target.author_id),
       isPinned: Boolean(
         target.is_pinned &&
-          (!target.pinned_until || Date.parse(String(target.pinned_until)) > Date.now()),
+        (!target.pinned_until || Date.parse(String(target.pinned_until)) > Date.now()),
       ),
       isOfficialNotice: Boolean(target.is_official_notice),
       replyPolicy: (target.reply_policy ?? "everyone") as ThreadPostItem["replyPolicy"],
@@ -1143,18 +1146,32 @@ async function triggerAutoDmIfMatched(params: {
 
   try {
     const supabaseAdmin = await getAdminDb();
-    const { getActiveUserSanctions, loadSocialGovernanceFlags } = await import(
-      "./social-governance.server"
-    );
-    const [govFlags, authorSanctions] = await Promise.all([
-      loadSocialGovernanceFlags(supabaseAdmin),
-      getActiveUserSanctions(supabaseAdmin, parentPost.author_id),
+    const {
+      getActiveUserSanctions,
+      loadActiveSocialRules,
+      loadSocialGovernanceFlags,
+    } = await import("./social-governance.server");
+    const [govFlags, authorSanctions, rules] = await Promise.all([
+      loadSocialGovernanceFlags(supabaseAdmin, { strict: true }),
+      getActiveUserSanctions(supabaseAdmin, parentPost.author_id, { strict: true }),
+      loadActiveSocialRules(supabaseAdmin, { strict: true }),
     ]);
     if (!govFlags.social_enabled || !govFlags.social_autodm_enabled) return null;
     if (
       authorSanctions.some(
         (s) => s.sanctionType === "social_suspend" || s.sanctionType === "ban_autodm",
       )
+    ) {
+      return null;
+    }
+    const autoDmMsg = String(parentPost.auto_dm_message ?? "");
+    const { extractUrlHostname, findMatchedBlockedKeyword, isHostnameBlocked } = await import(
+      "./social-threads.shared"
+    );
+    const embeddedUrls = autoDmMsg.match(/https?:\/\/[^\s<>")']+/gi) ?? [];
+    if (
+      embeddedUrls.some((u) => Boolean(isHostnameBlocked(extractUrlHostname(u), rules.blockedDomains))) ||
+      Boolean(findMatchedBlockedKeyword(autoDmMsg, rules.blockedKeywords))
     ) {
       return null;
     }
@@ -1262,12 +1279,13 @@ async function triggerAutoDmIfMatched(params: {
     if (parentPost.attached_product_id) {
       const { data: prod } = await supabaseAdmin
         .from("digital_products")
-        .select("id, slug, name, price, discount_price, thumbnail_url, stores(name)")
+        .select("id, slug, name, price, discount_price, thumbnail_url, store_id, stores(name, status)")
         .eq("id", parentPost.attached_product_id)
         .eq("status", "published")
+        .eq("moderation_status", "approved")
         .is("deleted_at", null)
         .maybeSingle();
-      if (prod) {
+      if (prod && (!prod.store_id || prod.stores?.status === "active")) {
         const pd = priceDetails(prod.price, prod.discount_price);
         attachment = {
           kind: "product",
@@ -1283,11 +1301,11 @@ async function triggerAutoDmIfMatched(params: {
     } else if (parentPost.attached_service_id) {
       const { data: svc } = await supabaseAdmin
         .from("marketplace_services")
-        .select("id, name, price, agreement, stores(name)")
+        .select("id, name, price, agreement, store_id, stores(name, status)")
         .eq("id", parentPost.attached_service_id)
         .eq("status", "approved")
         .maybeSingle();
-      if (svc) {
+      if (svc && (!svc.store_id || svc.stores?.status === "active")) {
         attachment = {
           kind: "service",
           serviceId: svc.id,
@@ -1568,6 +1586,117 @@ export const updateMySocialProfile = createServerFn({ method: "POST" })
     return { ok: true as const, handle: normalized };
   });
 
+/**
+ * Unggah foto avatar atau banner ke bucket privat `avatars` melalui server (magic-byte + sharp + hapus EXIF/GPS).
+ * Menggantikan unggahan browser langsung yang dapat mem-bypass moderasi & membocorkan metadata EXIF/GPS.
+ */
+export const uploadSocialProfileImage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) =>
+    z
+      .object({
+        kind: z.enum(["avatar", "banner"]),
+        base64: z.string().min(32).max(3_200_000),
+      })
+      .strict()
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context as Ctx;
+    const rl = await enforceRateLimit(userId, "social.upload");
+    if (rl) return { ok: false as const, error: rl.error };
+
+    const supabaseAdmin = await getAdminDb();
+    const { checkSocialWriteGuard } = await import("./social-governance.server");
+    const guard = await checkSocialWriteGuard(supabaseAdmin, userId, {
+      action: "profile_update",
+    });
+    if (!guard.ok) return { ok: false as const, error: guard.error };
+
+    const bytes = Buffer.from(data.base64, "base64");
+    if (!bytes.length || bytes.length > 2 * 1024 * 1024) {
+      return { ok: false as const, error: "Ukuran gambar maksimal 2 MB." };
+    }
+
+    // Deteksi magic bytes ketat (JPG, PNG, WEBP, AVIF)
+    let fmt: "jpeg" | "png" | "webp" | "avif" | null = null;
+    if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+      fmt = "jpeg";
+    } else if (
+      bytes.length >= 8 &&
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47 &&
+      bytes[4] === 0x0d &&
+      bytes[5] === 0x0a &&
+      bytes[6] === 0x1a &&
+      bytes[7] === 0x0a
+    ) {
+      fmt = "png";
+    } else if (
+      bytes.length >= 12 &&
+      bytes.subarray(0, 4).toString("ascii") === "RIFF" &&
+      bytes.subarray(8, 12).toString("ascii") === "WEBP"
+    ) {
+      fmt = "webp";
+    } else if (bytes.length >= 12 && bytes.subarray(4, 8).toString("ascii") === "ftyp") {
+      const brand = bytes.subarray(8, 12).toString("ascii");
+      if (brand === "avif" || brand === "avis" || brand === "mif1") fmt = "avif";
+    }
+    if (!fmt) {
+      return { ok: false as const, error: "Format gambar harus JPG, PNG, WEBP, atau AVIF." };
+    }
+
+    const sharpMod = await import("sharp");
+    const sharp = sharpMod.default ?? sharpMod;
+    const maxPixels = 16_000_000;
+    let meta: { format?: string; width?: number; height?: number; pages?: number };
+    try {
+      meta = await sharp(bytes, { failOn: "error", limitInputPixels: maxPixels }).metadata();
+    } catch {
+      return { ok: false as const, error: "Berkas gambar tidak dapat dibaca." };
+    }
+    const expectedFormat = fmt === "avif" ? "heif" : fmt;
+    if (
+      meta.format !== expectedFormat ||
+      (meta.pages ?? 1) > 1 ||
+      !meta.width ||
+      !meta.height ||
+      meta.width > 4096 ||
+      meta.height > 4096 ||
+      meta.width * meta.height > maxPixels
+    ) {
+      return { ok: false as const, error: "Resolusi atau isi berkas gambar tidak valid." };
+    }
+
+    const maxW = data.kind === "banner" ? 1600 : 512;
+    const maxH = data.kind === "banner" ? 640 : 512;
+    let sanitized: Buffer;
+    try {
+      const pipeline = sharp(bytes, { failOn: "error", limitInputPixels: maxPixels })
+        .rotate()
+        .resize({ width: maxW, height: maxH, fit: "inside", withoutEnlargement: true });
+      sanitized = await pipeline.webp({ quality: 86 }).toBuffer();
+    } catch {
+      return { ok: false as const, error: "Gagal memproses gambar profil." };
+    }
+
+    const path = `${userId}/${data.kind === "banner" ? "banner-" : ""}${crypto.randomUUID()}.webp`;
+    const { error: upErr } = await supabaseAdmin.storage
+      .from("avatars")
+      .upload(path, sanitized, { contentType: "image/webp", upsert: false });
+    if (upErr) {
+      return { ok: false as const, error: "Gambar gagal diunggah. Coba lagi." };
+    }
+
+    return {
+      ok: true as const,
+      path,
+      publicUrl: `/api/public/avatar/${path}`,
+    };
+  });
+
 /** Cursor-paginated feed across For You, Following, Reels, Produk & Jasa, Bookmarks, and Mine. */
 export const listThreadsFeed = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -1588,6 +1717,10 @@ export const listThreadsFeed = createServerFn({ method: "GET" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as Ctx;
+    const rl = await enforceRateLimit(userId, "social.public_read");
+    if (rl) {
+      return { items: [] as ThreadPostItem[], nextCursor: null as ThreadFeedCursor | null, setupRequired: false as const };
+    }
     try {
       const supabaseAdmin = await getAdminDb();
 
@@ -1688,7 +1821,7 @@ export const listThreadsFeed = createServerFn({ method: "GET" })
           if (cleanTag) query = query.contains("hashtags", [cleanTag]);
         }
         if (data.q) {
-          const safeQ = data.q.replace(/[%_,]/g, " ").trim();
+          const safeQ = data.q.replace(/[%_,*\\]/g, " ").trim();
           if (safeQ) query = query.ilike("body", `%${safeQ}%`);
         }
         return query;
@@ -2089,6 +2222,7 @@ export const getPublicCreatorProfile = createServerFn({ method: "GET" })
             .select("id, slug, name, price, discount_price, thumbnail_url, store_id")
             .eq("store_id", storeId)
             .eq("status", "published")
+            .eq("moderation_status", "approved")
             .is("deleted_at", null)
             .order("created_at", { ascending: false })
             .limit(12),
@@ -2192,9 +2326,10 @@ export const createThreadChain = createServerFn({ method: "POST" })
       hasActiveStore = Boolean(activeStore?.id);
     }
 
+    const hasReelSeg = data.segments.some((s) => Boolean(s.videoUrl));
     const { checkSocialWriteGuard } = await import("./social-governance.server");
     const writeGuard = await checkSocialWriteGuard(supabaseAdmin, userId, {
-      action: "post",
+      action: hasReelSeg ? "reel_upload" : "post",
       texts: data.segments.flatMap((s) => [
         s.body,
         s.autoDmKeyword ?? "",
@@ -2321,12 +2456,15 @@ export const createThreadChain = createServerFn({ method: "POST" })
       if (seg.attachedProductId) {
         const { data: prod } = await supabaseAdmin
           .from("digital_products")
-          .select("id, store_id, stores(owner_id)")
+          .select("id, store_id, stores(owner_id, status)")
           .eq("id", seg.attachedProductId)
           .eq("status", "published")
+          .eq("moderation_status", "approved")
           .is("deleted_at", null)
           .maybeSingle();
-        if (!prod) return { ok: false as const, error: "Produk yang dilampirkan tidak aktif." };
+        if (!prod || (prod.store_id && (prod.stores as { status?: string } | null)?.status !== "active")) {
+          return { ok: false as const, error: "Produk yang dilampirkan tidak aktif." };
+        }
         const prodStoreOwner = (prod.stores as { owner_id?: string } | null)?.owner_id ?? null;
         // SEC-022: Tolak produk platform (store_id IS NULL) maupun produk toko orang lain pada Auto-DM
         if (idx === 0 && seg.autoDmKeyword && (!prod.store_id || prodStoreOwner !== userId)) {
@@ -2353,11 +2491,13 @@ export const createThreadChain = createServerFn({ method: "POST" })
       } else if (seg.attachedServiceId) {
         const { data: svc } = await supabaseAdmin
           .from("marketplace_services")
-          .select("id, store_id, stores(owner_id)")
+          .select("id, store_id, stores(owner_id, status)")
           .eq("id", seg.attachedServiceId)
           .eq("status", "approved")
           .maybeSingle();
-        if (!svc) return { ok: false as const, error: "Jasa yang dilampirkan belum tayang." };
+        if (!svc || (svc.store_id && (svc.stores as { status?: string } | null)?.status !== "active")) {
+          return { ok: false as const, error: "Jasa yang dilampirkan belum tayang." };
+        }
         const svcStoreOwner = (svc.stores as { owner_id?: string } | null)?.owner_id ?? null;
         if (idx === 0 && seg.autoDmKeyword && (!svc.store_id || svcStoreOwner !== userId)) {
           const { recordSecurityEvent } = await import("./security-event.server");
@@ -2383,10 +2523,12 @@ export const createThreadChain = createServerFn({ method: "POST" })
       }
 
       // SEC-014: Validasi kepemilikan & format UUID ketat pada media[], videoPosterUrl, videoUrl, dan beforeAfter
+      const segImgUrls: string[] = [];
       for (const m of seg.media) {
         if (!isOwnedSocialImageUrl(m.url, userId)) {
           return { ok: false as const, error: "Salah satu URL gambar tidak dimiliki oleh akun Anda." };
         }
+        segImgUrls.push(m.url);
       }
       if (seg.interactive?.beforeAfter) {
         if (
@@ -2396,6 +2538,36 @@ export const createThreadChain = createServerFn({ method: "POST" })
           return {
             ok: false as const,
             error: "Gambar Sebelum/Sesudah harus berasal dari unggahan milik akun Anda.",
+          };
+        }
+        segImgUrls.push(seg.interactive.beforeAfter.beforeUrl, seg.interactive.beforeAfter.afterUrl);
+      }
+      if (seg.videoPosterUrl) segImgUrls.push(seg.videoPosterUrl);
+      if (segImgUrls.length > 0) {
+        // Cegah reuse gambar yang pernah dipakai pada kiriman termoderasi/dihapus
+        const { data: moderatedPosts } = await supabaseAdmin
+          .from("social_posts")
+          .select("media, video_poster_url, interactive_payload")
+          .eq("author_id", userId)
+          .not("moderated_at", "is", null)
+          .limit(50);
+        const bannedUrls = new Set<string>();
+        for (const mp of (moderatedPosts ?? []) as any[]) {
+          if (Array.isArray(mp.media)) {
+            for (const item of mp.media) if (typeof item?.url === "string") bannedUrls.add(item.url);
+          }
+          if (typeof mp.video_poster_url === "string") bannedUrls.add(mp.video_poster_url);
+          if (typeof mp.interactive_payload?.beforeAfter?.beforeUrl === "string") {
+            bannedUrls.add(mp.interactive_payload.beforeAfter.beforeUrl);
+          }
+          if (typeof mp.interactive_payload?.beforeAfter?.afterUrl === "string") {
+            bannedUrls.add(mp.interactive_payload.beforeAfter.afterUrl);
+          }
+        }
+        if (segImgUrls.some((u) => bannedUrls.has(u))) {
+          return {
+            ok: false as const,
+            error: "Gambar ini telah diturunkan oleh moderasi dan tidak dapat diunggah ulang.",
           };
         }
       }
@@ -2416,21 +2588,30 @@ export const createThreadChain = createServerFn({ method: "POST" })
           hsProdIds.length
             ? supabaseAdmin
                 .from("digital_products")
-                .select("id")
+                .select("id, store_id, stores(status)")
                 .in("id", hsProdIds)
                 .eq("status", "published")
+                .eq("moderation_status", "approved")
                 .is("deleted_at", null)
             : Promise.resolve({ data: [] }),
           hsSvcIds.length
             ? supabaseAdmin
                 .from("marketplace_services")
-                .select("id")
+                .select("id, store_id, stores(status)")
                 .in("id", hsSvcIds)
                 .eq("status", "approved")
             : Promise.resolve({ data: [] }),
         ]);
-        const validProdSet = new Set((hsProdRes.data ?? []).map((x: any) => String(x.id)));
-        const validSvcSet = new Set((hsSvcRes.data ?? []).map((x: any) => String(x.id)));
+        const validProdSet = new Set(
+          ((hsProdRes.data ?? []) as any[])
+            .filter((x) => !x.store_id || x.stores?.status === "active")
+            .map((x) => String(x.id)),
+        );
+        const validSvcSet = new Set(
+          ((hsSvcRes.data ?? []) as any[])
+            .filter((x) => !x.store_id || x.stores?.status === "active")
+            .map((x) => String(x.id)),
+        );
         const allValid = seg.interactive.photoHotspots.every((h) =>
           h.itemKind === "product" ? validProdSet.has(h.itemId) : validSvcSet.has(h.itemId),
         );
@@ -2757,10 +2938,14 @@ export const voteThreadPoll = createServerFn({ method: "POST" })
     const { checkSocialWriteGuard } = await import("./social-governance.server");
     const guard = await checkSocialWriteGuard(supabaseAdmin, userId, { action: "interact" });
     if (!guard.ok) return { ok: false as const, error: guard.error };
-    const { data: res, error } = await supabase.rpc("vote_social_poll", {
-      _post_id: data.postId,
-      _option_index: data.optionIndex,
-    });
+    const { data: res, error } = await callHardenedSocialRpc(
+      supabaseAdmin,
+      supabase,
+      "vote_social_poll_for_user",
+      "vote_social_poll",
+      { _actor_id: userId, _post_id: data.postId, _option_index: data.optionIndex },
+      { _post_id: data.postId, _option_index: data.optionIndex },
+    );
     if (error) {
       const msg = String(error.message ?? "");
       if (msg.includes("POLL_EXPIRED")) {
@@ -2776,13 +2961,17 @@ export const voteThreadPoll = createServerFn({ method: "POST" })
     };
   });
 
-/** Rate-limited Reels view counter (1x/10m dedup per viewer/IP+post; prevents view inflation). */
+/** Rate-limited Reels view counter (global per-IP cap + 1x/10m dedup per viewer/IP+post). */
 export const recordReelView = createServerFn({ method: "POST" })
-  .validator((data: unknown) => z.object({ postId: z.string().uuid() }).parse(data))
+  .validator((data: unknown) => z.object({ postId: z.string().uuid() }).strict().parse(data))
   .handler(async ({ data }) => {
     try {
       const viewerId = await getOptionalViewerId();
       const ip = viewerId ? null : await getPublicRequestClientIp();
+      if (ip) {
+        const ipCap = await enforceRateLimit(`reel-view-ip:${ip}`, "social.reel_view_ip");
+        if (ipCap) return { ok: false as const, viewsCount: 0 };
+      }
       const subject = viewerId
         ? `reel-view:${viewerId}:${data.postId}`
         : `reel-view:ip:${ip}:${data.postId}`;
@@ -2798,9 +2987,29 @@ export const recordReelView = createServerFn({ method: "POST" })
     }
   });
 
+/**
+ * Helper transisi zero-downtime untuk 6 RPC tulis Teras:
+ * memanggil versi `service_role`-only (`*_for_user`) via `supabaseAdmin`,
+ * dan hanya jatuh kembali ke RPC lama bila migrasi SQL belum diterapkan (`PGRST202`).
+ */
+async function callHardenedSocialRpc(
+  supabaseAdmin: any,
+  userSupabase: any,
+  serverFnName: string,
+  legacyFnName: string,
+  serverArgs: Record<string, unknown>,
+  legacyArgs: Record<string, unknown>,
+) {
+  const res = await supabaseAdmin.rpc(serverFnName, serverArgs);
+  if (res.error && String(res.error.code ?? "") === "PGRST202") {
+    return userSupabase.rpc(legacyFnName, legacyArgs);
+  }
+  return res;
+}
+
 export const toggleThreadLike = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((data: unknown) => z.object({ postId: z.string().uuid() }).parse(data))
+  .validator((data: unknown) => z.object({ postId: z.string().uuid() }).strict().parse(data))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as Ctx;
     const limited = await enforceRateLimit(userId, "social.toggle");
@@ -2809,9 +3018,14 @@ export const toggleThreadLike = createServerFn({ method: "POST" })
     const { checkSocialWriteGuard } = await import("./social-governance.server");
     const guard = await checkSocialWriteGuard(supabaseAdmin, userId, { action: "interact" });
     if (!guard.ok) return { ok: false as const, error: guard.error };
-    const { data: res, error } = await supabase.rpc("toggle_social_post_like", {
-      _post_id: data.postId,
-    });
+    const { data: res, error } = await callHardenedSocialRpc(
+      supabaseAdmin,
+      supabase,
+      "toggle_social_post_like_for_user",
+      "toggle_social_post_like",
+      { _actor_id: userId, _post_id: data.postId },
+      { _post_id: data.postId },
+    );
     if (error) return { ok: false as const, error: "Gagal memperbarui suka." };
     const liked = Boolean(res?.liked);
     if (liked) {
@@ -2884,9 +3098,14 @@ export const toggleThreadRepost = createServerFn({ method: "POST" })
     const { checkSocialWriteGuard } = await import("./social-governance.server");
     const guard = await checkSocialWriteGuard(supabaseAdmin, userId, { action: "interact" });
     if (!guard.ok) return { ok: false as const, error: guard.error };
-    const { data: res, error } = await supabase.rpc("toggle_social_post_repost", {
-      _post_id: data.postId,
-    });
+    const { data: res, error } = await callHardenedSocialRpc(
+      supabaseAdmin,
+      supabase,
+      "toggle_social_post_repost_for_user",
+      "toggle_social_post_repost",
+      { _actor_id: userId, _post_id: data.postId },
+      { _post_id: data.postId },
+    );
     if (error) return { ok: false as const, error: "Gagal memposting ulang utas." };
     const reposted = Boolean(res?.reposted);
     if (reposted) {
@@ -2959,9 +3178,14 @@ export const toggleThreadBookmark = createServerFn({ method: "POST" })
     const { checkSocialWriteGuard } = await import("./social-governance.server");
     const guard = await checkSocialWriteGuard(supabaseAdmin, userId, { action: "interact" });
     if (!guard.ok) return { ok: false as const, error: guard.error };
-    const { data: res, error } = await supabase.rpc("toggle_social_post_bookmark", {
-      _post_id: data.postId,
-    });
+    const { data: res, error } = await callHardenedSocialRpc(
+      supabaseAdmin,
+      supabase,
+      "toggle_social_post_bookmark_for_user",
+      "toggle_social_post_bookmark",
+      { _actor_id: userId, _post_id: data.postId },
+      { _post_id: data.postId },
+    );
     if (error) return { ok: false as const, error: "Gagal menyimpan utas." };
     return {
       ok: true as const,
@@ -2982,9 +3206,14 @@ export const toggleUserFollow = createServerFn({ method: "POST" })
     const guard = await checkSocialWriteGuard(supabaseAdmin, userId, { action: "interact" });
     if (!guard.ok) return { ok: false as const, error: guard.error };
     await ensureMySocialProfile(userId);
-    const { data: res, error } = await supabase.rpc("toggle_social_follow", {
-      _target_user_id: data.targetUserId,
-    });
+    const { data: res, error } = await callHardenedSocialRpc(
+      supabaseAdmin,
+      supabase,
+      "toggle_social_follow_for_user",
+      "toggle_social_follow",
+      { _actor_id: userId, _target_user_id: data.targetUserId },
+      { _target_user_id: data.targetUserId },
+    );
     if (error) return { ok: false as const, error: "Gagal memperbarui status ikuti." };
     const following = Boolean(res?.following);
     if (following && data.targetUserId !== userId) {
@@ -3039,13 +3268,20 @@ export const toggleUserFollow = createServerFn({ method: "POST" })
 
 export const deleteThreadPost = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((data: unknown) => z.object({ postId: z.string().uuid() }).parse(data))
+  .validator((data: unknown) => z.object({ postId: z.string().uuid() }).strict().parse(data))
   .handler(async ({ data, context }) => {
     const { userId } = context as Ctx;
     const limited = await enforceRateLimit(userId, "social.profile_update");
     if (limited) return { ok: false as const, error: limited.error };
-    // P0 #1: Soft-delete via service_role with strict server-side `author_id = userId` ownership check
     const supabaseAdmin = await getAdminDb();
+    const { data: existing } = await supabaseAdmin
+      .from("social_posts")
+      .select("id, media, video_poster_url, interactive_payload")
+      .eq("id", data.postId)
+      .eq("author_id", userId)
+      .is("deleted_at", null)
+      .maybeSingle();
+
     const { error } = await supabaseAdmin
       .from("social_posts")
       .update({ deleted_at: new Date().toISOString() })
@@ -3053,6 +3289,37 @@ export const deleteThreadPost = createServerFn({ method: "POST" })
       .eq("author_id", userId)
       .is("deleted_at", null);
     if (error) return { ok: false as const, error: "Utas gagal dihapus." };
+
+    // Bersihkan berkas gambar thread pada bucket catalog-images/social/<userId>/* saat pengguna menghapus kiriman
+    if (existing) {
+      const IMG_PREFIX = "/api/public/catalog-image/";
+      const candidates: string[] = [];
+      if (Array.isArray(existing.media)) {
+        for (const m of existing.media as Array<{ url?: string }>) {
+          if (typeof m?.url === "string") candidates.push(m.url);
+        }
+      }
+      if (typeof existing.video_poster_url === "string") candidates.push(existing.video_poster_url);
+      const ba = (existing.interactive_payload as any)?.beforeAfter;
+      if (typeof ba?.beforeUrl === "string") candidates.push(ba.beforeUrl);
+      if (typeof ba?.afterUrl === "string") candidates.push(ba.afterUrl);
+
+      const relPaths = Array.from(
+        new Set(
+          candidates
+            .filter((u) => isOwnedSocialImageUrl(u, userId) && u.startsWith(`${IMG_PREFIX}social/`))
+            .map((u) => u.slice(IMG_PREFIX.length)),
+        ),
+      );
+      if (relPaths.length > 0) {
+        try {
+          await supabaseAdmin.storage.from("catalog-images").remove(relPaths);
+        } catch {
+          // Pembersihan storage bersifat non-blocking
+        }
+      }
+    }
+
     return { ok: true as const };
   });
 
@@ -3215,17 +3482,17 @@ export const getMySocialVerificationState = createServerFn({ method: "GET" })
       },
       latestRequest: reqRes
         ? {
-            id: String(reqRes.id),
-            requestedTier: String(reqRes.requested_tier) as "verified_blue" | "official_brand",
-            category: String(reqRes.category),
-            evidenceUrl: String(reqRes.evidence_url),
-            note: String(reqRes.note ?? ""),
-            status: String(reqRes.status) as "pending" | "info_requested" | "approved" | "rejected",
-            reviewNote: reqRes.review_note ? String(reqRes.review_note) : null,
-            cooldownUntil: reqRes.cooldown_until ? String(reqRes.cooldown_until) : null,
-            createdAt: String(reqRes.created_at),
-            reviewedAt: reqRes.reviewed_at ? String(reqRes.reviewed_at) : null,
-          }
+          id: String(reqRes.id),
+          requestedTier: String(reqRes.requested_tier) as "verified_blue" | "official_brand",
+          category: String(reqRes.category),
+          evidenceUrl: String(reqRes.evidence_url),
+          note: String(reqRes.note ?? ""),
+          status: String(reqRes.status) as "pending" | "info_requested" | "approved" | "rejected",
+          reviewNote: reqRes.review_note ? String(reqRes.review_note) : null,
+          cooldownUntil: reqRes.cooldown_until ? String(reqRes.cooldown_until) : null,
+          createdAt: String(reqRes.created_at),
+          reviewedAt: reqRes.reviewed_at ? String(reqRes.reviewed_at) : null,
+        }
         : null,
     };
   });
@@ -3479,13 +3746,13 @@ export const saveMyTerasNote = createServerFn({ method: "POST" })
     const author = authorMap.get(userId);
     const note: TerasNoteItem | null = author
       ? {
-          userId: saved.user_id,
-          body: saved.body,
-          mood: (saved.mood as TerasNoteMood | null) ?? null,
-          createdAt: saved.created_at,
-          expiresAt: saved.expires_at,
-          author,
-        }
+        userId: saved.user_id,
+        body: saved.body,
+        mood: (saved.mood as TerasNoteMood | null) ?? null,
+        createdAt: saved.created_at,
+        expiresAt: saved.expires_at,
+        author,
+      }
       : null;
 
     return { ok: true as const, note };
@@ -3527,10 +3794,14 @@ export const toggleThreadReaction = createServerFn({ method: "POST" })
     const guard = await checkSocialWriteGuard(supabaseAdmin, userId, { action: "interact" });
     if (!guard.ok) return { ok: false as const, error: guard.error };
 
-    const { data: res, error } = await supabase.rpc("toggle_social_post_reaction", {
-      _post_id: data.postId,
-      _reaction: data.reaction,
-    });
+    const { data: res, error } = await callHardenedSocialRpc(
+      supabaseAdmin,
+      supabase,
+      "toggle_social_post_reaction_for_user",
+      "toggle_social_post_reaction",
+      { _actor_id: userId, _post_id: data.postId, _reaction: data.reaction },
+      { _post_id: data.postId, _reaction: data.reaction },
+    );
     if (error || !res) {
       return { ok: false as const, error: "Gagal mengirim reaksi pada kiriman." };
     }
@@ -3985,9 +4256,14 @@ export const followStarterPack = createServerFn({ method: "POST" })
 
     let followedCount = 0;
     for (const targetId of toFollow) {
-      const { data: res, error } = await supabase.rpc("toggle_social_follow", {
-        _target_user_id: targetId,
-      });
+      const { data: res, error } = await callHardenedSocialRpc(
+        supabaseAdmin,
+        supabase,
+        "toggle_social_follow_for_user",
+        "toggle_social_follow",
+        { _actor_id: userId, _target_user_id: targetId },
+        { _target_user_id: targetId },
+      );
       if (!error && res?.following) followedCount += 1;
     }
 

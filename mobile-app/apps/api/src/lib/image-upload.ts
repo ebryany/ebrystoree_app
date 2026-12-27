@@ -103,9 +103,25 @@ export function validateAndStripImageBase64(
   return { ok: false, error: "Format gambar harus JPG, PNG, atau WEBP." };
 }
 
+const MAX_IMAGE_DIM = 8000;
+const MAX_IMAGE_PIXELS = 16_000_000;
+
+function isSafeImageBounds(width: number, height: number): boolean {
+  return (
+    Number.isInteger(width) &&
+    Number.isInteger(height) &&
+    width >= 1 &&
+    height >= 1 &&
+    width <= MAX_IMAGE_DIM &&
+    height <= MAX_IMAGE_DIM &&
+    width * height <= MAX_IMAGE_PIXELS
+  );
+}
+
 function stripJpegMetadata(src: Buffer): Buffer | null {
   const chunks: Buffer[] = [src.subarray(0, 2)];
   let offset = 2;
+  let sawSof = false;
 
   while (offset < src.length) {
     if (src[offset] !== 0xff) return null;
@@ -116,6 +132,7 @@ function stripJpegMetadata(src: Buffer): Buffer | null {
 
     // EOI: potong trailing bytes
     if (marker === 0xd9) {
+      if (!sawSof) return null;
       chunks.push(Buffer.from([0xff, 0xd9]));
       return Buffer.concat(chunks);
     }
@@ -130,24 +147,46 @@ function stripJpegMetadata(src: Buffer): Buffer | null {
     const segLen = src.readUInt16BE(offset);
     if (segLen < 2 || offset + segLen > src.length) return null;
 
-    // SOS: salin header SOS + entropy-coded scan sampai EOI
-    if (marker === 0xda) {
-      let scanEnd = offset + segLen;
-      let foundEoi = false;
-      while (scanEnd < src.length - 1) {
-        if (src[scanEnd] === 0xff && src[scanEnd + 1] === 0xd9) {
-          foundEoi = true;
-          break;
-        }
-        scanEnd += 1;
-      }
-      if (!foundEoi) return null;
-      chunks.push(Buffer.from([0xff, marker]));
-      chunks.push(src.subarray(offset, scanEnd + 2));
-      return Buffer.concat(chunks);
+    // SOF0..SOF3, SOF5..SOF7, SOF9..SOF11, SOF13..SOF15: cek batas dimensi anti decompression bomb
+    const isSof =
+      (marker >= 0xc0 && marker <= 0xc3) ||
+      (marker >= 0xc5 && marker <= 0xc7) ||
+      (marker >= 0xc9 && marker <= 0xcb) ||
+      (marker >= 0xcd && marker <= 0xcf);
+    if (isSof) {
+      if (segLen < 7) return null;
+      const height = src.readUInt16BE(offset + 3);
+      const width = src.readUInt16BE(offset + 5);
+      if (!isSafeImageBounds(width, height)) return null;
+      sawSof = true;
     }
 
-    // Buang APP1..APP15 (EXIF/GPS/XMP) dan COM (0xFE), pertahankan APP0 (JFIF) & tabel gambar
+    // SOS: salin header SOS + entropy-coded scan sampai marker non-stuffed berikutnya (mendukung progressive JPEG!)
+    if (marker === 0xda) {
+      let scanPos = offset + segLen;
+      while (scanPos < src.length - 1) {
+        if (src[scanPos] === 0xff) {
+          const nextByte = src[scanPos + 1]!;
+          if (nextByte === 0x00 || (nextByte >= 0xd0 && nextByte <= 0xd7)) {
+            scanPos += 2;
+            continue;
+          }
+          if (nextByte === 0xff) {
+            scanPos += 1;
+            continue;
+          }
+          break;
+        }
+        scanPos += 1;
+      }
+      if (scanPos >= src.length - 1) return null;
+      chunks.push(Buffer.from([0xff, marker]));
+      chunks.push(src.subarray(offset, scanPos));
+      offset = scanPos;
+      continue;
+    }
+
+    // Buang APP1..APP15 (EXIF/GPS/XMP) dan COM (0xFE) termasuk di antara scan progressive JPEG
     const isMetadataMarker = (marker >= 0xe1 && marker <= 0xef) || marker === 0xfe;
     if (!isMetadataMarker) {
       chunks.push(Buffer.from([0xff, marker]));
@@ -169,10 +208,12 @@ function stripPngMetadata(src: Buffer): Buffer | null {
     const dataLen = src.readUInt32BE(offset);
     const totalChunkLen = 12 + dataLen;
     if (offset + totalChunkLen > src.length) return null;
-
     const type = src.subarray(offset + 4, offset + 8).toString("latin1");
     if (!sawIhdr) {
-      if (type !== "IHDR") return null;
+      if (type !== "IHDR" || dataLen < 8) return null;
+      const width = src.readUInt32BE(offset + 8);
+      const height = src.readUInt32BE(offset + 12);
+      if (!isSafeImageBounds(width, height)) return null;
       sawIhdr = true;
     }
 
@@ -195,22 +236,62 @@ function stripWebpMetadata(src: Buffer): Buffer | null {
   const declaredEnd = Math.min(src.length, 8 + riffSize);
   if (declaredEnd < 16) return null;
 
+  const ALLOWED_CHUNKS = new Set(["VP8X", "VP8 ", "VP8L", "ALPH", "ICCP", "ANIM", "ANMF"]);
   const keptChunks: Buffer[] = [];
   let offset = 12;
+  let sawDimensions = false;
 
   while (offset + 8 <= declaredEnd) {
     const fourCC = src.subarray(offset, offset + 4).toString("latin1");
     const chunkSize = src.readUInt32LE(offset + 4);
     const paddedSize = chunkSize + (chunkSize % 2);
-    if (offset + 8 + paddedSize > src.length) return null;
+    if (offset + 8 + paddedSize > declaredEnd) return null;
 
-    if (fourCC !== "EXIF" && fourCC !== "XMP ") {
+    const payloadStart = offset + 8;
+    if (fourCC === "VP8X") {
+      if (chunkSize < 10) return null;
+      const width =
+        (src[payloadStart + 4] | (src[payloadStart + 5] << 8) | (src[payloadStart + 6] << 16)) + 1;
+      const height =
+        (src[payloadStart + 7] | (src[payloadStart + 8] << 8) | (src[payloadStart + 9] << 16)) + 1;
+      if (!isSafeImageBounds(width, height)) return null;
+      sawDimensions = true;
+      // Bersihkan flag bit EXIF (0x08) dan XMP (0x04) agar header VP8X konsisten
+      const cloned = Buffer.from(src.subarray(offset, offset + 8 + paddedSize));
+      cloned[8] = cloned[8] & ~0x0c;
+      keptChunks.push(cloned);
+      offset += 8 + paddedSize;
+      continue;
+    }
+
+    if (fourCC === "VP8 " && !sawDimensions) {
+      if (chunkSize < 10) return null;
+      if (
+        src[payloadStart + 3] === 0x9d &&
+        src[payloadStart + 4] === 0x01 &&
+        src[payloadStart + 5] === 0x2a
+      ) {
+        const width = src.readUInt16LE(payloadStart + 6) & 0x3fff;
+        const height = src.readUInt16LE(payloadStart + 8) & 0x3fff;
+        if (!isSafeImageBounds(width, height)) return null;
+        sawDimensions = true;
+      }
+    } else if (fourCC === "VP8L" && !sawDimensions) {
+      if (chunkSize < 5 || src[payloadStart] !== 0x2f) return null;
+      const bits = src.readUInt32LE(payloadStart + 1);
+      const width = (bits & 0x3fff) + 1;
+      const height = ((bits >> 14) & 0x3fff) + 1;
+      if (!isSafeImageBounds(width, height)) return null;
+      sawDimensions = true;
+    }
+
+    if (ALLOWED_CHUNKS.has(fourCC)) {
       keptChunks.push(src.subarray(offset, offset + 8 + paddedSize));
     }
     offset += 8 + paddedSize;
   }
 
-  if (keptChunks.length === 0) return null;
+  if (keptChunks.length === 0 || !sawDimensions) return null;
   const body = Buffer.concat(keptChunks);
   const header = Buffer.alloc(12);
   header.write("RIFF", 0, "latin1");

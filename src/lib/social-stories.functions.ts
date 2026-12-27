@@ -14,6 +14,7 @@ import {
   STORY_MAX_VIDEO_BYTES,
   STORY_MAX_VIDEO_DURATION_SEC,
   isStoryMediaPathOwned,
+  isStrictPublicHttpsStoryUrl,
   sanitizeStoryStickers,
   sanitizeStoryTextStyle,
   type StoryAudience,
@@ -257,21 +258,23 @@ async function hydrateStoryCommerce(
     productIds.length
       ? supabaseAdmin
           .from("digital_products")
-          .select("id, slug, name, price, discount_price, thumbnail_url, store_id, stores(name, slug)")
+          .select("id, slug, name, price, discount_price, thumbnail_url, store_id, stores(name, slug, status)")
           .in("id", productIds)
           .eq("status", "published")
+          .eq("moderation_status", "approved")
           .is("deleted_at", null)
       : Promise.resolve({ data: [] }),
     serviceIds.length
       ? supabaseAdmin
           .from("marketplace_services")
-          .select("id, name, price, agreement, store_id, stores(name, slug)")
+          .select("id, name, price, agreement, store_id, stores(name, slug, status)")
           .in("id", serviceIds)
           .eq("status", "approved")
       : Promise.resolve({ data: [] }),
   ]);
 
   for (const p of (prodRes.data ?? []) as any[]) {
+    if (p.store_id && p.stores?.status !== "active") continue;
     const pd = priceDetails(p.price, p.discount_price);
     products.set(p.id, {
       kind: "product",
@@ -288,6 +291,7 @@ async function hydrateStoryCommerce(
   }
 
   for (const s of (svcRes.data ?? []) as any[]) {
+    if (s.store_id && s.stores?.status !== "active") continue;
     services.set(s.id, {
       kind: "service",
       id: s.id,
@@ -569,6 +573,13 @@ export const listCreatorActiveStories = createServerFn({ method: "GET" })
     try {
       const { getRequest } = await import("@tanstack/react-start/server");
       const req = getRequest();
+      const ip =
+        req?.headers?.get("cf-connecting-ip") ??
+        req?.headers?.get("x-real-ip") ??
+        req?.headers?.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+        "anon";
+      const rl = await enforceRateLimit(`story-creator:${ip}`, "social.public_read");
+      if (rl) return { group: null as StoryGroup | null };
       const authHeader = req?.headers?.get("authorization");
       if (authHeader?.startsWith("Bearer ")) {
         const token = authHeader.slice(7);
@@ -792,7 +803,7 @@ const stickerInputSchema = z.discriminatedUnion("type", [
         .string()
         .trim()
         .max(300)
-        .refine((u) => /^https:\/\/[^\s]+$/i.test(u), "Tautan stiker harus memakai https://"),
+        .refine((u) => isStrictPublicHttpsStoryUrl(u), "Tautan stiker harus berupa URL HTTPS publik yang valid"),
     })
     .strict(),
 ]);
@@ -846,6 +857,7 @@ export const createSocialStory = createServerFn({ method: "POST" })
     const guard = await checkSocialWriteGuard(supabaseAdmin, userId, {
       action: data.storyType === "video" ? "reel_upload" : "post",
       texts: textsToCheck,
+      hasPoll: data.stickers.some((s) => s.type === "poll"),
     });
     if (!guard.ok) return { ok: false as const, error: guard.error };
 
@@ -925,23 +937,24 @@ export const createSocialStory = createServerFn({ method: "POST" })
     if (data.attachedProductId) {
       const { data: prod } = await supabaseAdmin
         .from("digital_products")
-        .select("id, store_id")
+        .select("id, store_id, stores(status)")
         .eq("id", data.attachedProductId)
         .eq("status", "published")
+        .eq("moderation_status", "approved")
         .is("deleted_at", null)
         .maybeSingle();
-      if (prod) {
+      if (prod && (!prod.store_id || (prod as any).stores?.status === "active")) {
         attachedProductId = prod.id;
         attachedStoreId = prod.store_id ?? null;
       }
     } else if (data.attachedServiceId) {
       const { data: svc } = await supabaseAdmin
         .from("marketplace_services")
-        .select("id, store_id")
+        .select("id, store_id, stores(status)")
         .eq("id", data.attachedServiceId)
         .eq("status", "approved")
         .maybeSingle();
-      if (svc) {
+      if (svc && (!svc.store_id || (svc as any).stores?.status === "active")) {
         attachedServiceId = svc.id;
         attachedStoreId = svc.store_id ?? null;
       }
@@ -1041,6 +1054,10 @@ export const markStoryViewed = createServerFn({ method: "POST" })
     if (rl) return { ok: true as const, viewsCount: null as number | null };
 
     const supabaseAdmin = await getAdminDb();
+    const { checkSocialWriteGuard } = await import("./social-governance.server");
+    const guard = await checkSocialWriteGuard(supabaseAdmin, userId, { action: "interact" });
+    if (!guard.ok) return { ok: false as const, viewsCount: null as number | null };
+
     const { data: story } = await supabaseAdmin
       .from("social_stories")
       .select("id, author_id, audience")
@@ -1161,6 +1178,10 @@ export const reactToStory = createServerFn({ method: "POST" })
     if (rl) return rl;
 
     const supabaseAdmin = await getAdminDb();
+    const { checkSocialWriteGuard } = await import("./social-governance.server");
+    const guard = await checkSocialWriteGuard(supabaseAdmin, userId, { action: "interact" });
+    if (!guard.ok) return { ok: false as const, error: guard.error };
+
     const { data: story } = await supabaseAdmin
       .from("social_stories")
       .select("id, author_id, caption, audience, expires_at")
@@ -1196,9 +1217,8 @@ export const reactToStory = createServerFn({ method: "POST" })
         wow: "🤩",
         curious: "👀",
       };
-      await supabaseAdmin
-        .from("notifications")
-        .upsert(
+      try {
+        await supabaseAdmin.from("notifications").upsert(
           {
             recipient_id: story.author_id,
             type: "social.story_react",
@@ -1219,8 +1239,10 @@ export const reactToStory = createServerFn({ method: "POST" })
             },
           },
           { onConflict: "recipient_id,dedupe_key" },
-        )
-        .catch(() => {});
+        );
+      } catch {
+        // Notifikasi gagal tidak membatalkan reaksi
+      }
     }
 
     return { ok: true as const, viewerReaction, reactionsCount };
@@ -1244,6 +1266,10 @@ export const voteStoryPoll = createServerFn({ method: "POST" })
     if (rl) return rl;
 
     const supabaseAdmin = await getAdminDb();
+    const { checkSocialWriteGuard } = await import("./social-governance.server");
+    const guard = await checkSocialWriteGuard(supabaseAdmin, userId, { action: "interact" });
+    if (!guard.ok) return { ok: false as const, error: guard.error };
+
     const { data: story } = await supabaseAdmin
       .from("social_stories")
       .select("id, author_id, audience, stickers, expires_at")
@@ -1329,7 +1355,7 @@ export const replyToStory = createServerFn({ method: "POST" })
 
     const { data: story } = await supabaseAdmin
       .from("social_stories")
-      .select("id, author_id, audience, caption, attached_product_id, attached_service_id, expires_at")
+      .select("id, author_id, audience, caption, attached_product_id, attached_service_id, attached_store_id, expires_at")
       .eq("id", data.storyId)
       .is("deleted_at", null)
       .is("moderated_at", null)
@@ -1369,13 +1395,15 @@ export const replyToStory = createServerFn({ method: "POST" })
       if (existingThread?.id) {
         inquiryId = existingThread.id;
       } else {
+        // Hanya teruskan lampiran produk/jasa ke inquiry bila memang milik toko pemilik Story ini (cegah mismatch lintas toko)
+        const sameStoreAttachment = story.attached_store_id && story.attached_store_id === storeId;
         const { data: created } = await supabaseAdmin
           .from("product_inquiries")
           .insert({
             user_id: userId,
             store_id: storeId,
-            product_id: story.attached_product_id ?? null,
-            service_id: story.attached_service_id ?? null,
+            product_id: sameStoreAttachment ? (story.attached_product_id ?? null) : null,
+            service_id: sameStoreAttachment ? (story.attached_service_id ?? null) : null,
             subject: `Balasan Story @${owner.handle}`.slice(0, 150),
             status: "open",
             last_message_at: new Date().toISOString(),
@@ -1398,9 +1426,8 @@ export const replyToStory = createServerFn({ method: "POST" })
             .from("product_inquiries")
             .update({ last_message_at: new Date().toISOString(), status: "open" })
             .eq("id", inquiryId);
-          await supabaseAdmin
-            .from("notifications")
-            .insert({
+          try {
+            await supabaseAdmin.from("notifications").insert({
               recipient_id: story.author_id,
               type: "product_inquiry",
               title: `${sender?.displayName ?? "Pembeli"} membalas Story Anda`,
@@ -1408,8 +1435,10 @@ export const replyToStory = createServerFn({ method: "POST" })
               related_type: "product_inquiry",
               related_id: inquiryId,
               action_url: `/seller/chat/${inquiryId}`,
-            })
-            .catch(() => {});
+            });
+          } catch {
+            // Abaikan error notifikasi opsional
+          }
         }
       }
     }
@@ -1431,9 +1460,8 @@ export const replyToStory = createServerFn({ method: "POST" })
       .eq("id", data.storyId);
 
     if (!routedToChat) {
-      await supabaseAdmin
-        .from("notifications")
-        .insert({
+      try {
+        await supabaseAdmin.from("notifications").insert({
           recipient_id: story.author_id,
           type: "social.story_reply",
           title: `${sender?.displayName ?? "Anggota Teras"} menanggapi Story Anda`,
@@ -1450,8 +1478,10 @@ export const replyToStory = createServerFn({ method: "POST" })
             story_id: data.storyId,
             action: "reply",
           },
-        })
-        .catch(() => {});
+        });
+      } catch {
+        // Abaikan error notifikasi opsional
+      }
     }
 
     return {
@@ -1475,6 +1505,10 @@ export const toggleMuteStoryAuthor = createServerFn({ method: "POST" })
     if (rl) return rl;
 
     const supabaseAdmin = await getAdminDb();
+    const { checkSocialWriteGuard } = await import("./social-governance.server");
+    const guard = await checkSocialWriteGuard(supabaseAdmin, userId, { action: "interact" });
+    if (!guard.ok) return { ok: false as const, error: guard.error };
+
     const { data: existing } = await supabaseAdmin
       .from("social_story_mutes")
       .select("muted_user_id")
@@ -1513,6 +1547,27 @@ export const reportSocialStory = createServerFn({ method: "POST" })
     const { userId } = context as Ctx;
     const rl = await enforceRateLimit(userId, "social.report");
     if (rl) return rl;
+
+    const supabaseAdmin = await getAdminDb();
+    const { checkSocialWriteGuard } = await import("./social-governance.server");
+    const guard = await checkSocialWriteGuard(supabaseAdmin, userId, { action: "interact" });
+    if (!guard.ok) return { ok: false as const, error: guard.error };
+
+    const { data: story } = await supabaseAdmin
+      .from("social_stories")
+      .select("id, author_id, audience, expires_at")
+      .eq("id", data.storyId)
+      .is("deleted_at", null)
+      .is("moderated_at", null)
+      .gt("expires_at", new Date().toISOString())
+      .maybeSingle();
+
+    if (!story || !(await canViewerAccessStory(supabaseAdmin, story, userId))) {
+      return { ok: false as const, error: "Story tidak ditemukan atau sudah berakhir." };
+    }
+    if (story.author_id === userId) {
+      return { ok: false as const, error: "Anda tidak dapat melaporkan Story milik sendiri." };
+    }
 
     const { recordSecurityEvent } = await import("@/lib/security-event.server");
     await recordSecurityEvent({

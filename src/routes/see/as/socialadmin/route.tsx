@@ -36,7 +36,7 @@ import { reportUnauthorizedRouteAccess } from "@/lib/security.functions";
 import { getSocialAdminOverview } from "@/lib/social-admin.functions";
 import { useSession } from "@/hooks/use-session";
 import { supabase } from "@/integrations/supabase/client";
-import { cn } from "@/lib/utils";
+import { clearUserBrowserStorage, cn } from "@/lib/utils";
 
 /**
  * Shell mandiri Social Media Command Center (`/see/as/socialadmin`).
@@ -254,6 +254,7 @@ function SocialAdminLayout() {
       queryClient.clear();
       await signOutPortal({}).catch(() => {});
       await supabase.auth.signOut();
+      clearUserBrowserStorage();
       await navigate({ to: "/as/feb/auth/admin", replace: true });
     } catch {
       toast.error("Gagal keluar dari sesi. Coba lagi.");

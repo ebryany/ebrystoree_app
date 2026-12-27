@@ -35,6 +35,20 @@ export const Route = createFileRoute("/api/public/social-reel/$")({
         const fallbackMime = VIDEO_MIME[ext];
         if (!fallbackMime) return new Response("Not found", { status: 404 });
 
+        const ip =
+          request.headers.get("cf-connecting-ip") ??
+          request.headers.get("x-real-ip") ??
+          request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+          "anon";
+        const { enforceRateLimit } = await import("@/lib/rate-limit.server");
+        const rl = await enforceRateLimit(`reel-media:${ip}`, "social.media_proxy");
+        if (rl) {
+          return new Response("Too many requests", {
+            status: 429,
+            headers: { "Cache-Control": "no-store", "Retry-After": "60" },
+          });
+        }
+
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
         // SEC-012 & SEC-013: Default-deny & fail-closed — hanya stream Reel yang terikat ke minimal

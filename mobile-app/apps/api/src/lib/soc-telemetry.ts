@@ -266,7 +266,7 @@ export async function checkAtomicDbRateLimit(params: {
   failClosed?: boolean;
 }): Promise<{ allowed: boolean; unavailable?: boolean }> {
   const { admin, bucket, subject, limit, windowSeconds, failClosed = false } = params;
-  if (!admin) return { allowed: true };
+  if (!admin) return failClosed ? { allowed: false, unavailable: true } : { allowed: true };
   try {
     const { data, error } = await (admin as any).rpc("check_rate_limit", {
       _bucket: bucket,
@@ -278,7 +278,7 @@ export async function checkAtomicDbRateLimit(params: {
       return failClosed ? { allowed: false, unavailable: true } : { allowed: true };
     }
     if (!data || typeof (data as { allowed?: unknown }).allowed !== "boolean") {
-      return { allowed: true };
+      return failClosed ? { allowed: false, unavailable: true } : { allowed: true };
     }
     return { allowed: Boolean((data as { allowed: boolean }).allowed) };
   } catch {

@@ -45,6 +45,20 @@ export const Route = createFileRoute("/api/public/social-story/$")({
           return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
         }
 
+        const ip =
+          request.headers.get("cf-connecting-ip") ??
+          request.headers.get("x-real-ip") ??
+          request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+          "anon";
+        const { enforceRateLimit } = await import("@/lib/rate-limit.server");
+        const rl = await enforceRateLimit(`story-media:${ip}`, "social.media_proxy");
+        if (rl) {
+          return new Response("Too many requests", {
+            status: 429,
+            headers: { "Cache-Control": "no-store", "Retry-After": "60" },
+          });
+        }
+
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const admin = supabaseAdmin as any;
 

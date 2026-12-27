@@ -163,12 +163,52 @@ export function sanitizeStoryStickers(raw: unknown): StoryStickerDTO[] {
     } else if (obj.type === "link") {
       const label = typeof obj.label === "string" ? obj.label.trim().slice(0, 44) : "";
       const url = typeof obj.url === "string" ? obj.url.trim().slice(0, 300) : "";
-      if (label.length >= 2 && /^https:\/\/[^\s]+$/i.test(url)) {
+      if (label.length >= 2 && isStrictPublicHttpsStoryUrl(url)) {
         clean.push({ type: "link", label, url });
       }
     }
   }
   return clean;
+}
+
+export function isStrictPublicHttpsStoryUrl(raw: string): boolean {
+  if (!raw || /[\s\u0000-\u001f\u007f]/.test(raw) || raw.length > 300) return false;
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== "https:") return false;
+  if (parsed.username || parsed.password) return false;
+  const host = parsed.hostname.toLowerCase().replace(/\.+$/, "");
+  if (!host || !host.includes(".")) return false;
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal")
+  ) {
+    return false;
+  }
+  if (host.startsWith("[") || host.includes(":")) return false;
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
+    const parts = host.split(".").map(Number);
+    if (parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false;
+    const [a, b] = parts;
+    if (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 100 && b >= 64 && b <= 127)
+    ) {
+      return false;
+    }
+  }
+  return true;
 }
 
 export function formatStoryRemainingTime(expiresAtIso: string, nowMs = Date.now()): string {

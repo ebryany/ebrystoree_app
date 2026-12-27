@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { Camera, Loader2, Pencil, Trash2, UserRound } from "@/components/icons/lucide-compat";
 import { toast } from "sonner";
 
@@ -9,7 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { supabase } from "@/integrations/supabase/client";
+import { uploadSocialProfileImage } from "@/lib/social-threads.functions";
 import { useAvatarUrl } from "@/hooks/use-avatar-url";
 
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -24,8 +25,9 @@ type Props = {
   variant?: "inline" | "centered";
 };
 
-export function AvatarUploader({ value, userId, name, onChange, variant = "inline" }: Props) {
+export function AvatarUploader({ value, name, onChange, variant = "inline" }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const uploadAvatarFn = useServerFn(uploadSocialProfileImage);
   const [busy, setBusy] = useState(false);
   const previewUrl = useAvatarUrl(value);
 
@@ -56,13 +58,22 @@ const MIME_EXT: Record<string, string> = {
     }
     setBusy(true);
     try {
-      const path = `${userId}/${crypto.randomUUID()}.${ext}`;
-      const { error } = await supabase.storage.from("avatars").upload(path, file, {
-        contentType: file.type,
-        upsert: false,
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const raw = String(reader.result ?? "");
+          const idx = raw.indexOf(",");
+          resolve(idx >= 0 ? raw.slice(idx + 1) : raw);
+        };
+        reader.onerror = () => reject(new Error("read_error"));
+        reader.readAsDataURL(file);
       });
-      if (error) throw error;
-      await onChange(`/api/public/avatar/${path}`);
+      const res = await uploadAvatarFn({ data: { kind: "avatar", base64 } });
+      if (!res.ok) {
+        toast.error(res.error || "Gagal mengunggah foto profil. Coba lagi.");
+        return;
+      }
+      await onChange(res.publicUrl);
     } catch {
       toast.error("Gagal mengunggah foto profil. Coba lagi.");
     } finally {

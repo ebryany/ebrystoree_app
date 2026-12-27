@@ -1,4 +1,4 @@
-import { Award, BadgeCheck, GraduationCap, Sparkles } from "@/components/icons/lucide-compat";
+import { Award, BadgeCheck, GraduationCap } from "@/components/icons/lucide-compat";
 
 import {
   SOCIAL_CUSTOM_BADGE_META,
@@ -112,7 +112,7 @@ export function SocialCustomBadgeChips({
         const meta = SOCIAL_CUSTOM_BADGE_META[key];
         if (!meta) return null;
         const Icon =
-          key === "top_creator" ? Award : key === "verified_mentor" ? GraduationCap : Sparkles;
+          key === "top_creator" ? Award : key === "verified_mentor" ? GraduationCap : BadgeCheck;
         return (
           <span
             key={key}

@@ -95,22 +95,22 @@ export function meRoutes() {
 
     const store = storeRes.data
       ? {
-          id: String(storeRes.data.id),
-          name: String(storeRes.data.name),
-          slug: String(storeRes.data.slug),
-          status: storeRes.data.status as "pending" | "active" | "suspended" | "rejected",
-          logoUrl: resolvePublicMediaUrl(storeRes.data.logo_url),
-          resellerEnabled: Boolean(storeRes.data.reseller_enabled),
-          verificationNote: (storeRes.data as any).verification_note
-            ? String((storeRes.data as any).verification_note)
-            : null,
-          suspendedReason: (storeRes.data as any).suspended_reason
-            ? String((storeRes.data as any).suspended_reason)
-            : null,
-          createdAt: (storeRes.data as any).created_at
-            ? String((storeRes.data as any).created_at)
-            : null,
-        }
+        id: String(storeRes.data.id),
+        name: String(storeRes.data.name),
+        slug: String(storeRes.data.slug),
+        status: storeRes.data.status as "pending" | "active" | "suspended" | "rejected",
+        logoUrl: resolvePublicMediaUrl(storeRes.data.logo_url),
+        resellerEnabled: Boolean(storeRes.data.reseller_enabled),
+        verificationNote: (storeRes.data as any).verification_note
+          ? String((storeRes.data as any).verification_note)
+          : null,
+        suspendedReason: (storeRes.data as any).suspended_reason
+          ? String((storeRes.data as any).suspended_reason)
+          : null,
+        createdAt: (storeRes.data as any).created_at
+          ? String((storeRes.data as any).created_at)
+          : null,
+      }
       : null;
 
     const unreadRows = Array.isArray(unreadChatRes.data)
@@ -124,14 +124,10 @@ export function meRoutes() {
 
     const [pendingSellerOrders, resolvedAvatarUrl, resolvedBannerUrl] = await Promise.all([
       store?.status === "active"
-        ? (async () => {
-            try {
-              const res = await sb.rpc("list_my_store_orders", { _filter: "action_required" });
-              return Array.isArray(res?.data) ? res.data.length : 0;
-            } catch {
-              return 0;
-            }
-          })()
+        ? sb
+          .rpc("list_my_store_orders", { _filter: "action_required" })
+          .then((res: any) => (Array.isArray(res?.data) ? res.data.length : 0))
+          .catch(() => 0)
         : Promise.resolve(0),
       resolveSingleUserAvatar(
         reader,
@@ -197,28 +193,16 @@ export function meRoutes() {
     const admin = c.get("supabaseFactory").admin() ?? sb;
     const userId = c.get("userId");
 
-    const profilePatch: Record<string, unknown> = {};
-    if (body.data.fullName !== undefined) profilePatch.full_name = body.data.fullName;
-    if (body.data.phone !== undefined) profilePatch.phone = body.data.phone;
-    if (body.data.emailNotificationsEnabled !== undefined) {
-      profilePatch.email_notifications_enabled = body.data.emailNotificationsEnabled;
-    }
-    if (body.data.whatsappNotificationsEnabled !== undefined) {
-      profilePatch.whatsapp_notifications_enabled = body.data.whatsappNotificationsEnabled;
-    }
-
-    if (Object.keys(profilePatch).length > 0) {
-      const { error: profErr } = await admin.from("profiles").update(profilePatch).eq("id", userId);
-      if (profErr) {
-        return fail(c, "PROFILE_UPDATE_FAILED", profErr, 400, "Profil akun gagal diperbarui.");
-      }
-    }
-
-    if (
+    const touchesSocialFields =
       body.data.bio !== undefined ||
       body.data.handle !== undefined ||
-      body.data.fullName !== undefined
-    ) {
+      body.data.fullName !== undefined;
+
+    let existingSoc: any = null;
+    let requestedHandle: string | undefined;
+
+    // SEC: Jalankan seluruh guard governance & anti-impersonasi SEBELUM menulis ke `profiles` maupun `social_profiles`!
+    if (touchesSocialFields) {
       const RESERVED_HANDLES = new Set([
         "admin",
         "superadmin",
@@ -228,7 +212,7 @@ export function meRoutes() {
         "moderator",
         "cs_ebrystore",
       ]);
-      const requestedHandle = body.data.handle?.trim().toLowerCase();
+      requestedHandle = body.data.handle?.trim().toLowerCase();
       if (requestedHandle && RESERVED_HANDLES.has(requestedHandle)) {
         return fail(
           c,
@@ -250,17 +234,18 @@ export function meRoutes() {
         return fail(c, guard.code, guard.message, guard.status);
       }
 
-      const { data: existingSoc } = await admin
+      const { data: socRow } = await admin
         .from("social_profiles")
-        .select("user_id, handle, verification_lock_handle")
+        .select("user_id, handle, display_name, verification_tier, verification_lock_handle")
         .eq("user_id", userId)
         .maybeSingle();
+      existingSoc = socRow;
 
       if (
         existingSoc &&
         requestedHandle &&
-        requestedHandle !== String((existingSoc as any).handle ?? "").toLowerCase() &&
-        Boolean((existingSoc as any).verification_lock_handle)
+        requestedHandle !== String(existingSoc.handle ?? "").toLowerCase() &&
+        Boolean(existingSoc.verification_lock_handle)
       ) {
         return fail(
           c,
@@ -269,13 +254,43 @@ export function meRoutes() {
           400,
         );
       }
+    }
 
+    const profilePatch: Record<string, unknown> = {};
+    if (body.data.fullName !== undefined) profilePatch.full_name = body.data.fullName;
+    if (body.data.phone !== undefined) profilePatch.phone = body.data.phone;
+    if (body.data.emailNotificationsEnabled !== undefined) {
+      profilePatch.email_notifications_enabled = body.data.emailNotificationsEnabled;
+    }
+    if (body.data.whatsappNotificationsEnabled !== undefined) {
+      profilePatch.whatsapp_notifications_enabled = body.data.whatsappNotificationsEnabled;
+    }
+
+    if (Object.keys(profilePatch).length > 0) {
+      const { error: profErr } = await admin.from("profiles").update(profilePatch).eq("id", userId);
+      if (profErr) {
+        return fail(c, "PROFILE_UPDATE_FAILED", profErr, 400, "Profil akun gagal diperbarui.");
+      }
+    }
+
+    if (touchesSocialFields) {
       const socialPatch: Record<string, unknown> = {};
       if (body.data.fullName !== undefined) socialPatch.display_name = body.data.fullName;
       if (body.data.bio !== undefined) socialPatch.bio = body.data.bio;
-      if (body.data.handle !== undefined) socialPatch.handle = body.data.handle.toLowerCase();
+      if (requestedHandle !== undefined) socialPatch.handle = requestedHandle;
 
       if (existingSoc) {
+        const activeTier = String(existingSoc.verification_tier ?? "none");
+        const handleChanged =
+          requestedHandle !== undefined &&
+          requestedHandle !== String(existingSoc.handle ?? "").toLowerCase();
+        const nameChanged =
+          body.data.fullName !== undefined &&
+          body.data.fullName.trim() !== String(existingSoc.display_name ?? "").trim();
+        if (activeTier !== "none" && (handleChanged || nameChanged)) {
+          socialPatch.verification_review_required = true;
+        }
+
         const { error: socErr } = await admin
           .from("social_profiles")
           .update(socialPatch)
@@ -288,7 +303,7 @@ export function meRoutes() {
         }
       } else {
         const fallbackHandle =
-          body.data.handle?.toLowerCase() ??
+          requestedHandle ??
           `user_${userId.replace(/-/g, "").slice(0, 10)}`;
         const { error: insErr } = await admin.from("social_profiles").insert({
           user_id: userId,

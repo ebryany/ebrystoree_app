@@ -623,7 +623,19 @@ export const storyStickerInputSchema = z.discriminatedUnion("type", [
         .string()
         .trim()
         .max(300)
-        .refine((u) => /^https:\/\/[^\s]+$/i.test(u), "Tautan stiker harus memakai https://"),
+        .refine((u) => {
+          if (!u || /[\s\u0000-\u001f\u007f]/.test(u)) return false;
+          try {
+            const p = new URL(u);
+            if (p.protocol !== "https:" || p.username || p.password) return false;
+            const h = p.hostname.toLowerCase().replace(/\.+$/, "");
+            if (!h || !h.includes(".") || h.includes(":") || h === "localhost" || h.endsWith(".local") || h.endsWith(".internal")) return false;
+            if (/^(0|10|127)\.|^169\.254\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\.|^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(h)) return false;
+            return true;
+          } catch {
+            return false;
+          }
+        }, "Tautan stiker harus berupa URL HTTPS publik yang valid"),
     })
     .strict(),
 ]);

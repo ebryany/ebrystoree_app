@@ -372,6 +372,7 @@ async function hydratePosts(
           .select("parent_id, author_id")
           .in("parent_id", postIdsWithReplies)
           .is("deleted_at", null)
+          .is("moderated_at", null)
           .order("created_at", { ascending: false })
           .limit(40)
         : Promise.resolve({ data: [] }),
@@ -524,7 +525,7 @@ async function hydratePosts(
 export function terasRoutes() {
   const app = new Hono<ApiAppEnv>();
 
-  app.get("/feed", optionalAuth(), async (c) => {
+  app.get("/feed", optionalAuth(), rateLimit("teras.feed", 90, 60_000), async (c) => {
     const sb = c.get("sb");
     const reader = c.get("supabaseFactory").admin() ?? sb;
     const userId = c.get("userId") as string | undefined;
@@ -539,9 +540,20 @@ export function terasRoutes() {
             : rawTab === "bounty"
               ? "bounty"
               : "for_you";
-    const q = (c.req.query("q") ?? "").trim();
-    const tag = (c.req.query("tag") ?? "").trim().replace(/^#/, "").toLowerCase();
-    const cursor = c.req.query("cursor");
+    const q = (c.req.query("q") ?? "").trim().slice(0, 80).replace(/[%_,*\\]/g, " ").trim();
+    const tag = (c.req.query("tag") ?? "")
+      .trim()
+      .replace(/^#/, "")
+      .toLowerCase()
+      .slice(0, 40)
+      .replace(/[^a-z0-9_]/g, "");
+    const rawCursor = (c.req.query("cursor") ?? "").trim();
+    const cursor =
+      rawCursor &&
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(rawCursor) &&
+      !Number.isNaN(Date.parse(rawCursor))
+        ? rawCursor
+        : undefined;
     const limit = Math.min(30, Math.max(1, Number(c.req.query("limit") ?? 15) || 15));
 
     const guestCacheKey =
@@ -554,8 +566,7 @@ export function terasRoutes() {
         15_000,
       );
       if (cached) {
-        c.header("X-Cache", "HIT");
-        c.header("X-Cache-Layer", cached.layer);
+        c.header("X-Cache", `HIT-${cached.layer}`);
         c.header("Vary", "Authorization");
         c.header("Cache-Control", "public, max-age=10, stale-while-revalidate=20");
         return ok(c, cached.value.items, { nextCursor: cached.value.nextCursor });
@@ -630,8 +641,8 @@ export function terasRoutes() {
         c.header("Cache-Control", "public, max-age=10, stale-while-revalidate=20");
       }
       return ok(c, payload.items, { nextCursor: payload.nextCursor });
-    } catch (err) {
-      return fail(c, "TERAS_LOAD_FAILED", err instanceof Error ? err.message : "Gagal memuat feed", 500);
+    } catch {
+      return fail(c, "TERAS_LOAD_FAILED", "Gagal memuat feed Teras.", 500);
     }
   });
 
@@ -643,8 +654,7 @@ export function terasRoutes() {
     if (guestNotesKey) {
       const cached = await getHotCacheAsync<TerasNoteDTO[]>(guestNotesKey, 15_000);
       if (cached) {
-        c.header("X-Cache", "HIT");
-        c.header("X-Cache-Layer", cached.layer);
+        c.header("X-Cache", `HIT-${cached.layer}`);
         c.header("Vary", "Authorization");
         return ok(c, cached.value);
       }
@@ -658,7 +668,7 @@ export function terasRoutes() {
       .order("created_at", { ascending: false })
       .limit(24);
 
-    if (error) return fail(c, "NOTES_LOAD_FAILED", error.message, 500);
+    if (error) return fail(c, "NOTES_LOAD_FAILED", "Catatan belum dapat dimuat.", 500);
     const notes = (data ?? []) as any[];
     const authors = await loadAuthorMaps(
       reader,
@@ -822,6 +832,7 @@ export function terasRoutes() {
         .eq("author_id", targetUserId)
         .is("parent_id", null)
         .is("deleted_at", null)
+        .is("moderated_at", null)
         .order("created_at", { ascending: false })
         .limit(25),
       reader
@@ -830,6 +841,7 @@ export function terasRoutes() {
         .eq("author_id", targetUserId)
         .not("parent_id", "is", null)
         .is("deleted_at", null)
+        .is("moderated_at", null)
         .order("created_at", { ascending: false })
         .limit(20),
       reader
@@ -838,6 +850,7 @@ export function terasRoutes() {
         .eq("author_id", targetUserId)
         .eq("post_kind", "reel")
         .is("deleted_at", null)
+        .is("moderated_at", null)
         .order("created_at", { ascending: false })
         .limit(20),
       isMe && viewerId
@@ -858,6 +871,7 @@ export function terasRoutes() {
           .select(POST_SELECT)
           .in("id", bmIds)
           .is("deleted_at", null)
+          .is("moderated_at", null)
         : Promise.resolve({ data: [] }),
       storeRes.data?.id
         ? reader
@@ -882,6 +896,12 @@ export function terasRoutes() {
         : Promise.resolve({ data: [] }),
     ]);
 
+    const [threads, replies, reels, bookmarks] = await Promise.all([
+      hydratePosts(reader, sb, (threadsRes.data ?? []) as any[], viewerId),
+      hydratePosts(reader, sb, (repliesRes.data ?? []) as any[], viewerId),
+      hydratePosts(reader, sb, (reelsRes.data ?? []) as any[], viewerId),
+      hydratePosts(reader, sb, (bmPostsRes.data ?? []) as any[], viewerId),
+    ]);
     // Gabungkan & deduplikasi seluruh baris post (threads, replies, reels, bookmarks)
     // menjadi 1 batch `hydratePosts` (pangkas ~75% query Supabase pada profil Teras).
     const rawThreads = (threadsRes.data ?? []) as any[];
@@ -1068,29 +1088,42 @@ export function terasRoutes() {
   });
 
   /** Unggah gambar lampiran utas Teras ke catalog-images/social/<userId> (magic-byte + strip EXIF). */
-  app.post("/upload-image", requireAuth(), rateLimit("teras.upload", 12, 60_000), async (c) => {
-    const body = await parseJsonBody(c, uploadBase64ImageSchema);
-    if (!body.ok) return body.response;
-    const admin = c.get("supabaseFactory").admin();
-    const userId = c.get("userId");
+  app.post(
+    "/upload-image",
+    requireAuth(),
+    rateLimit("teras.upload", 12, 60_000, { atomicDb: true }),
+    async (c) => {
+      const body = await parseJsonBody(c, uploadBase64ImageSchema);
+      if (!body.ok) return body.response;
+      const admin = c.get("supabaseFactory").admin();
+      const userId = c.get("userId");
 
-    const uploaded = await uploadValidatedImageToBucket({
-      adminClient: admin,
-      bucket: "catalog-images",
-      pathPrefix: `social/${userId}`,
-      rawBase64: body.data.base64,
-      maxBytes: 3 * 1024 * 1024,
-    });
-    if (!uploaded.ok) {
-      return fail(c, "TERAS_IMAGE_UPLOAD_FAILED", uploaded.error, 400);
-    }
+      const guard = await checkMobileSocialWriteGuard({
+        admin,
+        c,
+        userId,
+        action: "post",
+      });
+      if (!guard.ok) return fail(c, guard.code, guard.message, guard.status);
 
-    const proxyPath = `/api/public/catalog-image/${uploaded.path}`;
-    return ok(c, {
-      path: proxyPath,
-      url: resolvePublicMediaUrl(proxyPath),
-    });
-  });
+      const uploaded = await uploadValidatedImageToBucket({
+        adminClient: admin,
+        bucket: "catalog-images",
+        pathPrefix: `social/${userId}`,
+        rawBase64: body.data.base64,
+        maxBytes: 3 * 1024 * 1024,
+      });
+      if (!uploaded.ok) {
+        return fail(c, "TERAS_IMAGE_UPLOAD_FAILED", uploaded.error, 400);
+      }
+
+      const proxyPath = `/api/public/catalog-image/${uploaded.path}`;
+      return ok(c, {
+        path: proxyPath,
+        url: resolvePublicMediaUrl(proxyPath),
+      });
+    },
+  );
 
   /** Siapkan signed upload URL video Klip/Reels (`social-reels` private bucket, maks 30 MB). */
   app.post(
@@ -1317,20 +1350,81 @@ export function terasRoutes() {
       }
     }
 
-    // 3. Validasi parentId (balasan) dan produk/jasa terlampir bila ada.
+    // 3. Validasi parentId (balasan), reply_policy (parent & root), dan produk/jasa terlampir bila ada.
     let rootId: string | null = null;
     let parentAuthorId: string | null = null;
     if (body.data.parentId) {
       const { data: parentRow } = await writer
         .from("social_posts")
-        .select("id, root_id, author_id")
+        .select("id, root_id, author_id, is_repost_only, reply_policy, body")
         .eq("id", body.data.parentId)
         .is("deleted_at", null)
         .is("moderated_at", null)
         .maybeSingle();
-      if (!parentRow) {
+      if (!parentRow || Boolean((parentRow as any).is_repost_only)) {
         return fail(c, "PARENT_NOT_FOUND", "Utas yang dibalas sudah tidak tersedia.", 404);
       }
+
+      const policyTargets: Array<{ author_id: string; reply_policy?: string | null; body?: string | null }> = [
+        parentRow as any,
+      ];
+      if ((parentRow as any).root_id && String((parentRow as any).root_id) !== String(parentRow.id)) {
+        const { data: rootRow } = await writer
+          .from("social_posts")
+          .select("id, author_id, reply_policy, body")
+          .eq("id", (parentRow as any).root_id)
+          .is("deleted_at", null)
+          .is("moderated_at", null)
+          .maybeSingle();
+        if (!rootRow) {
+          return fail(c, "PARENT_NOT_FOUND", "Utas utama sudah tidak tersedia.", 404);
+        }
+        policyTargets.push(rootRow as any);
+      }
+
+      let myHandleLower: string | null = null;
+      for (const target of policyTargets) {
+        if (String(target.author_id) === userId) continue;
+        if (target.reply_policy === "followers") {
+          const { data: follows } = await writer
+            .from("social_follows")
+            .select("follower_id")
+            .eq("follower_id", userId)
+            .eq("following_id", target.author_id)
+            .maybeSingle();
+          if (!follows) {
+            return fail(
+              c,
+              "REPLY_POLICY_FORBIDDEN",
+              "Hanya pengikut penulis yang dapat membalas utas ini.",
+              403,
+            );
+          }
+        } else if (target.reply_policy === "mentioned") {
+          if (myHandleLower === null) {
+            const { data: meSoc } = await writer
+              .from("social_profiles")
+              .select("handle")
+              .eq("user_id", userId)
+              .maybeSingle();
+            myHandleLower = String((meSoc as any)?.handle ?? "").toLowerCase();
+          }
+          const bodyMentions = new Set(
+            (String(target.body ?? "").match(/(?:^|[^a-zA-Z0-9._])@([a-zA-Z0-9._]{3,28})/g) ?? []).map(
+              (m) => m.replace(/^[^@]*@/, "").toLowerCase(),
+            ),
+          );
+          if (!myHandleLower || !bodyMentions.has(myHandleLower)) {
+            return fail(
+              c,
+              "REPLY_POLICY_FORBIDDEN",
+              "Hanya akun yang disebut di utas ini yang dapat membalas.",
+              403,
+            );
+          }
+        }
+      }
+
       rootId = String((parentRow as any).root_id ?? parentRow.id);
       parentAuthorId = String((parentRow as any).author_id ?? "") || null;
     }
@@ -1341,12 +1435,13 @@ export function terasRoutes() {
     if (body.data.attachedProductId) {
       const { data: prod } = await writer
         .from("digital_products")
-        .select("id, store_id")
+        .select("id, store_id, stores(status)")
         .eq("id", body.data.attachedProductId)
         .eq("status", "published")
+        .eq("moderation_status", "approved")
         .is("deleted_at", null)
         .maybeSingle();
-      if (!prod) {
+      if (!prod || (prod.store_id && (prod as any).stores?.status !== "active")) {
         return fail(c, "PRODUCT_NOT_ACTIVE", "Produk yang dilampirkan sudah tidak aktif.", 400);
       }
       validProductId = String(prod.id);
@@ -1354,11 +1449,11 @@ export function terasRoutes() {
     } else if (body.data.attachedServiceId) {
       const { data: svc } = await writer
         .from("marketplace_services")
-        .select("id, store_id")
+        .select("id, store_id, stores(status)")
         .eq("id", body.data.attachedServiceId)
         .eq("status", "approved")
         .maybeSingle();
-      if (!svc) {
+      if (!svc || (svc.store_id && (svc as any).stores?.status !== "active")) {
         return fail(c, "SERVICE_NOT_ACTIVE", "Jasa yang dilampirkan belum tayang.", 400);
       }
       validServiceId = String(svc.id);
@@ -1439,13 +1534,22 @@ export function terasRoutes() {
 
     const { data: existing } = await admin
       .from("social_posts")
-      .select("id, author_id")
+      .select("id, author_id, is_pinned, is_official_notice")
       .eq("id", id)
       .is("deleted_at", null)
+      .is("moderated_at", null)
       .maybeSingle();
 
     if (!existing || String(existing.author_id) !== userId) {
       return fail(c, "FORBIDDEN", "Utas tidak ditemukan atau bukan milik Anda.", 403);
+    }
+    if (Boolean((existing as any).is_pinned) || Boolean((existing as any).is_official_notice)) {
+      return fail(
+        c,
+        "EDIT_LOCKED",
+        "Kiriman yang disematkan atau pengumuman resmi tidak dapat diubah.",
+        403,
+      );
     }
 
     const hashtags = extractHashtags(body.data.body);
@@ -1474,11 +1578,24 @@ export function terasRoutes() {
     const viewerId = c.get("userId") as string | undefined;
     const limit = Math.min(30, Math.max(1, Number(c.req.query("limit") ?? 20) || 20));
 
+    // Pastikan utas induk aktif (tidak dihapus/dimoderasi) sebelum membocorkan balasannya
+    const { data: parentCheck } = await reader
+      .from("social_posts")
+      .select("id")
+      .eq("id", id)
+      .is("deleted_at", null)
+      .is("moderated_at", null)
+      .maybeSingle();
+    if (!parentCheck) {
+      return fail(c, "NOT_FOUND", "Utas tidak ditemukan.", 404);
+    }
+
     const { data, error } = await reader
       .from("social_posts")
       .select(POST_SELECT)
       .eq("parent_id", id)
       .is("deleted_at", null)
+      .is("moderated_at", null)
       .order("created_at", { ascending: true })
       .limit(limit);
 
@@ -1500,12 +1617,14 @@ export function terasRoutes() {
         .select(POST_SELECT)
         .eq("id", id)
         .is("deleted_at", null)
+        .is("moderated_at", null)
         .maybeSingle(),
       reader
         .from("social_posts")
         .select(POST_SELECT)
         .eq("parent_id", id)
         .is("deleted_at", null)
+        .is("moderated_at", null)
         .order("created_at", { ascending: true })
         .limit(50),
     ]);
@@ -1538,14 +1657,21 @@ export function terasRoutes() {
     });
     if (!guard.ok) return fail(c, guard.code, guard.message, guard.status);
 
-    const rpcName =
+    const legacyRpcName =
       body.data.action === "like"
         ? "toggle_social_post_like"
         : body.data.action === "bookmark"
           ? "toggle_social_post_bookmark"
           : "toggle_social_post_repost";
+    const serverRpcName = `${legacyRpcName}_for_user`;
 
-    const { data, error } = await sb.rpc(rpcName, { _post_id: id });
+    let rpcResult = admin
+      ? await (admin as any).rpc(serverRpcName, { _actor_id: userId, _post_id: id })
+      : await sb.rpc(legacyRpcName, { _post_id: id });
+    if (rpcResult.error && String(rpcResult.error.code ?? "") === "PGRST202") {
+      rpcResult = await sb.rpc(legacyRpcName, { _post_id: id });
+    }
+    const { data, error } = rpcResult;
     if (error) {
       return fail(c, "ENGAGE_FAILED", error, 400, "Interaksi belum berhasil diproses.");
     }
@@ -1603,9 +1729,16 @@ export function terasRoutes() {
     });
     if (!guard.ok) return fail(c, guard.code, guard.message, guard.status);
 
-    const { data, error } = await sb.rpc("toggle_social_follow", {
-      _target_user_id: targetId,
-    });
+    let followRes = admin
+      ? await (admin as any).rpc("toggle_social_follow_for_user", {
+          _actor_id: userId,
+          _target_user_id: targetId,
+        })
+      : await sb.rpc("toggle_social_follow", { _target_user_id: targetId });
+    if (followRes.error && String(followRes.error.code ?? "") === "PGRST202") {
+      followRes = await sb.rpc("toggle_social_follow", { _target_user_id: targetId });
+    }
+    const { data, error } = followRes;
     if (error) {
       return fail(c, "FOLLOW_FAILED", error, 400, "Gagal memperbarui status ikuti.");
     }
@@ -1636,13 +1769,22 @@ export function terasRoutes() {
 
     const { data: existing } = await admin
       .from("social_posts")
-      .select("id, author_id")
+      .select("id, author_id, is_pinned, is_official_notice")
       .eq("id", id)
       .is("deleted_at", null)
+      .is("moderated_at", null)
       .maybeSingle();
 
     if (!existing || String(existing.author_id) !== userId) {
       return fail(c, "FORBIDDEN", "Utas tidak ditemukan atau bukan milik Anda.", 403);
+    }
+    if (Boolean((existing as any).is_pinned) || Boolean((existing as any).is_official_notice)) {
+      return fail(
+        c,
+        "EDIT_LOCKED",
+        "Kiriman yang disematkan atau pengumuman resmi tidak dapat diubah.",
+        403,
+      );
     }
 
     const { error } = await admin

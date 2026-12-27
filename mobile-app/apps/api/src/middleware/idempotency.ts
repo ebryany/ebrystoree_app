@@ -69,6 +69,26 @@ export function idempotencyGuard(): MiddlewareHandler<ApiAppEnv> {
       return fail(c, "INVALID_IDEMPOTENCY_KEY", "Format Idempotency-Key tidak valid.", 400);
     }
 
+    // SEC-CRITICAL: Jangan pernah memutar ulang / mengunci cache idempotency lintas pengguna atau tanpa auth!
+    // Verifikasi Bearer JWT secara otoritatif bila `requireAuth()` belum berjalan di sub-router.
+    let verifiedUserId = c.get("userId");
+    if (!verifiedUserId) {
+      const authHeader = c.req.header("authorization") ?? "";
+      if (!authHeader.toLowerCase().startsWith("bearer ")) {
+        await next();
+        return;
+      }
+      const token = authHeader.slice(7).trim();
+      const factory = c.get("supabaseFactory");
+      const verified = token && factory ? await factory.verifyToken(token) : null;
+      if (!verified?.id) {
+        // Biarkan handler / requireAuth() menolak dengan 401 tanpa pernah membaca cache!
+        await next();
+        return;
+      }
+      verifiedUserId = verified.id;
+    }
+
     const now = Date.now();
     if (store.size > MAX_RECORDS) {
       for (const [k, v] of store.entries()) {
@@ -76,8 +96,7 @@ export function idempotencyGuard(): MiddlewareHandler<ApiAppEnv> {
       }
     }
 
-    const actor = c.get("userId") ?? c.req.header("cf-connecting-ip") ?? "anon";
-    const cacheKey = `${actor}:${c.req.path}:${rawKey}`;
+    const cacheKey = `user:${verifiedUserId}:${c.req.path}:${rawKey}`;
     const rKey = toRedisKey(cacheKey);
 
     const pendingRecord: StoredIdempotencyRecord = {

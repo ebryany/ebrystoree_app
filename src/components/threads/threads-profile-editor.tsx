@@ -4,8 +4,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { MetaCameraIcon, MetaImagePlusIcon, MetaTrashIcon } from "@/components/icons/meta-icons";
 
-import { supabase } from "@/integrations/supabase/client";
-import { updateMySocialProfile } from "@/lib/social-threads.functions";
+import { updateMySocialProfile, uploadSocialProfileImage } from "@/lib/social-threads.functions";
 import type { SocialAuthor } from "@/lib/social-threads.shared";
 import {
   THREADS_PROFILE_IMAGE_LIMIT,
@@ -46,6 +45,7 @@ export function TerasProfileEditorInline({
   const queryClient = useQueryClient();
   const router = useRouter();
   const saveProfile = useServerFn(updateMySocialProfile);
+  const uploadProfileImage = useServerFn(uploadSocialProfileImage);
   const prefix = useId();
 
   const [saving, setSaving] = useState(false);
@@ -100,25 +100,42 @@ export function TerasProfileEditorInline({
     setSaving(true);
     setError(undefined);
     try {
-      for (const [draft, setDraft] of [
-        [avatar, setAvatar],
-        [banner, setBanner],
-      ] as const) {
-        if (!draft || draft.uploaded) continue;
-        const result = await supabase.storage.from("avatars").upload(draft.path, draft.file, {
-          contentType: draft.file.type,
-          upsert: false,
+      let avatarPathToSave = avatar?.uploaded ? avatar.path : undefined;
+      let bannerPathToSave = banner?.uploaded ? banner.path : undefined;
+
+      const fileToBase64 = (file: File) =>
+        new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const raw = String(reader.result ?? "");
+            const idx = raw.indexOf(",");
+            resolve(idx >= 0 ? raw.slice(idx + 1) : raw);
+          };
+          reader.onerror = () => reject(new Error("Gambar gagal dibaca."));
+          reader.readAsDataURL(file);
         });
-        if (result.error) throw new Error("Gambar gagal diunggah. Coba lagi.");
-        setDraft({ ...draft, uploaded: true });
+
+      if (avatar && !avatar.uploaded) {
+        const base64 = await fileToBase64(avatar.file);
+        const res = await uploadProfileImage({ data: { kind: "avatar", base64 } });
+        if (!res.ok) throw new Error(res.error || "Gambar gagal diunggah. Coba lagi.");
+        avatarPathToSave = res.path;
+        setAvatar({ ...avatar, path: res.path, uploaded: true });
+      }
+      if (banner && !banner.uploaded) {
+        const base64 = await fileToBase64(banner.file);
+        const res = await uploadProfileImage({ data: { kind: "banner", base64 } });
+        if (!res.ok) throw new Error(res.error || "Gambar gagal diunggah. Coba lagi.");
+        bannerPathToSave = res.path;
+        setBanner({ ...banner, path: res.path, uploaded: true });
       }
       const result = await saveProfile({
         data: {
           handle,
           displayName,
           bio,
-          ...(avatar ? { avatarPath: avatar.path } : {}),
-          ...(banner ? { bannerPath: banner.path } : removeBanner ? { bannerPath: null } : {}),
+          ...(avatarPathToSave ? { avatarPath: avatarPathToSave } : {}),
+          ...(bannerPathToSave ? { bannerPath: bannerPathToSave } : removeBanner ? { bannerPath: null } : {}),
         },
       });
       if (!result.ok) {

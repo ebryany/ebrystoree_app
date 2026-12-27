@@ -232,10 +232,12 @@ function ThreadBodyText({
             );
           }
           if (tok.kind === "url") {
+            const safeHref = safeExternalHref(tok.href);
+            if (!safeHref) return <span key={idx}>{tok.value}</span>;
             return (
               <a
                 key={idx}
-                href={tok.href}
+                href={safeHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={(e) => e.stopPropagation()}

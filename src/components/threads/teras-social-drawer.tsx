@@ -66,7 +66,7 @@ export function TerasSocialDrawerContent({
   }, []);
 
   const { data: bootstrap } = useQuery({
-    queryKey: ["threads-bootstrap"],
+    queryKey: ["social-bootstrap"],
     queryFn: () => fetchBootstrap(),
     staleTime: 60_000,
   });

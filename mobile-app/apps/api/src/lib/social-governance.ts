@@ -46,7 +46,10 @@ export async function loadMobileSocialFlags(
   admin: DbClient | null,
   opts?: { strict?: boolean },
 ): Promise<SocialGovernanceFlagsDTO> {
-  if (!admin) return { ...DEFAULT_SOCIAL_FLAGS };
+  if (!admin) {
+    if (opts?.strict) throw new Error("SOCIAL_GOVERNANCE_UNAVAILABLE");
+    return { ...DEFAULT_SOCIAL_FLAGS };
+  }
   const now = Date.now();
   if (flagsCache && now - flagsCache.loadedAt < FLAGS_TTL_MS) {
     return flagsCache.value;
@@ -119,15 +122,30 @@ async function loadModerationRules(admin: DbClient, strict: boolean) {
 
 function extractUrls(text: string): string[] {
   const matches = text.match(/https?:\/\/[^\s"'<>]+/gi);
-  return matches ? matches.slice(0, 12) : [];
+  return matches ? matches.slice(0, 100) : [];
+}
+
+function normalizeDomainPattern(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/\/.*$/, "")
+    .replace(/^www\./, "")
+    .replace(/\.+$/, "");
 }
 
 function hostMatchesDomain(rawUrl: string, domainPattern: string): boolean {
+  const cleanPattern = normalizeDomainPattern(domainPattern);
+  if (!cleanPattern) return false;
   try {
-    const host = new URL(rawUrl).hostname.toLowerCase();
-    return host === domainPattern || host.endsWith(`.${domainPattern}`);
+    const host = new URL(rawUrl)
+      .hostname.toLowerCase()
+      .replace(/^www\./, "")
+      .replace(/\.+$/, "");
+    return host === cleanPattern || host.endsWith(`.${cleanPattern}`);
   } catch {
-    return rawUrl.toLowerCase().includes(domainPattern);
+    return rawUrl.toLowerCase().includes(cleanPattern);
   }
 }
 
@@ -152,9 +170,17 @@ export async function checkMobileSocialWriteGuard(params: {
   action: SocialGuardAction;
   textToScan?: string;
   handle?: string;
+  hasPoll?: boolean;
 }): Promise<SocialGuardResult> {
-  const { admin, c, userId, action, textToScan = "", handle } = params;
-  if (!admin) return { ok: true };
+  const { admin, c, userId, action, textToScan = "", handle, hasPoll = false } = params;
+  if (!admin) {
+    return {
+      ok: false,
+      code: "SOCIAL_GOVERNANCE_UNAVAILABLE",
+      message: "Pemeriksaan keamanan Teras sedang tidak tersedia. Coba lagi sebentar.",
+      status: 503,
+    };
+  }
 
   try {
     const nowIso = new Date().toISOString();
@@ -196,11 +222,20 @@ export async function checkMobileSocialWriteGuard(params: {
       };
     }
 
-    if (action === "post" && !flags.social_posting_enabled) {
+    if ((action === "post" || action === "reel_upload") && !flags.social_posting_enabled) {
       return {
         ok: false,
         code: "SOCIAL_POSTING_DISABLED",
         message: "Pembuatan utas baru sedang dijeda sementara oleh pengelola.",
+        status: 403,
+      };
+    }
+
+    if ((action === "post" || action === "reel_upload") && hasPoll && !flags.social_polls_enabled) {
+      return {
+        ok: false,
+        code: "SOCIAL_POLLS_DISABLED",
+        message: "Pembuatan polling sedang dinonaktifkan sementara oleh pengelola.",
         status: 403,
       };
     }
@@ -241,7 +276,7 @@ export async function checkMobileSocialWriteGuard(params: {
       };
     }
 
-    if (action === "post" && hasSanction("mute_post")) {
+    if ((action === "post" || action === "reel_upload") && hasSanction("mute_post")) {
       return {
         ok: false,
         code: "SOCIAL_SANCTION_ACTIVE",

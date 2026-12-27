@@ -833,7 +833,7 @@ export const resolveSocialReportAdmin = createServerFn({ method: "POST" })
 
         const { data: post } = await adminDb
           .from("social_posts")
-          .select("id, author_id, deleted_at, body, media, video_poster_url")
+          .select("id, author_id, deleted_at, body, media, video_poster_url, interactive_payload")
           .eq("id", rep.post_id)
           .maybeSingle();
 
@@ -871,6 +871,15 @@ export const resolveSocialReportAdmin = createServerFn({ method: "POST" })
             const rel = post.video_poster_url.slice(IMG_PREFIX.length);
             if (!rel.includes("..") && /^social\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:jpg|jpeg|png|webp|avif)$/i.test(rel)) {
               imgPathsToRemove.push(rel);
+            }
+          }
+          const ba = (post as any)?.interactive_payload?.beforeAfter;
+          for (const rawUrl of [ba?.beforeUrl, ba?.afterUrl]) {
+            if (typeof rawUrl === "string" && rawUrl.startsWith(`${IMG_PREFIX}social/`)) {
+              const rel = rawUrl.slice(IMG_PREFIX.length);
+              if (!rel.includes("..") && /^social\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:jpg|jpeg|png|webp|avif)$/i.test(rel)) {
+                imgPathsToRemove.push(rel);
+              }
             }
           }
           if (imgPathsToRemove.length) {
@@ -1498,7 +1507,7 @@ export const moderateSocialPostAdmin = createServerFn({ method: "POST" })
         const ctx = context as Ctx;
         const { data: post } = await adminDb
           .from("social_posts")
-          .select("id, author_id, deleted_at, is_pinned, auto_dm_keyword, has_freebie")
+          .select("id, author_id, deleted_at, is_pinned, auto_dm_keyword, has_freebie, media, video_poster_url, interactive_payload")
           .eq("id", data.postId)
           .maybeSingle();
 
@@ -1521,6 +1530,30 @@ export const moderateSocialPostAdmin = createServerFn({ method: "POST" })
               .from("social_posts")
               .update({ deleted_at: nowIso, is_pinned: false })
               .eq("id", data.postId);
+          }
+          // Hapus juga gambar thread (media, poster, beforeAfter) dari storage saat takedown langsung
+          const IMG_PREFIX = "/api/public/catalog-image/";
+          const takedownImgs: string[] = [];
+          const collectImg = (url: unknown) => {
+            if (typeof url === "string" && url.startsWith(`${IMG_PREFIX}social/`)) {
+              const rel = url.slice(IMG_PREFIX.length);
+              if (!rel.includes("..") && /^social\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:jpg|jpeg|png|webp|avif)$/i.test(rel)) {
+                takedownImgs.push(rel);
+              }
+            }
+          };
+          if (Array.isArray((post as any).media)) {
+            for (const m of (post as any).media) collectImg(m?.url);
+          }
+          collectImg((post as any).video_poster_url);
+          collectImg((post as any).interactive_payload?.beforeAfter?.beforeUrl);
+          collectImg((post as any).interactive_payload?.beforeAfter?.afterUrl);
+          if (takedownImgs.length > 0) {
+            try {
+              await adminDb.storage.from("catalog-images").remove(Array.from(new Set(takedownImgs)));
+            } catch {
+              /* non-blocking storage purge */
+            }
           }
           await notifyUserSafe(adminDb, {
             recipientId: String(post.author_id),

@@ -670,6 +670,7 @@ export function storyRoutes() {
         userId,
         action: body.storyType === "video" ? "reel_upload" : "post",
         textToScan: textParts.join("\n"),
+        hasPoll: body.stickers.some((s) => s.type === "poll"),
       });
       if (!guard.ok) return fail(c, guard.code, guard.message, guard.status);
 
@@ -964,6 +965,14 @@ export function storyRoutes() {
     const admin = c.get("supabaseFactory").admin();
     if (!admin) return fail(c, "SERVICE_UNAVAILABLE", "Layanan sedang tidak tersedia.", 503);
 
+    const guard = await checkMobileSocialWriteGuard({
+      admin,
+      c,
+      userId,
+      action: "interact",
+    });
+    if (!guard.ok) return fail(c, guard.code, guard.message, guard.status);
+
     const { data: story } = await admin
       .from("social_stories")
       .select("id, author_id, caption, audience")
@@ -1036,6 +1045,14 @@ export function storyRoutes() {
     const userId = c.get("userId");
     const admin = c.get("supabaseFactory").admin();
     if (!admin) return fail(c, "SERVICE_UNAVAILABLE", "Layanan sedang tidak tersedia.", 503);
+
+    const guard = await checkMobileSocialWriteGuard({
+      admin,
+      c,
+      userId,
+      action: "interact",
+    });
+    if (!guard.ok) return fail(c, guard.code, guard.message, guard.status);
 
     const { data: story } = await admin
       .from("social_stories")
@@ -1115,7 +1132,7 @@ export function storyRoutes() {
 
       const { data: story } = await admin
         .from("social_stories")
-        .select("id, author_id, audience, caption, attached_product_id, attached_service_id")
+        .select("id, author_id, audience, caption, attached_product_id, attached_service_id, attached_store_id")
         .eq("id", parsedId.data)
         .is("deleted_at", null)
         .is("moderated_at", null)
@@ -1154,13 +1171,14 @@ export function storyRoutes() {
         if (existingThread?.id) {
           inquiryId = String(existingThread.id);
         } else {
+          const sameStore = story.attached_store_id && String(story.attached_store_id) === owner.storeId;
           const { data: created } = await admin
             .from("product_inquiries")
             .insert({
               user_id: userId,
               store_id: owner.storeId,
-              product_id: story.attached_product_id ?? null,
-              service_id: story.attached_service_id ?? null,
+              product_id: sameStore ? (story.attached_product_id ?? null) : null,
+              service_id: sameStore ? (story.attached_service_id ?? null) : null,
               subject: `Balasan Story @${owner.handle}`.slice(0, 150),
               status: "open",
               last_message_at: new Date().toISOString(),
@@ -1267,6 +1285,14 @@ export function storyRoutes() {
       const admin = c.get("supabaseFactory").admin();
       if (!admin) return fail(c, "SERVICE_UNAVAILABLE", "Layanan sedang tidak tersedia.", 503);
 
+      const guard = await checkMobileSocialWriteGuard({
+        admin,
+        c,
+        userId,
+        action: "interact",
+      });
+      if (!guard.ok) return fail(c, guard.code, guard.message, guard.status);
+
       const { data: existing } = await admin
         .from("social_story_mutes")
         .select("muted_user_id")
@@ -1304,22 +1330,46 @@ export function storyRoutes() {
 
       const userId = c.get("userId");
       const admin = c.get("supabaseFactory").admin();
-      if (admin) {
-        emitMobileSecurityEvent({
-          admin,
-          c,
-          eventType: "teras_story_reported",
-          severity: "LOW",
-          category: "suspicious_activity",
-          reasonCode: `STORY_REPORT_${parsed.data.reason.toUpperCase()}`,
-          actionName: "social.story_report",
-          actorUserId: userId,
-          targetResourceType: "social_story",
-          targetResourceId: parsedId.data,
-          statusCode: 200,
-          metadata: { storyId: parsedId.data, reason: parsed.data.reason },
-        });
+      if (!admin) return fail(c, "SERVICE_UNAVAILABLE", "Layanan sedang tidak tersedia.", 503);
+
+      const guard = await checkMobileSocialWriteGuard({
+        admin,
+        c,
+        userId,
+        action: "interact",
+      });
+      if (!guard.ok) return fail(c, guard.code, guard.message, guard.status);
+
+      const { data: story } = await admin
+        .from("social_stories")
+        .select("id, author_id, audience")
+        .eq("id", parsedId.data)
+        .is("deleted_at", null)
+        .is("moderated_at", null)
+        .gt("expires_at", new Date().toISOString())
+        .maybeSingle();
+
+      if (!story || !(await canViewerAccessStory(admin, story, userId))) {
+        return fail(c, "NOT_FOUND", "Story tidak ditemukan atau sudah berakhir.", 404);
       }
+      if (String(story.author_id) === userId) {
+        return fail(c, "SELF_REPORT", "Anda tidak dapat melaporkan Story milik sendiri.", 400);
+      }
+
+      emitMobileSecurityEvent({
+        admin,
+        c,
+        eventType: "teras_story_reported",
+        severity: "LOW",
+        category: "suspicious_activity",
+        reasonCode: `STORY_REPORT_${parsed.data.reason.toUpperCase()}`,
+        actionName: "social.story_report",
+        actorUserId: userId,
+        targetResourceType: "social_story",
+        targetResourceId: parsedId.data,
+        statusCode: 200,
+        metadata: { storyId: parsedId.data, reason: parsed.data.reason },
+      });
 
       return ok(c, { reported: true });
     },
