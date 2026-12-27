@@ -1573,3 +1573,960 @@ dialog.nata-dialog::backdrop {
 .nata-admin-precision:not([data-nata-admin-theme="dark"]) .bg-\[\#0f1c2e\] {
   background-color: var(--nata-surface-2) !important;
 }
+
+/* ==========================================================================
+   BERANDA NATAGAMESTORE "KONTER VOUCHER" (`nata-home-counter-view.tsx`)
+   Motif: tiket voucher dengan takik (notch) + garis perforasi, karena produk
+   yang dijual adalah voucher dan kode top-up. Aksen merah hanya di momen beli
+   (CTA, garis bawah judul, indikator pilihan). Seluruh warna memakai token
+   --nata-* sehingga tema gelap & terang sama-sama berfungsi.
+   ========================================================================== */
+
+.nh-root :where(a, button, [tabindex]):focus-visible {
+  outline: 2px solid var(--nata-accent);
+  outline-offset: 2px;
+}
+
+.nh-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  border-radius: 14px;
+  border: 1px solid var(--nata-border);
+  padding: 0.85rem 1rem;
+}
+
+.nh-notice-bad {
+  border-color: var(--nata-bad-border);
+  background-color: var(--nata-bad-bg);
+  color: var(--nata-bad-ink);
+}
+
+.nh-notice-warn {
+  border-color: var(--nata-warn-border);
+  background-color: var(--nata-warn-bg);
+  color: var(--nata-warn-ink);
+}
+
+.nh-search-panel {
+  border: 1px solid var(--nata-border);
+  background-color: var(--nata-surface);
+  border-radius: 18px;
+  padding: 1rem 1.1rem 1.1rem;
+}
+
+.nh-search-hit {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 56px;
+  border-radius: 14px;
+  border: 1px solid var(--nata-border);
+  background-color: var(--nata-bg);
+  padding: 0.55rem 0.65rem;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.nh-search-hit:hover {
+  border-color: var(--nata-border-strong);
+  background-color: var(--nata-surface-2);
+}
+
+.nh-ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 36px;
+  padding-inline: 0.65rem;
+  border-radius: 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--nata-muted);
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.nh-ghost-btn:hover {
+  color: var(--nata-text);
+}
+
+.nh-text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  min-height: 44px;
+  padding-inline: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--nata-muted);
+  text-underline-offset: 3px;
+}
+
+.nh-text-link:hover {
+  color: var(--nata-text);
+  text-decoration: underline;
+}
+
+.nh-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  width: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--nata-border-strong);
+  background-color: var(--nata-surface);
+  color: var(--nata-text);
+  transition: background-color 150ms ease;
+}
+
+.nh-icon-btn:hover {
+  background-color: var(--nata-surface-2);
+}
+
+/* ---------- Konter (hero + tiket) ---------- */
+.nh-counter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .nh-counter {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.95fr);
+    gap: 3rem;
+  }
+}
+
+/* Judul besar rapat: suara toko yang tegas, bukan judul SaaS yang kecil */
+.nh-hero-title {
+  font-size: clamp(2.05rem, 1.35rem + 3vw, 3.4rem);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  font-weight: 800;
+  color: var(--nata-text);
+  text-wrap: balance;
+}
+
+/* Satu aksen sengaja: garis bawah tebal pada kata kunci janji layanan */
+.nh-mark {
+  text-decoration-line: underline;
+  text-decoration-color: var(--nata-accent);
+  text-decoration-thickness: 0.12em;
+  text-underline-offset: 0.12em;
+  text-decoration-skip-ink: none;
+}
+
+.nh-facts {
+  margin-top: 1.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  font-size: 0.78rem;
+  color: var(--nata-muted);
+}
+
+.nh-facts li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.nh-facts li + li::before {
+  content: "";
+  width: 4px;
+  height: 4px;
+  border-radius: 1px;
+  background-color: var(--nata-border-strong);
+  margin-right: 0.85rem;
+}
+
+.nh-facts strong {
+  color: var(--nata-text);
+}
+
+.nh-banner {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: 260px;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  border-radius: 22px;
+  border: 1px solid var(--nata-border);
+  background-color: var(--nata-surface);
+  padding: 1.5rem;
+}
+
+@media (min-width: 640px) {
+  .nh-banner {
+    min-height: 320px;
+    padding: 2rem;
+  }
+}
+
+.nh-shelf-head {
+  margin-top: 2.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-top: 1px solid var(--nata-border);
+  padding-top: 1.1rem;
+}
+
+.nh-quick-rail {
+  margin-top: 0.75rem;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 92px;
+  gap: 0.75rem;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+  padding-bottom: 0.25rem;
+}
+
+@media (min-width: 640px) {
+  .nh-quick-rail {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-auto-columns: auto;
+    overflow: visible;
+  }
+}
+
+.nh-quick-rail > li {
+  scroll-snap-align: start;
+}
+
+.nh-quick-tile {
+  display: block;
+  border-radius: 16px;
+}
+
+.nh-quick-art {
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid var(--nata-border);
+  background-color: var(--nata-surface-2);
+  transition: border-color 180ms ease;
+}
+
+.nh-quick-tile:hover .nh-quick-art {
+  border-color: var(--nata-border-strong);
+}
+
+/* ---------- Tiket voucher (identitas) ---------- */
+.nh-ticket {
+  position: relative;
+  border-radius: 22px;
+  border: 1px solid var(--nata-border-strong);
+  background-color: var(--nata-surface);
+}
+
+.nata-root[data-nata-theme="light"] .nh-ticket {
+  /* Elevasi tunggal di atas lipatan: satu-satunya permukaan yang mengangkat */
+  box-shadow: 0 18px 40px -24px rgba(10, 10, 11, 0.22);
+}
+
+.nh-ticket-head {
+  padding: 1.15rem 1.15rem 1rem;
+}
+
+.nh-ticket-body {
+  padding: 1rem 1.15rem 1.1rem;
+}
+
+@media (min-width: 640px) {
+  .nh-ticket-head,
+  .nh-ticket-body {
+    padding-inline: 1.4rem;
+  }
+}
+
+/* Garis perforasi + dua takik setengah lingkaran di tepi kartu */
+.nh-perf {
+  position: relative;
+  display: block;
+  height: 0;
+  margin-inline: 14px;
+  border-top: 2px dashed var(--nata-border-strong);
+}
+
+.nh-perf::before,
+.nh-perf::after {
+  content: "";
+  position: absolute;
+  top: -12px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background-color: var(--nata-bg);
+  border: 1px solid var(--nata-border-strong);
+}
+
+.nh-perf::before {
+  left: -26px;
+  clip-path: inset(0 0 0 50%);
+}
+
+.nh-perf::after {
+  right: -26px;
+  clip-path: inset(0 50% 0 0);
+}
+
+.nh-perf-tight {
+  margin-inline: 12px;
+}
+
+.nh-perf-tight::before {
+  left: -24px;
+}
+
+.nh-perf-tight::after {
+  right: -24px;
+}
+
+.nh-step {
+  margin-top: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--nata-text);
+}
+
+.nh-step-no {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background-color: var(--nata-contrast-bg);
+  color: var(--nata-contrast-ink);
+  font-size: 0.7rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.nh-step-value {
+  margin-left: auto;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--nata-muted);
+}
+
+.nh-kilat-games {
+  margin-top: 0.75rem;
+  display: flex;
+  gap: 0.6rem;
+  overflow-x: auto;
+  padding: 4px 4px 2px;
+  margin-inline: -4px;
+  overscroll-behavior-x: contain;
+}
+
+.nh-chip {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 15px;
+  touch-action: manipulation;
+}
+
+.nh-chip-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid var(--nata-border);
+  opacity: 0.72;
+  transition: opacity 160ms ease;
+}
+
+.nh-chip:hover .nh-chip-art,
+.nh-chip[aria-selected="true"] .nh-chip-art {
+  opacity: 1;
+}
+
+/* Cincin pilihan: bentuk (bukan warna saja) yang berpindah antar game */
+.nh-chip-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 18px;
+  border: 2px solid var(--nata-accent);
+}
+
+.nh-mini-pill {
+  flex: none;
+  min-height: 30px;
+  border-radius: 9px;
+  border: 1px solid var(--nata-border);
+  padding: 0 0.6rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--nata-muted);
+}
+
+.nh-mini-pill[aria-pressed="true"] {
+  border-color: var(--nata-text);
+  color: var(--nata-text);
+}
+
+.nh-sku-stage {
+  position: relative;
+  min-height: 248px;
+  overflow: hidden;
+}
+
+.nh-sku-list {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.nh-sku-row {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-radius: 12px;
+  border: 1px solid var(--nata-border);
+  background-color: var(--nata-bg);
+  padding: 0.45rem 0.75rem;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+a.nh-sku-row:hover {
+  border-color: var(--nata-text);
+}
+
+.nh-sku-row-off {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.nh-sku-price {
+  flex: none;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--nata-text);
+}
+
+a.nh-sku-row:hover .nh-sku-price {
+  color: var(--nata-rose);
+}
+
+.nh-tag-bad {
+  flex: none;
+  border-radius: 7px;
+  border: 1px solid var(--nata-bad-border);
+  background-color: var(--nata-bad-bg);
+  padding: 0.1rem 0.5rem;
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: var(--nata-bad-ink);
+}
+
+.nh-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  border-radius: 14px;
+  border: 1px dashed var(--nata-border-strong);
+  padding: 1.25rem;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--nata-muted);
+}
+
+/* ---------- Beli lagi (struk mini) ---------- */
+.nh-receipt-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(230px, 1fr);
+  gap: 0.75rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+}
+
+.nh-receipt-row > li {
+  scroll-snap-align: start;
+}
+
+.nh-receipt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 56px;
+  border-radius: 14px;
+  border: 1px dashed var(--nata-border-strong);
+  background-color: var(--nata-surface);
+  padding: 0.6rem 0.9rem;
+  transition: border-color 150ms ease;
+}
+
+.nh-receipt:hover {
+  border-style: solid;
+  border-color: var(--nata-text);
+}
+
+/* ---------- Etalase ---------- */
+.nh-section-title {
+  font-size: clamp(1.35rem, 1.1rem + 1vw, 1.85rem);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  font-weight: 800;
+  color: var(--nata-text);
+}
+
+.nh-etalase {
+  margin-top: 4rem;
+  scroll-margin-top: 5rem;
+}
+
+.nh-etalase-head {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.nh-etalase-grid {
+  margin-top: 1.5rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+
+@media (min-width: 1024px) {
+  .nh-etalase-grid {
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 2.5rem;
+  }
+}
+
+.nh-rail {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border-bottom: 1px solid var(--nata-border);
+}
+
+@media (min-width: 1024px) {
+  .nh-rail {
+    position: sticky;
+    top: 5.5rem;
+    flex-direction: column;
+    overflow: visible;
+    border-bottom: 0;
+    border-left: 1px solid var(--nata-border);
+  }
+}
+
+.nh-rail-tab {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  min-height: 44px;
+  padding: 0 0.85rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--nata-muted);
+  text-align: left;
+  transition: color 150ms ease;
+}
+
+.nh-rail-tab:hover,
+.nh-rail-tab[aria-selected="true"] {
+  color: var(--nata-text);
+}
+
+/* Indikator berbentuk garis (bukan warna saja), memakai border agar tetap terlihat di forced-colors */
+.nh-rail-indicator {
+  position: absolute;
+  left: 0.5rem;
+  right: 0.5rem;
+  bottom: -1px;
+  border-bottom: 3px solid var(--nata-accent);
+}
+
+@media (min-width: 1024px) {
+  .nh-rail-tab {
+    width: 100%;
+    padding-left: 1.1rem;
+  }
+
+  .nh-rail-indicator {
+    left: -1px;
+    right: auto;
+    top: 0.55rem;
+    bottom: 0.55rem;
+    border-bottom: 0;
+    border-left: 3px solid var(--nata-accent);
+  }
+}
+
+.nh-rail-count {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--nata-subtle);
+}
+
+.nh-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem 0.85rem;
+}
+
+@media (min-width: 640px) {
+  .nh-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.4rem 1rem;
+  }
+}
+
+@media (min-width: 1280px) {
+  .nh-tiles {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.nh-tile {
+  display: block;
+  border-radius: 18px;
+}
+
+.nh-tile-art {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid var(--nata-border);
+  background-color: var(--nata-surface-2);
+  transition: border-color 180ms ease;
+}
+
+.nh-tile:hover .nh-tile-art {
+  border-color: var(--nata-text);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .nh-tile-art > :last-child {
+    transition: scale 260ms var(--nata-ease);
+  }
+
+  .nh-tile:hover .nh-tile-art > :last-child {
+    scale: 1.04;
+  }
+}
+
+.nh-tile-tag {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  border-radius: 7px;
+  background-color: var(--nata-accent);
+  padding: 0.1rem 0.45rem;
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: var(--nata-accent-ink);
+}
+
+.nh-tile-tag-bad {
+  border: 1px solid var(--nata-bad-border);
+  background-color: var(--nata-bad-bg);
+  color: var(--nata-bad-ink);
+}
+
+/* ---------- Kios promo (potongan tiket) ---------- */
+.nh-kiosk {
+  margin-top: 4.5rem;
+  scroll-margin-top: 5rem;
+}
+
+.nh-seg {
+  display: inline-flex;
+  gap: 2px;
+  border-radius: 12px;
+  border: 1px solid var(--nata-border);
+  background-color: var(--nata-surface);
+  padding: 3px;
+}
+
+.nh-seg-btn {
+  position: relative;
+  min-height: 38px;
+  padding: 0 0.9rem;
+  border-radius: 9px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--nata-muted);
+}
+
+.nh-seg-btn[aria-selected="true"] {
+  color: var(--nata-contrast-ink);
+}
+
+.nh-seg-thumb {
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
+  background-color: var(--nata-contrast-bg);
+  border: 1px solid var(--nata-contrast-bg);
+}
+
+.nh-stub-track {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  touch-action: manipulation;
+  scrollbar-width: none;
+  padding: 2px 2px 6px;
+}
+
+.nh-stub-track::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nh-stub-track {
+    scroll-behavior: smooth;
+  }
+}
+
+.nh-stub {
+  position: relative;
+  flex: 0 0 256px;
+  display: flex;
+  flex-direction: column;
+  scroll-snap-align: start;
+  border-radius: 18px;
+  border: 1px solid var(--nata-border-strong);
+  background-color: var(--nata-surface);
+  transition: border-color 160ms ease;
+}
+
+.nh-stub:hover {
+  border-color: var(--nata-text);
+}
+
+.nh-stub-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1rem 0.85rem;
+}
+
+.nh-stub-bottom {
+  display: block;
+  padding: 0.85rem 1rem 1rem;
+}
+
+.nh-discount {
+  border-radius: 7px;
+  background-color: var(--nata-accent-soft);
+  padding: 0.1rem 0.4rem;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--nata-accent-soft-ink);
+}
+
+.nh-meter {
+  position: relative;
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background-color: var(--nata-surface-3);
+}
+
+.nh-meter-fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  border-radius: 3px;
+  background-color: var(--nata-warn-ink);
+}
+
+/* ---------- Ruang komunitas ---------- */
+.nh-editorial {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+@media (min-width: 1024px) {
+  .nh-editorial {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    gap: 2.5rem;
+  }
+}
+
+.nh-lead {
+  display: block;
+  border-radius: 20px;
+  border: 1px solid var(--nata-border);
+  background-color: var(--nata-surface);
+  padding: 1.5rem;
+  transition: border-color 160ms ease;
+}
+
+.nh-lead:hover {
+  border-color: var(--nata-border-strong);
+}
+
+/* Nomor indeks tipografis: motif majalah yang konsisten di daftar artikel */
+.nh-index {
+  display: block;
+  font-size: 2.6rem;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: var(--nata-accent);
+}
+
+.nh-index-sm {
+  flex: none;
+  width: 2.2rem;
+  font-size: 1.15rem;
+  line-height: 1.3;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--nata-subtle);
+}
+
+.nh-article-list {
+  border-top: 1px solid var(--nata-border);
+}
+
+.nh-article-list > li {
+  border-bottom: 1px solid var(--nata-border);
+}
+
+.nh-article-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.95rem 0.25rem;
+}
+
+.nh-article-row:hover .nh-index-sm {
+  color: var(--nata-text);
+}
+
+.nh-arena {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.5rem;
+  border-top: 1px solid var(--nata-border);
+  padding-top: 2.25rem;
+}
+
+@media (min-width: 1024px) {
+  .nh-arena {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+}
+
+.nh-board {
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid var(--nata-border);
+  background-color: var(--nata-surface);
+}
+
+.nh-board > li + li {
+  border-top: 1px solid var(--nata-border);
+}
+
+.nh-board-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1rem;
+}
+
+@media (min-width: 640px) {
+  .nh-board-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.nh-score {
+  padding: 1rem;
+}
+
+.nh-score-status {
+  border-radius: 7px;
+  background-color: var(--nata-surface-2);
+  padding: 0.1rem 0.5rem;
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: var(--nata-muted);
+}
+
+.nh-score-status.is-live {
+  background-color: var(--nata-accent);
+  color: var(--nata-accent-ink);
+}
+
+.nh-score-status.is-done {
+  background-color: var(--nata-good-bg);
+  color: var(--nata-good-ink);
+}
+
+/* Angka skor besar ala papan skor (tabular-nums agar tidak bergeser) */
+.nh-score-num {
+  border-radius: 10px;
+  background-color: var(--nata-contrast-bg);
+  padding: 0.2rem 0.7rem;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--nata-contrast-ink);
+}
+
+.nh-channels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-top: 1px solid var(--nata-border);
+  padding-top: 1.75rem;
+}
+
+@media (forced-colors: active) {
+  .nh-chip-ring,
+  .nh-rail-indicator {
+    border-color: Highlight;
+  }
+
+  .nh-seg-thumb {
+    border-color: Highlight;
+  }
+}

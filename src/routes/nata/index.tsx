@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { NataHomeView } from "@/components/natagamestore/nata-home-view";
+import { NataHomeCounterView } from "@/components/natagamestore/nata-home-counter-view";
 
 export const Route = createFileRoute("/nata/")({
-  component: () => <NataHomeView />,
+  component: () => <NataHomeCounterView />,
 });

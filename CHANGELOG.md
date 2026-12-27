@@ -1,5 +1,14 @@
 # Catatan pembaruan EBRYSTORE
 
+### 27 Desember 2026 | Redesain Beranda NataGamestore "Konter Voucher" + Motion (`ebrystore-20261227-09`)
+
+- **Beranda baru `/nata` ([nata-home-counter-view.tsx](src/components/natagamestore/nata-home-counter-view.tsx), [index.tsx](src/routes/nata/index.tsx), [natagamestore.css](src/styles/natagamestore.css))**:
+  - Arah visual baru (bukan modifikasi desain lama): motif tiket voucher dengan takik + garis perforasi, judul besar rapat dengan satu aksen garis bawah merah, rak pintasan game besar, tiket "Top Up Kilat" 2 langkah, etalase dengan rel kategori (vertikal di desktop, gulir horizontal di ponsel), kios promo berbentuk potongan tiket dengan meter sisa kuota, artikel bernomor indeks, papan turnamen dengan meter tim, dan papan skor.
+  - Motion (`motion/react` + `LazyMotion domMax`, `MotionConfig reducedMotion="user"`): cincin pilihan game dan indikator kategori berpindah dengan `layoutId`, daftar nominal berganti dengan `AnimatePresence popLayout`, ubin etalase tersaring dengan animasi posisi (dibatasi 36 ubin), meter kuota promo terisi sekali saat terlihat, bagian di bawah lipatan muncul sekali (`useOnceReveal`, HTML SSR tetap keadaan akhir). Tanpa loop tak berujung; slider banner admin tetap punya tombol jeda.
+  - Seluruh fitur lama dipertahankan: banner admin, pencarian instan `?q=`, tab `?tab=`, notifikasi layanan dijeda/saldo server, Top Up Kilat + sub-grup + status gangguan, saldo member, Beli Lagi, etalase + jumlah + Lihat Semua, promo berlangsung/akan datang + filter game, artikel, turnamen, livescore, kanal komunitas, anchor `#topup`/`#promo`/`#explore`.
+  - Komponen lama `nata-home-view.tsx` tidak diubah (tetap dipakai `/terasppob` dan bisa jadi rollback cepat).
+- **Verifikasi & Status Rilis**: ESLint file terdampak `0` error; build Nitro `node-server` dari detached worktree `HEAD`, push ke `origin/main`, deploy VPS rilis `ebrystore-20261227-09`.
+
 ### 27 Desember 2026 | NataGamestore Gerbang Validasi Nomor PLN Sebelum Bayar (`ebrystore-20261227-08`)
 
 - **Temuan**: 3 pesanan Token PLN 5.000 (`NATA-261227-BEF995`, `-828208`, `-1F0444`) sudah lunas via QRIS lalu gagal Digiflazz `RC 54 Nomor Tujuan Salah` (nomor `500018267802` / `50018267802`), karena checkout tidak mewajibkan cek ID PLN. Pesanan tamu QRIS tidak bisa refund otomatis ke saldo, jadi dana tertahan sampai admin refund manual. Pengiriman kedua `1F0444` adalah klik manual `Kirim Ulang` admin (tercatat di `nata_audit_logs`), bukan bug dispatch ganda.
