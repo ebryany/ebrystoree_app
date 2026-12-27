@@ -896,12 +896,6 @@ export function terasRoutes() {
         : Promise.resolve({ data: [] }),
     ]);
 
-    const [threads, replies, reels, bookmarks] = await Promise.all([
-      hydratePosts(reader, sb, (threadsRes.data ?? []) as any[], viewerId),
-      hydratePosts(reader, sb, (repliesRes.data ?? []) as any[], viewerId),
-      hydratePosts(reader, sb, (reelsRes.data ?? []) as any[], viewerId),
-      hydratePosts(reader, sb, (bmPostsRes.data ?? []) as any[], viewerId),
-    ]);
     // Gabungkan & deduplikasi seluruh baris post (threads, replies, reels, bookmarks)
     // menjadi 1 batch `hydratePosts` (pangkas ~75% query Supabase pada profil Teras).
     const rawThreads = (threadsRes.data ?? []) as any[];

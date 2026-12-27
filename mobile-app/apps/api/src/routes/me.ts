@@ -124,8 +124,7 @@ export function meRoutes() {
 
     const [pendingSellerOrders, resolvedAvatarUrl, resolvedBannerUrl] = await Promise.all([
       store?.status === "active"
-        ? sb
-          .rpc("list_my_store_orders", { _filter: "action_required" })
+        ? Promise.resolve(sb.rpc("list_my_store_orders", { _filter: "action_required" }))
           .then((res: any) => (Array.isArray(res?.data) ? res.data.length : 0))
           .catch(() => 0)
         : Promise.resolve(0),
