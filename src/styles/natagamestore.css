@@ -849,9 +849,423 @@ html:has(.nata-mobile-safe-pad-checkout) {
   color-scheme: only light;
   background-color: #ffffff;
   color: #08090a;
-  border-radius: 14px;
+  border-radius: 16px;
   border: 1px solid #e2e8f0;
   padding: 1rem;
+}
+
+/* ==========================================================================
+   INVOICE & QRIS LIVE STAGE - Spinner Semantik, Stepper, Splash -> Centang
+   Modern Web Guidance:
+   - spinner (<progress> tanpa value, conic-gradient, border-area + mask-image fallback, forced-colors, reduced-motion)
+   - motion (opt-in keyframes dalam prefers-reduced-motion: no-preference, final state tetap terlihat)
+   ========================================================================== */
+
+@property --nata-arc-start {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --nata-arc-end {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --nata-dash-anim {
+  syntax: "*";
+  inherits: false;
+  initial-value: , nata-progress-dash 2.4s ease-in-out infinite;
+}
+
+progress.nata-spinner:indeterminate::-webkit-progress-bar,
+progress.nata-spinner:indeterminate::-webkit-progress-value,
+progress.nata-spinner:indeterminate::-moz-progress-bar {
+  display: none;
+  background: none;
+}
+
+progress.nata-spinner:indeterminate {
+  --_from: calc(90deg + var(--nata-arc-start, 0deg));
+  --_to: calc(90deg + var(--nata-arc-end, 158deg));
+  --spinner-size: 36px;
+  --spinner-thickness: 3px;
+  --spinner-color: var(--nata-accent);
+  --track-color: var(--nata-border-strong);
+  --spinner-duration: 1.15s;
+  --_used-spinner-duration: var(--spinner-duration);
+
+  display: inline-block;
+  position: relative;
+  width: var(--spinner-size);
+  height: var(--spinner-size);
+  border-radius: 50%;
+  appearance: none;
+  vertical-align: middle;
+  flex-shrink: 0;
+  background: conic-gradient(
+      from var(--_from),
+      var(--spinner-color) calc(var(--_to) - var(--_from)),
+      transparent 0
+    )
+    var(--track-color);
+
+  @supports (background-clip: border-area) {
+    background-clip: border-area;
+    border: var(--spinner-thickness) solid transparent;
+    background-origin: border-box;
+  }
+
+  @supports not (background-clip: border-area) {
+    --clip-boundary: calc(100% - var(--spinner-thickness));
+    mask-image: radial-gradient(
+      farthest-side,
+      transparent var(--clip-boundary),
+      black var(--clip-boundary)
+    );
+    border: 0;
+  }
+
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+    --spinner-color: CanvasText;
+    --track-color: Canvas;
+  }
+
+  animation:
+    nata-progress-spin var(--_used-spinner-duration) linear infinite
+    var(--nata-dash-anim, );
+}
+
+progress.nata-spinner.nata-spinner-xs:indeterminate {
+  --spinner-size: 16px;
+  --spinner-thickness: 2px;
+}
+
+progress.nata-spinner.nata-spinner-lg:indeterminate {
+  --spinner-size: 48px;
+  --spinner-thickness: 4px;
+}
+
+progress.nata-spinner.nata-spinner-emerald:indeterminate {
+  --spinner-color: #059669;
+  --track-color: rgba(5, 150, 105, 0.2);
+}
+
+progress.nata-spinner.nata-spinner-on-paper:indeterminate {
+  --spinner-color: #e11d48;
+  --track-color: #e2e8f0;
+}
+
+progress.nata-spinner.nata-spinner-emerald.nata-spinner-on-paper:indeterminate {
+  --spinner-color: #059669;
+  --track-color: #d1fae5;
+}
+
+.nata-btn-primary progress.nata-spinner:indeterminate {
+  --spinner-color: #ffffff;
+  --track-color: rgba(255, 255, 255, 0.32);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  progress.nata-spinner:indeterminate {
+    --_used-spinner-duration: 6s;
+    --nata-dash-anim: ;
+    --nata-arc-end: 158deg;
+  }
+}
+
+@keyframes nata-progress-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@keyframes nata-progress-dash {
+  from {
+    --nata-arc-start: 0deg;
+    --nata-arc-end: 6deg;
+  }
+  50% {
+    --nata-arc-start: 105deg;
+    --nata-arc-end: 356deg;
+  }
+  to {
+    --nata-arc-start: 360deg;
+    --nata-arc-end: 366deg;
+  }
+}
+
+/* Viewfinder QRIS & Overlay Transisi Splash Loading -> Centang Lunas */
+.nata-qr-frame {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 280px;
+}
+
+.nata-qr-corner {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-color: #0a0a0b;
+  pointer-events: none;
+  opacity: 0.22;
+}
+
+.nata-qr-corner-tl {
+  top: 8px;
+  left: 8px;
+  border-top: 2.5px solid;
+  border-left: 2.5px solid;
+  border-top-left-radius: 6px;
+}
+
+.nata-qr-corner-tr {
+  top: 8px;
+  right: 8px;
+  border-top: 2.5px solid;
+  border-right: 2.5px solid;
+  border-top-right-radius: 6px;
+}
+
+.nata-qr-corner-bl {
+  bottom: 8px;
+  left: 8px;
+  border-bottom: 2.5px solid;
+  border-left: 2.5px solid;
+  border-bottom-left-radius: 6px;
+}
+
+.nata-qr-corner-br {
+  bottom: 8px;
+  right: 8px;
+  border-bottom: 2.5px solid;
+  border-right: 2.5px solid;
+  border-bottom-right-radius: 6px;
+}
+
+.nata-qr-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 1.25rem;
+  border-radius: 15px;
+  background-color: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(6px);
+  color: #0a0a0b;
+}
+
+.nata-qr-overlay-paid {
+  background-color: rgba(240, 253, 244, 0.96);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nata-qr-overlay {
+    animation: nata-overlay-fade 180ms var(--nata-ease);
+  }
+}
+
+@keyframes nata-overlay-fade {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Stempel Centang Lunas 60fps (default static visible untuk reduced motion) */
+.nata-check-stamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 68px;
+  height: 68px;
+  border-radius: 999px;
+  background-color: #047857;
+  color: #ffffff;
+  box-shadow: 0 10px 26px rgba(4, 120, 87, 0.28);
+}
+
+.nata-check-stamp-sm {
+  width: 44px;
+  height: 44px;
+  box-shadow: 0 6px 16px rgba(5, 150, 105, 0.22);
+}
+
+.nata-check-ring {
+  stroke-dasharray: 166;
+  stroke-dashoffset: 0;
+}
+
+.nata-check-path {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nata-check-stamp {
+    animation: nata-stamp-pop 340ms var(--nata-ease);
+  }
+  .nata-check-ring {
+    animation: nata-stroke-draw 380ms var(--nata-ease);
+  }
+  .nata-check-path {
+    animation: nata-check-draw 300ms 160ms var(--nata-ease) backwards;
+  }
+}
+
+@keyframes nata-stamp-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes nata-stroke-draw {
+  from {
+    stroke-dashoffset: 166;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes nata-check-draw {
+  from {
+    stroke-dashoffset: 48;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Stepper 4 Tahap Transaksi */
+.nata-stepper {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.nata-step-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.35rem;
+}
+
+.nata-step-item:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 13px;
+  left: calc(50% + 17px);
+  right: calc(-50% + 17px);
+  height: 2px;
+  background-color: var(--nata-border-strong);
+  z-index: 0;
+}
+
+.nata-step-item[data-step-state="done"]:not(:last-child)::after {
+  background-color: var(--nata-emerald);
+}
+
+.nata-step-dot {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  border: 1.5px solid var(--nata-border-strong);
+  background-color: var(--nata-surface);
+  color: var(--nata-muted);
+}
+
+.nata-step-item[data-step-state="done"] .nata-step-dot {
+  border-color: var(--nata-emerald);
+  background-color: var(--nata-good-bg);
+  color: var(--nata-good-ink);
+}
+
+.nata-step-item[data-step-state="active"] .nata-step-dot {
+  border-color: var(--nata-accent);
+  background-color: var(--nata-accent);
+  color: var(--nata-accent-ink);
+}
+
+.nata-step-item[data-step-state="error"] .nata-step-dot {
+  border-color: var(--nata-bad-border);
+  background-color: var(--nata-bad-bg);
+  color: var(--nata-bad-ink);
+}
+
+/* Ticket Divider pada Struk Digital */
+.nata-ticket-cut {
+  position: relative;
+  border-top: 1px dashed var(--nata-border-strong);
+}
+
+/* Bilah Waktu Mundur QRIS */
+.nata-countdown-track {
+  height: 4px;
+  width: 100%;
+  border-radius: 999px;
+  background-color: var(--nata-surface-3);
+  overflow: hidden;
+}
+
+.nata-countdown-fill {
+  height: 100%;
+  border-radius: 999px;
+  transform-origin: left center;
+  transition: transform 900ms linear, background-color 200ms ease;
+}
+
+/* Skeleton Loader Halus */
+.nata-skeleton {
+  border-radius: 10px;
+  background-color: var(--nata-surface-2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nata-skeleton {
+    animation: nata-skel-pulse 1.5s ease-in-out infinite;
+  }
+}
+
+@keyframes nata-skel-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 /* Native <dialog> (khusus desktop pop-up & teks legal): scrollable aman di 720p & cegah scroll tembus */
@@ -998,11 +1412,18 @@ dialog.nata-dialog::backdrop {
   .nata-with-rail {
     padding-inline-start: 0 !important;
   }
-  .nata-card {
+  .nata-card,
+  .nata-elevated-panel {
     background-color: #ffffff !important;
     border-color: #cbd5e1 !important;
     color: #08090a !important;
     box-shadow: none !important;
+  }
+  .nata-invoice-grid {
+    display: block !important;
+  }
+  .nata-invoice-grid > * + * {
+    margin-top: 1rem !important;
   }
 }
 

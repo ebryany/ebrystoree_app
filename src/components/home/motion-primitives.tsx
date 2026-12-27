@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type MouseEvent,
@@ -14,6 +15,61 @@ import {
 } from "motion/react";
 
 import { cn } from "@/lib/utils";
+
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
+/** Kurva ease-out tenang yang sama dengan panel tab beranda (tanpa pantulan). */
+export const HOME_CALM_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
+export type OnceRevealState = "static" | "armed" | "played";
+
+/**
+ * 0. useOnceReveal: pemicu demo satu kali saat elemen masuk layar.
+ * - `static`: SSR, reduced motion, atau elemen sudah terlihat saat halaman dibuka. Tampil final, tanpa animasi.
+ * - `armed`: elemen masih di bawah layar. Disiapkan ke keadaan awal (tak terlihat oleh pengguna).
+ * - `played`: elemen masuk layar. Animasi berjalan sekali lalu observer dilepas.
+ * HTML statis selalu berisi keadaan akhir, sehingga konten tidak pernah tersangkut tersembunyi.
+ */
+export function useOnceReveal<T extends Element>(amount = 0.5) {
+  const ref = useRef<T | null>(null);
+  const reduced = Boolean(useReducedMotion());
+  const [state, setState] = useState<OnceRevealState>("static");
+
+  useIsomorphicLayoutEffect(() => {
+    if (reduced) {
+      setState("static");
+      return;
+    }
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+
+    const rect = el.getBoundingClientRect();
+    if (rect.top < window.innerHeight && rect.bottom > 0) return;
+
+    setState("armed");
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        setState("played");
+        observer.disconnect();
+      },
+      { threshold: amount },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [amount, reduced]);
+
+  return { ref, state };
+}
+
+/** Transisi standar untuk `useOnceReveal`: instan saat dipersiapkan, tenang saat diputar. */
+export function onceRevealTransition(
+  state: OnceRevealState,
+  delay = 0,
+  duration = 0.32,
+) {
+  return state === "armed" ? { duration: 0 } : { duration, delay, ease: HOME_CALM_EASE };
+}
 
 /**
  * Kit Motion Primitives lokal untuk Landing Page SaaS Ebrystore:

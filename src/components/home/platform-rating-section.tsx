@@ -27,6 +27,8 @@ import {
 import { toast } from "sonner";
 
 import { HomeButton } from "@/components/home/home-astryx";
+import { onceRevealTransition, useOnceReveal } from "@/components/home/motion-primitives";
+import { motion } from "motion/react";
 import { useSession } from "@/hooks/use-session";
 import {
   computePlatformRatingSummary,
@@ -558,6 +560,55 @@ function PlatformRatingModal({
  * - Menggunakan Astryx `<Card>`, `<SegmentedControl>`, `<Badge>`, dan `<Button>`
  *   dengan rating semantik `<meter>` + `<input type="range">` di modal `<dialog>`.
  */
+/**
+ * Sebaran bintang: bar mengisi dari kiri secara berurutan sekali saat terlihat.
+ * Memakai translateX di dalam track overflow-hidden (compositor, ujung bulat tidak gepeng),
+ * bukan transisi `width` yang memicu hitung ulang layout.
+ */
+function RatingDistributionList({
+  distribution,
+}: {
+  distribution: Array<{ star: number; count: number; percent: number }>;
+}) {
+  const { ref, state } = useOnceReveal<HTMLUListElement>(0.4);
+  const armed = state === "armed";
+
+  return (
+    <ul
+      ref={ref}
+      role="list"
+      aria-label="Sebaran bintang penilaian Ebrystore"
+      className="mt-5 space-y-2 border-t border-[var(--home-border)] pt-4"
+    >
+      {distribution.map((bin, i) => {
+        const pct = Math.max(0, Math.min(100, bin.percent));
+        return (
+          <li key={bin.star} className="flex items-center gap-2.5 text-xs">
+            <span className="inline-flex w-9 shrink-0 items-center gap-1 font-semibold tabular-nums text-[var(--home-ink)]">
+              <span>{bin.star}</span>
+              <Star className="size-3 fill-amber-500 text-amber-500" aria-hidden="true" />
+            </span>
+            <span
+              aria-hidden="true"
+              className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--home-border)]"
+            >
+              <motion.span
+                initial={false}
+                animate={{ x: `${armed ? -100 : pct - 100}%` }}
+                transition={onceRevealTransition(state, i * 0.07, 0.55)}
+                className="block h-full w-full rounded-full bg-[var(--home-accent)]"
+              />
+            </span>
+            <span className="w-8 shrink-0 text-right tabular-nums text-[var(--home-ink-muted)]">
+              {bin.count}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function PlatformRatingSection({
   initialData,
 }: {
@@ -703,35 +754,7 @@ export function PlatformRatingSection({
                   </div>
                 </div>
 
-                <ul
-                  role="list"
-                  aria-label="Sebaran bintang penilaian Ebrystore"
-                  className="mt-5 space-y-2 border-t border-[var(--home-border)] pt-4"
-                >
-                  {summary.distribution.map((bin) => (
-                    <li key={bin.star} className="flex items-center gap-2.5 text-xs">
-                      <span className="inline-flex w-9 shrink-0 items-center gap-1 font-semibold tabular-nums text-[var(--home-ink)]">
-                        <span>{bin.star}</span>
-                        <Star
-                          className="size-3 fill-amber-500 text-amber-500"
-                          aria-hidden="true"
-                        />
-                      </span>
-                      <span
-                        aria-hidden="true"
-                        className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--home-border)]"
-                      >
-                        <span
-                          className="block h-full rounded-full bg-[var(--home-accent)] transition-[width] duration-300 motion-reduce:transition-none"
-                          style={{ width: `${bin.percent}%` }}
-                        />
-                      </span>
-                      <span className="w-8 shrink-0 text-right tabular-nums text-[var(--home-ink-muted)]">
-                        {bin.count}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <RatingDistributionList distribution={summary.distribution} />
               </>
             ) : (
               <div className="space-y-3.5">

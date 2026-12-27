@@ -233,6 +233,32 @@ describe("SaaS Homepage 3-pillar supporting sections", () => {
     expect(populatedHtml).not.toContain("—");
   });
 
+  it("home motion stays calm: one-shot in-view demos, final state in SSR, no loops or layout-animating width", () => {
+    const primitives = readFileSync("src/components/home/motion-primitives.tsx", "utf8");
+    expect(primitives).toContain("export function useOnceReveal");
+    expect(primitives).toContain("observer.disconnect()");
+
+    const capsules = readFileSync("src/components/home/ecosystem-capsules.tsx", "utf8");
+    expect(capsules).toContain("<SlidingNumber");
+
+    const pillar = readFileSync("src/components/home/pillar-showcase.tsx", "utf8");
+    const rating = readFileSync("src/components/home/platform-rating-section.tsx", "utf8");
+    for (const src of [pillar, rating]) {
+      expect(src).toContain("useOnceReveal");
+      expect(src).toContain("initial={false}");
+      expect(src).not.toMatch(/repeat:\s*Infinity|type:\s*"spring"[^}]*bounce/);
+    }
+    expect(pillar).toContain("pathLength");
+    expect(rating).not.toContain("transition-[width]");
+
+    // SSR selalu merender keadaan akhir (konten tidak tersangkut tersembunyi)
+    const pillarHtml = renderToStaticMarkup(<PillarShowcase />);
+    expect(pillarHtml).toContain("Dana cair ke seller");
+    expect(pillarHtml).toContain("Bisa, langsung terpotong.");
+    expect(pillarHtml).toContain(">24<");
+    expect(pillarHtml).not.toMatch(/opacity:\s*0[;"]/);
+  });
+
   it("renders TrackingPreviewSection, native details FaqSection, and SellerJoinSection cleanly in SSR", () => {
     const trackingHtml = renderToStaticMarkup(<TrackingPreviewSection />);
     expect(trackingHtml).toContain("Pantau pesanan tanpa");

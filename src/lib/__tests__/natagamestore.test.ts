@@ -893,4 +893,48 @@ describe("NataGamestore SQL migration & UI Anti-Slop invariants", () => {
     expect(studioSrc).toContain("Sembunyikan");
     expect(studioSrc).not.toContain("\u2014");
   });
+
+  it("Redesain Invoice & QRIS Transisi Splash Loading -> Centang Lunas -> Chime (Anti-Slop & Modern Web Guidance)", () => {
+    const invoiceSrc = readFileSync(
+      "src/components/natagamestore/nata-invoice-view.tsx",
+      "utf8",
+    );
+    const css = readFileSync("src/styles/natagamestore.css", "utf8");
+
+    // 1. State machine transisi QRIS (tanpa false-success: hanya terpicu saat prev === waiting_payment -> paid)
+    expect(invoiceSrc).toContain('prevStatus === "waiting_payment" && nextStatus === "paid"');
+    expect(invoiceSrc).toContain('qrOverlayStage === "checking"');
+    expect(invoiceSrc).toContain('qrOverlayStage === "verifying_splash"');
+    expect(invoiceSrc).toContain('qrOverlayStage === "paid_checkmark"');
+    expect(invoiceSrc).toContain("AnimatedCheckStamp");
+    expect(invoiceSrc).toContain("playNataSuccessChime");
+    expect(invoiceSrc).toContain("unlockNataAudio");
+    expect(invoiceSrc).toContain("visibilitychange");
+    expect(invoiceSrc).toContain("QR_POLL_INTERVAL_MS = 4_000");
+    expect(invoiceSrc).toContain("FULFILLMENT_POLL_INTERVAL_MS = 3_000");
+
+    // 2. Identitas visual produk + 4-step stepper + progressive disclosure
+    expect(invoiceSrc).toContain("NataGameAppIcon");
+    expect(invoiceSrc).toContain("NataItemCurrencyIcon");
+    expect(invoiceSrc).toContain("nata-stepper");
+    expect(invoiceSrc).toContain('aria-current={step.state === "active" ? "step" : undefined}');
+    expect(invoiceSrc).toContain("nata-disclosure");
+
+    // 3. Modern Web Guidance: semantic <progress>, role="status" di luar tombol + VoiceOver \u00A0 dedup, fallback copy, reduced-motion, forced-colors
+    expect(invoiceSrc).toContain("<progress");
+    expect(invoiceSrc).toContain('role="status" aria-live="polite"');
+    expect(invoiceSrc).toContain("\\u00A0");
+    expect(invoiceSrc).toContain("legacyCopyFallback");
+    expect(invoiceSrc).not.toContain("\u2014");
+    expect(invoiceSrc).not.toMatch(/\bSparkles\b/);
+
+    expect(css).toContain("progress.nata-spinner:indeterminate");
+    expect(css).toContain("background-clip: border-area");
+    expect(css).toContain("@supports not (background-clip: border-area)");
+    expect(css).toContain("@media (forced-colors: active)");
+    expect(css).toContain("--_used-spinner-duration: 6s");
+    expect(css).toContain(".nata-check-stamp");
+    expect(css).toContain(".nata-check-path");
+    expect(css).toContain(".nata-qr-overlay-paid");
+  });
 });

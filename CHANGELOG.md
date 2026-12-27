@@ -1,5 +1,17 @@
 # Catatan pembaruan EBRYSTORE
 
+### 27 Desember 2026 | Redesain Invoice NataGamestore + QRIS Splash Loading ke Centang Lunas & Motion Tenang Beranda Ebrystore (`ebrystore-20261227-05`)
+
+- **Redesain Invoice & Struk `/nata/invoice/$invoiceNumber` ([nata-invoice-view.tsx](src/components/natagamestore/nata-invoice-view.tsx), [natagamestore.css](src/styles/natagamestore.css))**:
+  - Tata letak asimetris 2 kolom (panggung aktif QRIS/proses/struk + ringkasan pesanan sticky), stepper 4 tahap (`Tagihan`, `Bayar QRIS`, `Kirim Item`, `Selesai`), ikon resmi produk (`NataGameAppIcon` + `NataItemCurrencyIcon`), nominal transfer + kode unik di atas QRIS, panduan bayar dalam `<details>`, skeleton loading, gerbang verifikasi WA dan struk SN/Token PLN yang dirapikan.
+  - Transisi QRIS **tanpa sukses palsu**: overlay cek mutasi, splash loading saat server mengonfirmasi `waiting_payment` -> `paid`, lalu stempel centang SVG + nada harmonik Web Audio (bisa dibisukan) + getar halus, sebelum pindah ke proses kirim / struk.
+  - Polling adaptif 4 dtk (menunggu QRIS) / 3 dtk (pengiriman), cek instan saat kembali ke tab, cek sekali saat hitung mundur habis, guard request ganda, live region tunggal di luar tombol, fallback salin + pesan gagal terlihat.
+  - Alasan: halaman invoice sebelumnya datar, QRIS hilang mendadak tanpa umpan balik, dan pembeli tidak tahu pembayaran sudah terdeteksi.
+- **Motion Tenang Beranda Ebrystore ([motion-primitives.tsx](src/components/home/motion-primitives.tsx), [ecosystem-capsules.tsx](src/components/home/ecosystem-capsules.tsx), [pillar-showcase.tsx](src/components/home/pillar-showcase.tsx), [platform-rating-section.tsx](src/components/home/platform-rating-section.tsx), [hero.test.tsx](src/components/home/hero.test.tsx))**:
+  - Hook baru `useOnceReveal` (sekali jalan saat terlihat, HTML SSR selalu keadaan akhir, hormat reduced motion) dipakai untuk: angka nyata bergulir di pita statistik (`SlidingNumber`), cuplikan UI fitur (kartu Teras + like 23 -> 24, langkah Escrow + centang tergambar, gelembung chat + tanda dibaca), dan bar sebaran rating (translateX compositor menggantikan transisi `width`).
+  - Tanpa loop, tanpa pantulan, hero tidak disentuh, konten beranda tidak dihapus.
+- **Verifikasi**: ESLint `0` error; Vitest `natagamestore` 21/21 (termasuk kontrak invoice baru), `hero.test.tsx` 11/11 (termasuk guard motion baru), regresi `antislop-terasppob-redesign`, `webhook-signature`, `e2e-marketplace-rekber-notif-admin`, `admin-dashboard-hardening-20261209` lulus; `tsc --noEmit` `0` error pada file yang diubah; kontras WCAG AA 10/10 pasangan lulus; Playwright lokal desktop/mobile/reduced-motion memastikan seluruh konten beranda berakhir terlihat dan tidak replay. Catatan: 3 tes lama di `marketplace-home.test.tsx` dan `public-storefront.test.tsx` sudah gagal sebelum perubahan ini (tidak terkait).
+
 ### 27 Desember 2026 | Katalog Mandiri Admin NataGamestore (Terpisah dari Kurasi Ebrystore + E-Money/E-Wallet + Toggle 1-Klik) (`ebrystore-20261227-04`)
 
 - **Pemisahan Katalog NataGamestore dari Kurasi Admin Ebrystore ([digiflazz.server.ts](src/lib/natagamestore/digiflazz.server.ts), [digiflazz-runtime.server.ts](src/lib/digiflazz-runtime.server.ts), [admin-suite-ops.functions.ts](src/lib/natagamestore/admin-suite-ops.functions.ts))**:

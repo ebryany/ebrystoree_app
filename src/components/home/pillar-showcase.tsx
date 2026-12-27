@@ -1,8 +1,10 @@
-import { useId } from "react";
-import { ArrowRight, Check, CheckCheck, Heart, MessageCircle } from "@/components/icons/lucide-compat";
+import { useEffect, useId, useState } from "react";
+import { motion } from "motion/react";
+import { ArrowRight, CheckCheck, Heart, MessageCircle } from "@/components/icons/lucide-compat";
 
 import type { HomePillarKey } from "@/components/home/hero";
 import { HomeButton } from "@/components/home/home-astryx";
+import { onceRevealTransition, useOnceReveal } from "@/components/home/motion-primitives";
 import { formatRupiah, priceDetails } from "@/lib/format";
 import type { ShelfProduct } from "@/lib/catalog.functions";
 
@@ -34,22 +36,55 @@ const FEATURES: Feature[] = [
   },
 ];
 
+/**
+ * Motion cuplikan UI (sekali jalan saat baris terlihat, tanpa loop):
+ * - Teras: kartu produk tertempel muncul, lalu satu like masuk (23 -> 24).
+ * - Escrow: tiga langkah dana muncul berurutan, centang tergambar.
+ * - Chat: pesan pembeli, balasan toko, lalu tanda dibaca.
+ */
 function TerasCrop({ name, price }: { name: string; price: string | null }) {
+  const { ref, state } = useOnceReveal<HTMLDivElement>(0.6);
+  const armed = state === "armed";
+  const [liked, setLiked] = useState(true);
+
+  useEffect(() => {
+    if (state === "armed") {
+      setLiked(false);
+      return;
+    }
+    if (state !== "played") return;
+    const id = window.setTimeout(() => setLiked(true), 620);
+    return () => window.clearTimeout(id);
+  }, [state]);
+
   return (
-    <div className="space-y-2 p-3 text-[11px]">
+    <div ref={ref} className="space-y-2 p-3 text-[11px]">
       <div className="flex items-center gap-2">
         <span className="size-5 rounded-full bg-[var(--home-surface-muted)]" />
         <span className="font-semibold text-[var(--home-ink)]">kreator</span>
         <span className="text-[var(--home-ink-muted)]">2 mnt</span>
       </div>
       <p className="text-[var(--home-ink)]">Balas MAU untuk dapat tautannya.</p>
-      <div className="flex items-center justify-between gap-2 rounded-md border border-[var(--home-border)] px-2 py-1.5">
+      <motion.div
+        initial={false}
+        animate={armed ? { opacity: 0, y: 6 } : { opacity: 1, y: 0 }}
+        transition={onceRevealTransition(state, 0.15)}
+        className="flex items-center justify-between gap-2 rounded-md border border-[var(--home-border)] px-2 py-1.5"
+      >
         <span className="truncate text-[var(--home-ink)]">{name}</span>
         {price ? <span className="shrink-0 tabular-nums text-[var(--home-ink-muted)]">{price}</span> : null}
-      </div>
+      </motion.div>
       <div className="flex gap-3 text-[var(--home-ink-muted)]">
         <span className="inline-flex items-center gap-1">
-          <Heart className="size-3" /> 24
+          <motion.span
+            initial={false}
+            animate={{ scale: state === "played" && liked ? [1, 1.22, 1] : 1 }}
+            transition={state === "played" ? { duration: 0.34, ease: "easeOut" } : { duration: 0 }}
+            className="inline-flex"
+          >
+            <Heart className="size-3" />
+          </motion.span>
+          <span className="tabular-nums">{liked ? 24 : 23}</span>
         </span>
         <span className="inline-flex items-center gap-1">
           <MessageCircle className="size-3" /> 9
@@ -59,42 +94,95 @@ function TerasCrop({ name, price }: { name: string; price: string | null }) {
   );
 }
 
+const ESCROW_STEP_GAP = 0.3;
+
 function EscrowCrop() {
   const steps = ["Dana ditahan", "Hasil dikirim", "Dana cair ke seller"];
+  const { ref, state } = useOnceReveal<HTMLOListElement>(0.6);
+  const armed = state === "armed";
+
   return (
-    <ol className="space-y-2 p-3 text-[11px]">
-      {steps.map((step, i) => (
-        <li key={step} className="flex items-center gap-2">
-          <span
-            className={
-              i < 2
-                ? "grid size-4 place-items-center rounded-full bg-[var(--home-accent)] text-[var(--home-accent-ink)]"
-                : "grid size-4 place-items-center rounded-full border border-[var(--home-border-strong)]"
-            }
+    <ol ref={ref} className="space-y-2 p-3 text-[11px]">
+      {steps.map((step, i) => {
+        const done = i < 2;
+        const delay = i * ESCROW_STEP_GAP;
+        return (
+          <motion.li
+            key={step}
+            initial={false}
+            animate={armed ? { opacity: 0, y: 4 } : { opacity: 1, y: 0 }}
+            transition={onceRevealTransition(state, delay, 0.28)}
+            className="flex items-center gap-2"
           >
-            {i < 2 ? <Check className="size-2.5" strokeWidth={3} /> : null}
-          </span>
-          <span className={i < 2 ? "text-[var(--home-ink)]" : "text-[var(--home-ink-muted)]"}>
-            {step}
-          </span>
-        </li>
-      ))}
+            <motion.span
+              initial={false}
+              animate={{ scale: armed && done ? 0.6 : 1 }}
+              transition={onceRevealTransition(state, delay + 0.05, 0.26)}
+              className={
+                done
+                  ? "grid size-4 place-items-center rounded-full bg-[var(--home-accent)] text-[var(--home-accent-ink)]"
+                  : "grid size-4 place-items-center rounded-full border border-[var(--home-border-strong)]"
+              }
+            >
+              {done ? (
+                <svg viewBox="0 0 24 24" fill="none" className="size-2.5" aria-hidden="true">
+                  <motion.path
+                    d="M5 12.5l4.5 4.5L19 7.5"
+                    stroke="currentColor"
+                    strokeWidth={3}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    initial={false}
+                    animate={{ pathLength: armed ? 0 : 1 }}
+                    transition={onceRevealTransition(state, delay + 0.14, 0.3)}
+                  />
+                </svg>
+              ) : null}
+            </motion.span>
+            <span className={done ? "text-[var(--home-ink)]" : "text-[var(--home-ink-muted)]"}>
+              {step}
+            </span>
+          </motion.li>
+        );
+      })}
     </ol>
   );
 }
 
 function ChatCrop() {
+  const { ref, state } = useOnceReveal<HTMLDivElement>(0.6);
+  const armed = state === "armed";
+  const bubbleHidden = { opacity: 0, y: 6, scale: 0.97 };
+  const bubbleShown = { opacity: 1, y: 0, scale: 1 };
+
   return (
-    <div className="flex flex-col gap-1.5 p-3 text-[11px] leading-snug">
-      <span className="max-w-[85%] self-start rounded-lg rounded-tl-sm bg-[var(--home-surface-muted)] px-2.5 py-1.5 text-[var(--home-ink)]">
+    <div ref={ref} className="flex flex-col gap-1.5 p-3 text-[11px] leading-snug">
+      <motion.span
+        initial={false}
+        animate={armed ? bubbleHidden : bubbleShown}
+        transition={onceRevealTransition(state, 0)}
+        style={{ transformOrigin: "left bottom" }}
+        className="max-w-[85%] self-start rounded-lg rounded-tl-sm bg-[var(--home-surface-muted)] px-2.5 py-1.5 text-[var(--home-ink)]"
+      >
         Bisa bayar pakai Saldo?
-      </span>
-      <span className="max-w-[85%] self-end rounded-lg rounded-tr-sm bg-[var(--home-ink)] px-2.5 py-1.5 text-[var(--home-bg)]">
+      </motion.span>
+      <motion.span
+        initial={false}
+        animate={armed ? bubbleHidden : bubbleShown}
+        transition={onceRevealTransition(state, 0.55)}
+        style={{ transformOrigin: "right bottom" }}
+        className="max-w-[85%] self-end rounded-lg rounded-tr-sm bg-[var(--home-ink)] px-2.5 py-1.5 text-[var(--home-bg)]"
+      >
         Bisa, langsung terpotong.
-      </span>
-      <span className="inline-flex items-center gap-1 self-end text-[10px] text-[var(--home-ink-muted)]">
+      </motion.span>
+      <motion.span
+        initial={false}
+        animate={{ opacity: armed ? 0 : 1 }}
+        transition={onceRevealTransition(state, 1.0, 0.24)}
+        className="inline-flex items-center gap-1 self-end text-[10px] text-[var(--home-ink-muted)]"
+      >
         Dibaca <CheckCheck className="size-3" />
-      </span>
+      </motion.span>
     </div>
   );
 }

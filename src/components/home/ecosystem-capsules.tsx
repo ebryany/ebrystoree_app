@@ -1,4 +1,5 @@
 import type { HomeEcosystemStats } from "@/lib/catalog.functions";
+import { SlidingNumber } from "@/components/home/motion-primitives";
 
 /**
  * Pita angka besar dari katalog nyata (getHomeEcosystemStats), dipisah garis tipis vertikal.
@@ -9,20 +10,21 @@ export function EcosystemCapsules({ stats = null }: { stats?: HomeEcosystemStats
   const activeStoreCount = stats?.activeStoreCount ?? 0;
   const publicThreadCount = stats?.publicThreadCount ?? 0;
 
-  const metrics = [
+  // Angka nyata bergulir sekali saat terlihat (SlidingNumber); teks mekanisme tetap diam.
+  const metrics: Array<{ key: string; value: number | string; label: string }> = [
     {
       key: "catalog",
-      value: productCount > 0 ? productCount.toLocaleString("id-ID") : "Instan",
+      value: productCount > 0 ? productCount : "Instan",
       label: productCount > 0 ? "produk & jasa aktif" : "file terbuka setelah bayar",
     },
     {
       key: "stores",
-      value: activeStoreCount > 0 ? activeStoreCount.toLocaleString("id-ID") : "Escrow",
+      value: activeStoreCount > 0 ? activeStoreCount : "Escrow",
       label: activeStoreCount > 0 ? "toko terverifikasi" : "dana jasa ditahan sampai selesai",
     },
     {
       key: "threads",
-      value: publicThreadCount > 0 ? publicThreadCount.toLocaleString("id-ID") : "QRIS",
+      value: publicThreadCount > 0 ? publicThreadCount : "QRIS",
       label: publicThreadCount > 0 ? "utas publik di Teras" : "dan Saldo Ebrystore",
     },
     {
@@ -51,7 +53,7 @@ export function EcosystemCapsules({ stats = null }: { stats?: HomeEcosystemStats
             >
               <dt className="mt-2 text-sm text-[var(--home-ink-muted)]">{item.label}</dt>
               <dd className="hp-display text-[clamp(2.4rem,1.6rem+2.6vw,3.75rem)] tabular-nums">
-                {item.value}
+                {typeof item.value === "number" ? <SlidingNumber value={item.value} /> : item.value}
               </dd>
             </div>
           ))}
