@@ -1639,9 +1639,24 @@ export function NataInvoiceView({
                             : order.target_user_id}
                         </div>
                         {order.target_nickname ? (
-                          <div className="mt-0.5 truncate text-xs font-medium text-[var(--nata-muted)]">
-                            Nama akun: {order.target_nickname}
-                          </div>
+                          /e-?money|e-?wallet/i.test(order.category) ? (
+                            <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-[var(--nata-muted)]">
+                              <Check
+                                className="h-3.5 w-3.5 shrink-0 text-[var(--nata-good-ink)]"
+                                aria-hidden="true"
+                              />
+                              <span className="truncate">
+                                Pemilik {order.brand || "akun"}:{" "}
+                                <strong className="font-bold text-[var(--nata-text)]">
+                                  {order.target_nickname}
+                                </strong>
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="mt-0.5 truncate text-xs font-medium text-[var(--nata-muted)]">
+                              Nama akun: {order.target_nickname}
+                            </div>
+                          )
                         ) : null}
                       </div>
                       <button

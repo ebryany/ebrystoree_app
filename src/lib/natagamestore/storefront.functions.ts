@@ -622,6 +622,92 @@ export const inquireNataPlnTarget = createServerFn({ method: "POST" })
     }
   });
 
+/** Cek nama pemilik akun E-Wallet (DANA, GoPay) sebelum bayar, berdasarkan brand produk game terkait. */
+export const inquireNataEwalletOwner = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        gameSlug: z.string().trim().min(1).max(80).regex(/^[a-z0-9-]+$/),
+        customerNo: z
+          .string()
+          .trim()
+          .regex(/^0?8[0-9]{8,13}$/, "Nomor e-wallet harus diawali 08 dan 10 sampai 14 digit."),
+      })
+      .strict()
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const [
+      { supabaseAdmin },
+      { checkNataRateLimit, getNataClientIp },
+      { loadNataResolvedCatalog, matchSkusForGame },
+      { resolveNataEwalletOwnerName, isNataEwalletOwnerCheckSupported },
+    ] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("./auth.server"),
+      import("./digiflazz.server"),
+      import("./ewallet-owner.server"),
+    ]);
+
+    const sb = supabaseAdmin as any;
+    const { data: gameRow } = await sb
+      .from("nata_games")
+      .select("*")
+      .eq("slug", data.gameSlug)
+      .eq("is_active", true)
+      .maybeSingle();
+    if (!gameRow) {
+      return { ok: false as const, unsupported: true as const, error: "Layanan tidak ditemukan." };
+    }
+    const game = mapGameRow(gameRow);
+    if (game.category !== "ewallet") {
+      return { ok: false as const, unsupported: true as const, error: "Cek nama hanya untuk E-Wallet." };
+    }
+
+    const catalog = await loadNataResolvedCatalog();
+    const brandName = matchSkusForGame(game, catalog.items)[0]?.brand ?? "";
+    if (!brandName || !(await isNataEwalletOwnerCheckSupported(brandName))) {
+      return {
+        ok: false as const,
+        unsupported: true as const,
+        error: "Cek nama pemilik belum tersedia untuk e-wallet ini.",
+      };
+    }
+
+    const ip = getNataClientIp() ?? "anon";
+    const [perMinute, perDay, globalHour] = await Promise.all([
+      checkNataRateLimit("ewallet.owner.inquiry", ip, 6, 60),
+      checkNataRateLimit("ewallet.owner.inquiry.day", ip, 40, 86_400),
+      checkNataRateLimit("ewallet.owner.inquiry.global", "all", 600, 3600),
+    ]);
+    if (!perMinute || !perDay || !globalHour) {
+      return { ok: false as const, error: "Terlalu banyak cek nama. Tunggu sebentar lalu coba lagi." };
+    }
+
+    const result = await resolveNataEwalletOwnerName(brandName, data.customerNo);
+    if (result.status === "found") {
+      return { ok: true as const, name: result.name, brand: brandName };
+    }
+    if (result.status === "not_found") {
+      return {
+        ok: false as const,
+        notFound: true as const,
+        error: `Nomor ini belum terdaftar sebagai akun ${brandName}. Periksa kembali nomornya.`,
+      };
+    }
+    if (result.status === "unsupported") {
+      return {
+        ok: false as const,
+        unsupported: true as const,
+        error: "Cek nama pemilik belum tersedia untuk e-wallet ini.",
+      };
+    }
+    return {
+      ok: false as const,
+      error: "Nama pemilik belum bisa dicek saat ini. Anda tetap bisa lanjut bila nomor sudah benar.",
+    };
+  });
+
 const createGuestOrderSchema = z
   .object({
     gameSlug: z.string().trim().min(1).max(80).regex(/^[a-z0-9-]+$/),
@@ -1007,6 +1093,12 @@ export const createNataGuestOrder = createServerFn({ method: "POST" })
     }
 
     const now = new Date();
+    // Nama pemilik e-wallet hanya dari cache cek nama server (abaikan nickname kiriman browser untuk E-Wallet)
+    let resolvedNickname: string | null = data.nickname?.trim() || null;
+    if (game.category === "ewallet") {
+      const { peekNataEwalletOwnerName } = await import("./ewallet-owner.server");
+      resolvedNickname = peekNataEwalletOwnerName(sku.brand, target.userId);
+    }
     const invoiceNumber = `NATA-${String(now.getUTCFullYear()).slice(-2)}${String(now.getUTCMonth() + 1).padStart(2, "0")}${String(now.getUTCDate()).padStart(2, "0")}-${randomBytes(3).toString("hex").toUpperCase()}`;
     const guestToken = randomBytes(32).toString("base64url");
     const accessTokenHash = sha256Hex(guestToken);
@@ -1029,7 +1121,7 @@ export const createNataGuestOrder = createServerFn({ method: "POST" })
       target_user_id: target.userId,
       target_zone_id: target.zoneId,
       target_combined: target.combined,
-      target_nickname: data.nickname?.trim() || null,
+      target_nickname: resolvedNickname,
       base_price_idr: basePriceIdr,
       discount_idr: discountIdr,
       voucher_code: appliedVoucher,
@@ -1273,6 +1365,60 @@ export const getNataGuestInvoice = createServerFn({ method: "POST" })
       await pollNataPendingDigiflazzOrder(String(currentRow.id));
       const { data: refreshed } = await sb.from("nata_orders").select("*").eq("id", currentRow.id).maybeSingle();
       if (refreshed) currentRow = refreshed;
+    }
+
+    // Lazy cek nama pemilik E-Wallet (DANA/GoPay) sekali per pesanan bila belum tersimpan
+    const createdAtMs = Date.parse(String(currentRow.created_at ?? ""));
+    if (
+      !String(currentRow.target_nickname ?? "").trim() &&
+      /e-?money|e-?wallet/i.test(String(currentRow.category ?? "")) &&
+      (currentRow.payment_status === "waiting_payment" || currentRow.payment_status === "paid") &&
+      Number.isFinite(createdAtMs) &&
+      Date.now() - createdAtMs < 24 * 3600_000
+    ) {
+      try {
+        const { isNataEwalletOwnerCheckSupported, peekNataEwalletOwnerName, resolveNataEwalletOwnerName } =
+          await import("./ewallet-owner.server");
+        const orderBrand = String(currentRow.brand ?? "");
+        const orderTarget = String(currentRow.target_user_id ?? "");
+        const persistOwnerName = async (name: string) => {
+          await sb
+            .from("nata_orders")
+            .update({ target_nickname: name, updated_at: new Date().toISOString() })
+            .eq("id", currentRow.id)
+            .is("target_nickname", null);
+        };
+
+        let ownerName = peekNataEwalletOwnerName(orderBrand, orderTarget);
+        if (!ownerName && (await isNataEwalletOwnerCheckSupported(orderBrand))) {
+          const [perOrder, globalHour] = await Promise.all([
+            checkNataRateLimit("ewallet.owner.order", String(currentRow.id), 2, 3600),
+            checkNataRateLimit("ewallet.owner.inquiry.global", "all", 600, 3600),
+          ]);
+          if (perOrder && globalHour) {
+            const lookup = resolveNataEwalletOwnerName(orderBrand, orderTarget).then(async (res) => {
+              if (res.status === "found") {
+                await persistOwnerName(res.name).catch(() => undefined);
+                return res.name;
+              }
+              return null;
+            });
+            // Batasi waktu tunggu invoice; bila belum selesai, hasil tetap tersimpan untuk polling berikutnya
+            ownerName = await Promise.race([
+              lookup,
+              new Promise<null>((resolve) => setTimeout(() => resolve(null), 3500)),
+            ]);
+          }
+        } else if (ownerName) {
+          await persistOwnerName(ownerName);
+        }
+
+        if (ownerName) {
+          currentRow = { ...currentRow, target_nickname: ownerName };
+        }
+      } catch {
+        // Cek nama pemilik bersifat opsional; jangan ganggu tampilan invoice
+      }
     }
 
     const brand = await loadNataBrandSettingsServer();

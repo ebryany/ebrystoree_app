@@ -1,5 +1,16 @@
 # Catatan pembaruan EBRYSTORE
 
+### 27 Desember 2026 | NataGamestore Cek Nama Pemilik E-Wallet (DANA/GoPay) di Top-Up & Invoice (`ebrystore-20261227-07`)
+
+- **Cek nama pemilik lewat SKU inquiry Digiflazz ([ewallet-owner.server.ts](src/lib/natagamestore/ewallet-owner.server.ts), [storefront.functions.ts](src/lib/natagamestore/storefront.functions.ts))**:
+  - Memakai SKU resmi Digiflazz `Cek Nama Pengguna <Brand>` (dipilih dinamis dari `nata_dedicated_catalog_cache`, hanya SKU aktif dengan modal maks Rp100) untuk mengambil nama pemilik nomor DANA/GoPay. SN top-up DANA biasa hanya berisi nomor referensi, jadi nama tidak bisa diambil dari transaksi utama.
+  - Server function baru `inquireNataEwalletOwner` (khusus game kategori `ewallet`, brand dari katalog server, rate limit fail-closed 6/menit + 40/hari per IP + 600/jam global), cache hasil per nomor (sukses 6 jam, tidak terdaftar 30 menit, gagal 2 menit) dan penggabungan request paralel agar biaya supplier tidak berulang.
+  - `createNataGuestOrder` mengambil nama pemilik e-wallet dari cache server (nickname kiriman browser diabaikan untuk E-Wallet), dan `getNataGuestInvoice` melakukan cek nama sekali per pesanan (maks 2x/jam per order, tunggu maks 3,5 detik) lalu menyimpannya ke `nata_orders.target_nickname`.
+- **UI Top-Up & Invoice ([nata-topup-view.tsx](src/components/natagamestore/nata-topup-view.tsx), [nata-invoice-view.tsx](src/components/natagamestore/nata-invoice-view.tsx))**:
+  - Tombol `Cek Nama` + cek otomatis saat kolom nomor ditinggalkan untuk game E-Wallet, menampilkan `Pemilik DANA: NAMA` (disembunyikan otomatis untuk e-wallet yang belum didukung Digiflazz).
+  - Invoice menampilkan `Pemilik <Brand>: NAMA` dengan ikon centang di bawah Nomor / ID Tujuan.
+- **Verifikasi & Status Rilis**: ESLint 4 file terdampak `0` error; build Nitro `node-server` dari detached worktree `HEAD`, push ke `origin/main`, deploy VPS rilis `ebrystore-20261227-07`.
+
 ### 27 Desember 2026 | Hardening Keamanan Teras Lintas-Stack (Web, Mobile API, UI/UX & SQL Wave 2)
 
 - **Web Backend Teras, Governance, Media Proxy & Cron Cleanup ([social-governance.server.ts](src/lib/social-governance.server.ts), [social-stories.shared.ts](src/lib/social-stories.shared.ts), [social-stories.functions.ts](src/lib/social-stories.functions.ts), [social-threads.functions.ts](src/lib/social-threads.functions.ts), [social-admin.functions.ts](src/lib/social-admin.functions.ts), [social.functions.ts](src/lib/social.functions.ts), [rate-limit.server.ts](src/lib/rate-limit.server.ts), [social-story-cleanup.ts](src/routes/api/public/jobs/social-story-cleanup.ts), [social-story.$.tsx](src/routes/api/public/social-story.$.tsx), [social-reel.$.tsx](src/routes/api/public/social-reel.$.tsx))**:

@@ -22,6 +22,7 @@ import {
 import {
   createNataGuestOrder,
   getNataGameDetail,
+  inquireNataEwalletOwner,
   inquireNataPlnTarget,
   previewNataVoucher,
 } from "@/lib/natagamestore/storefront.functions";
@@ -161,6 +162,13 @@ function NataTopupCheckoutBody({
   const [plnInfo, setPlnInfo] = useState<{ name: string; power: string } | null>(null);
   const [plnError, setPlnError] = useState<string | null>(null);
   const [checkingPln, setCheckingPln] = useState(false);
+
+  // Cek nama pemilik akun E-Wallet (DANA / GoPay) sebelum bayar
+  const [ewalletOwner, setEwalletOwner] = useState<{ name: string; brand: string; number: string } | null>(null);
+  const [ewalletOwnerError, setEwalletOwnerError] = useState<string | null>(null);
+  const [checkingEwalletOwner, setCheckingEwalletOwner] = useState(false);
+  const [ewalletOwnerUnsupported, setEwalletOwnerUnsupported] = useState(false);
+  const lastEwalletCheckRef = useRef<string>("");
 
   const [guideOpen, setGuideOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -505,6 +513,40 @@ function NataTopupCheckoutBody({
     }
   };
 
+  const handleCheckEwalletOwner = async (opts?: { silent?: boolean }) => {
+    if (!game || game.category !== "ewallet" || ewalletOwnerUnsupported) return;
+    const clean = userId.replace(/[^0-9]/g, "");
+    if (!/^0?8[0-9]{8,13}$/.test(clean)) {
+      if (!opts?.silent) {
+        const msg = "Nomor e-wallet harus diawali 08 dan 10 sampai 14 digit.";
+        setEwalletOwnerError(msg);
+        setLiveAnnouncement(msg);
+      }
+      return;
+    }
+    if (opts?.silent && lastEwalletCheckRef.current === clean) return;
+    lastEwalletCheckRef.current = clean;
+    setCheckingEwalletOwner(true);
+    setEwalletOwnerError(null);
+    setEwalletOwner(null);
+    try {
+      const res = await inquireNataEwalletOwner({ data: { gameSlug: game.slug, customerNo: clean } });
+      if (res.ok) {
+        setEwalletOwner({ name: res.name, brand: res.brand, number: clean });
+        setLiveAnnouncement(`Nomor ${res.brand} atas nama ${res.name}.`);
+      } else if ("unsupported" in res && res.unsupported) {
+        setEwalletOwnerUnsupported(true);
+      } else {
+        setEwalletOwnerError(res.error);
+        setLiveAnnouncement(res.error);
+      }
+    } catch {
+      setEwalletOwnerError("Nama pemilik belum bisa dicek saat ini. Anda tetap bisa lanjut bila nomor sudah benar.");
+    } finally {
+      setCheckingEwalletOwner(false);
+    }
+  };
+
   const handleApplyVoucher = async () => {
     const code = voucherInput.trim().toUpperCase();
     if (code.length < 3) {
@@ -621,7 +663,7 @@ function NataTopupCheckoutBody({
           buyerSkuCode: selectedSku.buyer_sku_code,
           userId: targetCheck.userId,
           zoneId: targetCheck.zoneId,
-          nickname: plnInfo?.name ?? "",
+          nickname: plnInfo?.name ?? ewalletOwner?.name ?? "",
           whatsapp: whatsapp.trim(),
           email: cleanEmail,
           voucherCode: appliedVoucher?.code ?? "",
@@ -1014,13 +1056,22 @@ function NataTopupCheckoutBody({
                           setUserId(e.target.value);
                           setPlnInfo(null);
                           setPlnError(null);
+                          setEwalletOwner(null);
+                          setEwalletOwnerError(null);
                           if (submitError) setSubmitError(null);
                         }}
-                        onBlur={() => setTouched((prev) => ({ ...prev, uid: true }))}
+                        onBlur={() => {
+                          setTouched((prev) => ({ ...prev, uid: true }));
+                          if (game.category === "ewallet") void handleCheckEwalletOwner({ silent: true });
+                        }}
                         onKeyDown={(e) => {
                           if (e.key === "Enter" && game.input_mode === "pln_meter") {
                             e.preventDefault();
                             void handleCheckPln();
+                          }
+                          if (e.key === "Enter" && game.category === "ewallet" && !ewalletOwnerUnsupported) {
+                            e.preventDefault();
+                            void handleCheckEwalletOwner();
                           }
                         }}
                         placeholder={game.user_id_placeholder || "Masukkan ID tujuan"}
@@ -1036,6 +1087,20 @@ function NataTopupCheckoutBody({
                           className="nata-btn-secondary min-h-11 shrink-0"
                         >
                           {checkingPln ? <Loader2 className="h-4 w-4 animate-spin" /> : "Cek ID"}
+                        </button>
+                      ) : null}
+                      {game.category === "ewallet" && !ewalletOwnerUnsupported ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleCheckEwalletOwner()}
+                          disabled={checkingEwalletOwner}
+                          className="nata-btn-secondary min-h-11 shrink-0"
+                        >
+                          {checkingEwalletOwner ? (
+                            <Loader2 className="h-4 w-4 animate-spin" aria-label="Mengecek nama pemilik" />
+                          ) : (
+                            "Cek Nama"
+                          )}
                         </button>
                       ) : null}
                     </div>
@@ -1147,6 +1212,21 @@ function NataTopupCheckoutBody({
                 {plnError ? (
                   <p role="alert" className="mt-2 text-xs font-medium text-[var(--nata-warn-ink)]">
                     {plnError}
+                  </p>
+                ) : null}
+
+                {ewalletOwner ? (
+                  <div className="mt-2.5 inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-[var(--nata-good-border)] bg-[var(--nata-good-bg)] px-3 py-1.5 text-xs text-[var(--nata-good-ink)]">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      Pemilik {ewalletOwner.brand}: <strong>{ewalletOwner.name}</strong>
+                    </span>
+                  </div>
+                ) : null}
+
+                {ewalletOwnerError ? (
+                  <p role="alert" className="mt-2 text-xs font-medium text-[var(--nata-warn-ink)]">
+                    {ewalletOwnerError}
                   </p>
                 ) : null}
               </section>
