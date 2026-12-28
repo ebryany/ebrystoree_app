@@ -229,6 +229,16 @@ export function NataAdminOrdersView() {
       return;
     }
     if (action === "refund_to_member_balance") {
+      if (!selectedOrder.member_id) {
+        setPendingConfirm({
+          action,
+          title: "Buka klaim refund tamu?",
+          description: "Pastikan dana belum dikembalikan di luar sistem. Setelah klaim dibuka, pesanan tidak bisa dikirim ulang. Saldo masuk setelah verifikasi WhatsApp.",
+          confirmLabel: "Buka klaim di invoice",
+          danger: true,
+        });
+        return;
+      }
       setPendingConfirm({
         action,
         title: `Refund ${formatIdr(selectedOrder.payable_amount_idr)} ke Saldo Member?`,
@@ -523,6 +533,9 @@ export function NataAdminOrdersView() {
               <div className="flex flex-wrap items-center gap-2">
                 <NataAdminStatusBadge value={selectedOrder.payment_status} />
                 <NataAdminStatusBadge value={selectedOrder.fulfillment_status} />
+                {selectedOrder.wallet_refund_state === "claimable" && (
+                  <NataAdminStatusBadge label="Menunggu klaim WhatsApp" tone="neutral" />
+                )}
                 {selectedOrder.member_id ? (
                   <NataAdminStatusBadge label="Member Terdaftar" tone="good" />
                 ) : (
@@ -670,16 +683,16 @@ export function NataAdminOrdersView() {
                   <CheckCircle2 className="h-3.5 w-3.5 na-ink-good" aria-hidden />
                   Tandai Sukses Manual
                 </button>
-                {selectedOrder.member_id &&
+                {(selectedOrder.member_id || selectedOrder.payment_provider === "nata_shopeepay_qris") &&
                 selectedOrder.payment_status === "paid" &&
-                selectedOrder.fulfillment_status !== "refunded" ? (
+                !selectedOrder.wallet_refund_state && selectedOrder.fulfillment_status === "failed" ? (
                   <button
                     type="button"
                     disabled={Boolean(busyAction)}
                     onClick={() => requestAction("refund_to_member_balance")}
                     className="nata-btn-danger !text-xs"
                   >
-                    Refund ke Saldo Member
+                    {selectedOrder.member_id ? "Refund ke Saldo Member" : "Buka klaim refund tamu"}
                   </button>
                 ) : null}
                 <button

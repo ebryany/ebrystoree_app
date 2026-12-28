@@ -401,6 +401,7 @@ export const listNataAdminOrders = createServerFn({ method: "POST" })
         id: String(o.id),
         invoice_number: String(o.invoice_number),
         member_id: o.member_id ? String(o.member_id) : null,
+        wallet_refund_state: o.wallet_refund_state ?? null,
         game_slug: String(o.game_slug),
         game_name: String(o.game_name),
         buyer_sku_code: String(o.buyer_sku_code),
@@ -487,6 +488,7 @@ export const adminActionNataOrder = createServerFn({ method: "POST" })
         id: String(latest.id),
         invoice_number: String(latest.invoice_number),
         member_id: latest.member_id ? String(latest.member_id) : null,
+        wallet_refund_state: latest.wallet_refund_state ?? null,
         game_slug: String(latest.game_slug),
         game_name: String(latest.game_name),
         buyer_sku_code: String(latest.buyer_sku_code),
@@ -601,10 +603,14 @@ export const adminActionNataOrder = createServerFn({ method: "POST" })
         }
       }
 
-      await sb
+      const { data: queued } = await sb
         .from("nata_orders")
         .update({ fulfillment_status: "queued", digiflazz_ref_id: null, updated_at: new Date().toISOString() })
-        .eq("id", ord.id);
+        .eq("id", ord.id)
+        .eq("fulfillment_status", ord.fulfillment_status)
+        .select("id")
+        .maybeSingle();
+      if (!queued) return { ok: false as const, error: "Status berubah atau dana sudah dicadangkan untuk refund. Periksa invoice." };
       const disp = await dfz.dispatchNataOrderToDigiflazz(String(ord.id));
       await auth.writeNataAuditLog({
         admin,
@@ -639,7 +645,7 @@ export const adminActionNataOrder = createServerFn({ method: "POST" })
         return { ok: false as const, error: "Hanya Owner yang dapat menandai sukses manual." };
       }
       const sn = data.manualSn?.trim() || ord.provider_sn || `MANUAL-${Date.now()}`;
-      await sb
+      const { data: marked } = await sb
         .from("nata_orders")
         .update({
           payment_status: "paid",
@@ -650,7 +656,10 @@ export const adminActionNataOrder = createServerFn({ method: "POST" })
           admin_note: data.note?.trim() || ord.admin_note,
           updated_at: new Date().toISOString(),
         })
-        .eq("id", ord.id);
+        .eq("id", ord.id)
+        .eq("fulfillment_status", ord.fulfillment_status)
+        .select("id").maybeSingle();
+      if (!marked) return { ok: false as const, error: "Status berubah atau refund telah diproses. Muat ulang pesanan." };
       await auth.writeNataAuditLog({
         admin,
         action: "nata.order.mark_succeeded_manual",
@@ -672,10 +681,18 @@ export const adminActionNataOrder = createServerFn({ method: "POST" })
       if (ord.payment_status !== "paid") {
         return { ok: false as const, error: "Hanya pesanan berstatus lunas yang dapat di-refund ke saldo." };
       }
-      if (!["failed", "review", "queued"].includes(String(ord.fulfillment_status))) {
-        return { ok: false as const, error: "Pesanan yang sudah terkirim atau sudah di-refund tidak bisa di-refund ulang." };
+      if (ord.fulfillment_status !== "failed") {
+        return { ok: false as const, error: "Refund saldo hanya tersedia untuk pengiriman gagal final." };
       }
       if (!ord.member_id) {
+        if (ord.payment_provider === "nata_shopeepay_qris") {
+          const { data: state } = await sb.rpc("nata_recheck_failed_qris", { p_order: ord.id });
+          if (state !== "claimable") return { ok: false as const, error: "Klaim sudah aktif atau pembayaran perlu ditinjau." };
+          await auth.writeNataAuditLog({
+            admin, action: "nata.order.enable_guest_claim", entityType: "nata_orders", entityId: String(ord.id),
+          });
+          return { ok: true as const, message: "Klaim tamu aktif di invoice. Saldo belum dikreditkan.", order: await readUpdatedOrder() };
+        }
         return {
           ok: false as const,
           error: "Pesanan ini transaksi Guest (tidak terhubung ke akun Member). Gunakan Refund Manual atau Pusat Refund.",
@@ -683,39 +700,25 @@ export const adminActionNataOrder = createServerFn({ method: "POST" })
       }
       const refundAmount = Math.max(0, Math.round(Number(ord.payable_amount_idr ?? 0)));
       const reasonText = data.note?.trim() || `Refund pesanan gagal ${ord.invoice_number}`;
-      const { data: rpcRes, error: rpcErr } = await sb.rpc("nata_admin_adjust_member_balance", {
-        _member_id: ord.member_id,
-        _delta_idr: refundAmount,
-        _reason: reasonText.slice(0, 240),
-        _admin_id: admin.id,
-        _idempotency_key: `nata_ord_ref_${ord.id}`,
-      });
-      if (rpcErr || !rpcRes?.ok) {
-        return { ok: false as const, error: "Gagal mengkreditkan saldo member secara atomik." };
+      const qris = ord.payment_provider === "nata_shopeepay_qris";
+      const { data: rpcRes, error: rpcErr } = qris
+        ? await sb.rpc("nata_recheck_failed_qris", { p_order: ord.id })
+        : await sb.rpc("nata_refund_order_to_member_balance", { _order_id: ord.id, _reason: reasonText });
+      if (rpcErr || (qris ? rpcRes !== "credited" : !rpcRes?.ok || rpcRes.already_refunded)) {
+        return { ok: false as const, error: "Refund tidak tersedia. Periksa pembayaran, mutasi dan riwayat refund." };
       }
-      await sb
-        .from("nata_orders")
-        .update({
-          fulfillment_status: "refunded",
-          profit_idr: 0,
-          admin_note: reasonText,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", ord.id);
       await auth.writeNataAuditLog({
         admin,
         action: "nata.order.refund_to_member_balance",
         entityType: "nata_orders",
         entityId: String(ord.id),
-        afterData: { memberId: ord.member_id, refundAmount, balanceAfter: rpcRes.balance_after_idr, reused: Boolean(rpcRes.reused) },
+        afterData: { memberId: ord.member_id, refundAmount, reason: reasonText, paymentProvider: ord.payment_provider },
       });
       const { dispatchNataOrderEventNotifications } = await import("./whatsapp.server");
       void dispatchNataOrderEventNotifications({ eventKey: "refund_completed", order: ord });
       return {
         ok: true as const,
-        message: rpcRes.reused
-          ? "Refund ke saldo member untuk pesanan ini sudah pernah diproses sebelumnya."
-          : `Dana Rp${refundAmount.toLocaleString("id-ID")} berhasil dikembalikan ke Saldo Member.`,
+        message: `Dana Rp${refundAmount.toLocaleString("id-ID")} berhasil dikembalikan ke Saldo Member.`,
         order: await readUpdatedOrder(),
       };
     }

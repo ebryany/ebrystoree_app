@@ -758,7 +758,7 @@ export async function dispatchNataOrderToDigiflazz(orderId: string): Promise<{
             ? "failed"
             : "review";
 
-    await sb()
+    const { data: saved, error: saveError } = await sb()
       .from("nata_orders")
       .update({
         fulfillment_status: nextFulfillment,
@@ -771,7 +771,13 @@ export async function dispatchNataOrderToDigiflazz(orderId: string): Promise<{
         ...(nextFulfillment === "succeeded" ? { completed_at: new Date().toISOString() } : {}),
         updated_at: new Date().toISOString(),
       })
-      .eq("id", orderId);
+      .eq("id", orderId)
+      .eq("digiflazz_ref_id", refId)
+      .in("fulfillment_status", ["dispatching", "pending", "review"])
+      .select("fulfillment_status")
+      .maybeSingle();
+    if (saveError) throw new Error("NATA_DISPATCH_SAVE_FAILED");
+    if (!saved) return { ok: false, status: "STALE_DISPATCH" };
 
     // Catat log respons Digiflazz (best-effort) + aktifkan auto-quarantine SKU jika terdeteksi gangguan
     try {
@@ -792,8 +798,8 @@ export async function dispatchNataOrderToDigiflazz(orderId: string): Promise<{
     }
 
     // Auto-refund penuh ke Saldo Member secara atomik & idempoten bila transaksi provider gagal permanen
-    let finalFulfillment = nextFulfillment;
-    if (nextFulfillment === "failed") {
+    let finalFulfillment = String(saved.fulfillment_status);
+    if (finalFulfillment === "failed") {
       try {
         const { data: refRes } = await sb().rpc("nata_refund_order_to_member_balance", {
           _order_id: orderId,
@@ -839,7 +845,9 @@ export async function dispatchNataOrderToDigiflazz(orderId: string): Promise<{
         provider_message: "Menunggu konfirmasi server penyedia. Status diperbarui otomatis.",
         updated_at: new Date().toISOString(),
       })
-      .eq("id", orderId);
+      .eq("id", orderId)
+      .eq("digiflazz_ref_id", refId)
+      .eq("fulfillment_status", "dispatching");
     return { ok: false, status: "pending", message: "Menunggu konfirmasi server provider." };
   }
 }
@@ -902,7 +910,7 @@ export async function pollNataPendingDigiflazzOrder(
             ? "failed"
             : "review";
 
-    await sb()
+    const { data: saved } = await sb()
       .from("nata_orders")
       .update({
         fulfillment_status: nextFulfillment,
@@ -916,7 +924,11 @@ export async function pollNataPendingDigiflazzOrder(
         updated_at: new Date().toISOString(),
       })
       .eq("id", orderId)
-      .in("fulfillment_status", ["dispatching", "pending", "review"]);
+      .eq("digiflazz_ref_id", ord.digiflazz_ref_id)
+      .in("fulfillment_status", ["dispatching", "pending", "review"])
+      .select("fulfillment_status")
+      .maybeSingle();
+    if (!saved) return { checked: false };
 
     // Catat sinyal gangguan/pemulihan dari polling status agar SKU otomatis dikarantina atau pulih
     if (isDigiflazzSkuOutageSignal(res.rc, res.message) || nextFulfillment === "succeeded") {
@@ -937,8 +949,8 @@ export async function pollNataPendingDigiflazzOrder(
       clearNataCatalogCache();
     }
 
-    let finalStatus = nextFulfillment;
-    if (nextFulfillment === "failed") {
+    let finalStatus = String(saved.fulfillment_status);
+    if (finalStatus === "failed") {
       try {
         const { data: refRes } = await sb().rpc("nata_refund_order_to_member_balance", {
           _order_id: orderId,
@@ -1052,8 +1064,9 @@ export async function applyNataDigiflazzWebhookUpdate(tx: {
       updated_at: new Date().toISOString(),
     })
     .eq("id", ord.id)
+    .eq("digiflazz_ref_id", ord.digiflazz_ref_id)
     .in("fulfillment_status", ["queued", "dispatching", "pending", "review"])
-    .select("id")
+    .select("id, fulfillment_status")
     .maybeSingle();
 
   if (!updated) {
@@ -1078,8 +1091,8 @@ export async function applyNataDigiflazzWebhookUpdate(tx: {
     clearNataCatalogCache();
   }
 
-  let finalStatus = nextFulfillment;
-  if (nextFulfillment === "failed") {
+  let finalStatus = String(updated.fulfillment_status);
+  if (finalStatus === "failed") {
     try {
       const { data: refRes } = await sb().rpc("nata_refund_order_to_member_balance", {
         _order_id: ord.id,

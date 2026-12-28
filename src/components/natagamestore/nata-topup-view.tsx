@@ -1656,7 +1656,10 @@ function NataTopupCheckoutBody({
                     className={`nata-input nata-mono min-h-11 ${waInvalid ? "nata-invalid" : ""}`}
                   />
                   <p id="nata-wa-hint" className="mt-1 text-[11px] text-[var(--nata-muted)]">
-                    Digunakan untuk pelacakan status dan struk pesanan Anda.
+                    Gunakan nomor Anda sendiri untuk melacak pesanan dan menerima struk.
+                    {!isBalanceMethod && (member
+                      ? " Jika pengiriman gagal permanen, total pembayaran QRIS dikembalikan ke saldo akun ini."
+                      : " Jika pengiriman gagal permanen, klaim seluruh pembayaran QRIS ke saldo Nata melalui invoice. Gunakan akun dengan nomor ini dan verifikasi lewat WhatsApp.")}
                   </p>
                   <p id="nata-wa-error" className="nata-field-error">
                     Masukkan nomor WhatsApp valid diawali 08 (10-14 digit).

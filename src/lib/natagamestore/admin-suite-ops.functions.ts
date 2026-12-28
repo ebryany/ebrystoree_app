@@ -838,7 +838,7 @@ export const updateNataRefundStatus = createServerFn({ method: "POST" })
     const { data: refRow } = await sb.from("nata_refunds").select("id, order_id, status").eq("id", data.refundId).maybeSingle();
     if (!refRow) return { ok: false as const, error: "Data refund tidak ditemukan." };
 
-    await sb
+    const { data: changed } = await sb
       .from("nata_refunds")
       .update({
         status: data.status,
@@ -848,7 +848,10 @@ export const updateNataRefundStatus = createServerFn({ method: "POST" })
         resolved_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })
-      .eq("id", data.refundId);
+      .eq("id", data.refundId)
+      .eq("status", refRow.status)
+      .select("id").maybeSingle();
+    if (!changed) return { ok: false as const, error: "Status berubah atau refund telah selesai. Muat ulang daftar." };
 
     if (data.status === "completed") {
       await sb

@@ -32,6 +32,8 @@ import {
 } from "@/lib/natagamestore/types";
 import { NataGameAppIcon, NataItemCurrencyIcon } from "./nata-game-artwork";
 import { NataShell } from "./nata-shell";
+import { useQueryClient } from "@tanstack/react-query";
+import { NataRefundClaim } from "./nata-refund-claim";
 
 const INV_VERIFY_PREFIX = "nata.inv.v1.";
 const QR_POLL_INTERVAL_MS = 4_000;
@@ -245,6 +247,12 @@ export function NataInvoiceView({
   const [needsVerify, setNeedsVerify] = useState(false);
   const [brand, setBrand] = useState<NataBrandSettings | null>(null);
   const [order, setOrder] = useState<NataGuestOrderView | null>(null);
+  const cache = useQueryClient();
+  useEffect(() => {
+    if (order?.fulfillment_status !== "refunded") return;
+    void cache.invalidateQueries({ queryKey: ["nata-member-state"] });
+    void cache.invalidateQueries({ queryKey: ["nata-member-wallet"] });
+  }, [cache, order?.invoice_number, order?.fulfillment_status]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [polling, setPolling] = useState(false);
@@ -737,7 +745,8 @@ export function NataInvoiceView({
       { label: "Tagihan", state: "done" },
       { label: "Bayar QRIS", state: "done" },
       { label: "Kirim Item", state: "error" },
-      { label: "Selesai", state: "upcoming" },
+      { label: order.wallet_refund_state ? "Refund" : "Selesai",
+        state: order.wallet_refund_state === "credited" ? "done" : order.wallet_refund_state === "claimable" ? "active" : "upcoming" },
     ];
   }, [isCelebratingQris, isProcessing, isSuccess, order, qrOverlayStage]);
 
@@ -775,7 +784,9 @@ export function NataInvoiceView({
     if (isProcessing) return "Pembayaran Diterima, Mengirim Item";
     if (order.payment_status === "waiting_payment") return "Selesaikan Pembayaran QRIS";
     if (order.payment_status === "expired") return "Batas Pembayaran Berakhir";
-    if (order.fulfillment_status === "refunded") return "Dana Dikembalikan ke Saldo";
+    if (order.wallet_refund_state === "claimable") return "Refund tersedia";
+    if (order.fulfillment_status === "refunded") return order.wallet_refund_state === "credited" ||
+      order.payment_provider === "nata_member_balance" ? "Dana dikembalikan ke saldo" : "Dana dikembalikan";
     return "Transaksi Memerlukan Peninjauan";
   }, [isCelebratingQris, isProcessing, isSuccess, order, qrOverlayStage]);
 
@@ -1508,22 +1519,26 @@ export function NataInvoiceView({
                       </div>
                     </div>
                   </section>
+                ) : order.wallet_refund_state === "claimable" && order.fulfillment_status === "failed" ? (
+                  <NataRefundClaim key={order.invoice_number} order={order} help={helpWaHref}
+                    refresh={() => void fetchInvoice({ manual: true })} />
                 ) : order.fulfillment_status === "refunded" &&
-                  order.payment_provider === "nata_member_balance" ? (
+                  (order.payment_provider === "nata_member_balance" || order.wallet_refund_state === "credited") ? (
                   <section className="nata-elevated-panel p-6">
                     <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--nata-good-border)] bg-[var(--nata-good-bg)] px-3 py-1 text-xs font-bold text-[var(--nata-good-ink)]">
                       <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      Saldo Dikembalikan Otomatis
+                      Refund selesai
                     </div>
                     <h2 className="mt-3 text-lg font-extrabold text-[var(--nata-text)]">
                       Dana {formatIdr(order.payable_amount_idr)} Kembali ke Saldo Member
                     </h2>
                     <p className="nata-topup-copy mt-1.5 text-sm text-[var(--nata-muted)]">
                       Server penyedia gagal memproses pesanan ini, sehingga dana telah dikembalikan
-                      penuh ke Saldo Member NataGamestore Anda.
+                      penuh ke saldo member NataGamestore penerima.
                       {order.provider_message ? ` Catatan server: ${order.provider_message}` : ""}
                     </p>
                     <div className="nata-no-print mt-5 flex flex-wrap gap-2.5">
+                      <a href={resolveNataHref("/masuk?tab=wallet")} className="nata-btn-secondary">Lihat mutasi saldo</a>
                       <a href={repeatOrderHref} className="nata-btn-primary">
                         <Repeat className="h-4 w-4" aria-hidden="true" />
                         Coba Pesan Ulang
@@ -1540,6 +1555,12 @@ export function NataInvoiceView({
                         </a>
                       ) : null}
                     </div>
+                  </section>
+                ) : order.fulfillment_status === "refunded" ? (
+                  <section className="nata-elevated-panel space-y-3 p-6">
+                    <h2 className="font-bold">Refund tercatat oleh admin</h2>
+                    <p>Hubungi CS untuk rincian metode dan bukti pengembalian dana.</p>
+                    {helpWaHref && <a href={helpWaHref} className="nata-btn-secondary">Hubungi CS</a>}
                   </section>
                 ) : isFailed ? (
                   <section className="nata-elevated-panel p-6">

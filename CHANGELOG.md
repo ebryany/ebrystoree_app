@@ -1,5 +1,12 @@
 # Catatan pembaruan EBRYSTORE
 
+### 28 Desember 2026 | Refund QRIS ke saldo NataGamestore
+
+- Untuk pesanan baru, kegagalan final Digiflazz setelah pelunasan QRIS yang cocok dengan mutasi membuat kredit member atau hak klaim tamu. Pesanan lama memerlukan pemeriksaan owner per invoice. Pending, review dan refund manual aktif tidak memicu kredit otomatis.
+- Tamu masuk atau daftar dengan nomor pesanan dan mengonfirmasi OTP WhatsApp melalui invoice. Kode berlaku lima menit dengan batas percobaan dan jeda kirim ulang. Sesi WhatsApp Nata harus berstatus `ready`.
+- Perubahan saldo, mutasi dan catatan refund disimpan dalam satu transaksi. Respons supplier lama dan retry tidak boleh menimpa refund. Checkout menampilkan tujuan pengembalian.
+- Verifikasi: build Nitro berhasil, ESLint terarah dan uji SQL sintetis PGlite lulus. Typecheck proyek masih melaporkan kesalahan di luar modul Nata. Tidak ada transaksi pelanggan atau OTP nyata dalam pengujian.
+
 ### 27 Desember 2026 | NataGamestore: navigasi pembeli, profil dan checkout
 
 - Sidebar dan navigasi bawah memakai tautan yang sama agar status Promo, Explore, Reward dan Profil terbaca konsisten. Promo tetap punya tujuan saat daftar kosong. Lacak tersedia di sidebar desktop.

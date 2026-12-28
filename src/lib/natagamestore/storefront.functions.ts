@@ -93,6 +93,7 @@ function toGuestOrderView(row: any): NataGuestOrderView {
     target_combined: String(row.target_combined),
     target_nickname: typeof row.target_nickname === "string" ? row.target_nickname : null,
     guest_whatsapp_masked: maskWhatsappNumber(String(row.guest_whatsapp ?? "")),
+    wallet_refund_state: row.wallet_refund_state ?? null,
     base_price_idr: Number(row.base_price_idr ?? 0),
     discount_idr: Number(row.discount_idr ?? 0),
     voucher_code: typeof row.voucher_code === "string" ? row.voucher_code : null,

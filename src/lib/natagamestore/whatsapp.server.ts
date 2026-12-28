@@ -16,6 +16,7 @@ import {
   checkOpenWaHealth,
   checkOpenWaNumber,
   ensureOpenWaSession,
+  getOpenWaSession,
   getOpenWaSessionQr,
   logoutOpenWaSession,
   requestOpenWaPairingCode,
@@ -171,7 +172,9 @@ export async function sendNataWhatsAppMessage(args: {
   const sessionName = String(cfg?.session_name || "natagamestore-order");
 
   try {
-    const session = await ensureOpenWaSession(sessionName, cfg?.session_id ?? null);
+    const session = args.eventKey === "refund_otp"
+      ? (cfg?.session_id ? await getOpenWaSession(cfg.session_id) : null)
+      : await ensureOpenWaSession(sessionName, cfg?.session_id ?? null);
     if (!session || session.status !== "ready") {
       return {
         ok: false,
@@ -205,7 +208,8 @@ export async function sendNataWhatsAppMessage(args: {
     }
     return { ok: true };
   } catch (err) {
-    const safeMsg = err instanceof Error ? err.message.slice(0, 220) : "Gagal mengirim WhatsApp.";
+    const safeMsg = args.eventKey !== "refund_otp" && err instanceof Error
+      ? err.message.slice(0, 220) : "Gagal mengirim WhatsApp.";
     try {
       await sb().from("nata_whatsapp_logs").insert({
         event_key: args.eventKey,

@@ -181,6 +181,7 @@ export interface NataPublicSku {
 }
 
 export interface NataGuestOrderView {
+  wallet_refund_state?: "claimable" | "credited" | null;
   invoice_number: string;
   game_slug: string;
   game_name: string;
