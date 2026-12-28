@@ -12,6 +12,11 @@ export const Route = createFileRoute("/nata")({
       meta: [
         { title: b.seo_title || `${b.brand_name} - Top-Up Game Instan 24 Jam` },
         { name: "description", content: b.seo_description },
+        { name: "author", content: b.brand_name },
+        { name: "apple-mobile-web-app-title", content: b.brand_name },
+        { name: "twitter:title", content: b.seo_title || b.brand_name },
+        { name: "twitter:description", content: b.seo_description },
+        ...(b.seo_og_image_url ? [{ name: "twitter:image", content: b.seo_og_image_url }] : []),
         ...(b.seo_keywords ? [{ name: "keywords", content: b.seo_keywords }] : []),
         { name: "theme-color", content: "#08090a" },
         { property: "og:title", content: b.seo_title || b.brand_name },

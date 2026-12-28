@@ -1,5 +1,11 @@
 # Catatan pembaruan EBRYSTORE
 
+### 28 Desember 2026 | Domain resmi NataGamestore
+
+- Domain utama, www dan admin memakai Cloudflare Tunnel serta sertifikat Let's Encrypt dengan verifikasi Full (strict). Jalur ACME tetap melalui HTTP lokal untuk perpanjangan. Template Nginx menyertakan pengalihan HTTPS, www dan `/promo`.
+- Canonical dan URL berbagi halaman publik Nata memakai `https://natagamestore.com` tanpa awalan `/nata`. Halaman admin, login, pelacakan dan invoice memakai `noindex`.
+- Pemeriksaan HTTPS: beranda dan MLBB 200, admin membutuhkan sesi, `/seller` dan `/mcp` 404. Build produksi memuat 12 font WOFF2. Tidak ada pembayaran nyata dalam verifikasi.
+
 ### 28 Desember 2026 | Pemeriksaan pembayaran NataGamestore
 
 - Invoice QRIS dan isi saldo baru menjadwalkan pemindaian BullMQ dengan interval adaptif. Daftar mutasi menyaring nominal; konfirmasi tetap memerlukan ID dari `/check-payment` dan klaim atomik. Valkey membatasi pemeriksaan bersamaan.

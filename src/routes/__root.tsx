@@ -10,6 +10,7 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+import { NATAGAMESTORE_CANONICAL_HOST } from "@/lib/portal-domains";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
@@ -116,10 +117,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           ],
         }
         : undefined);
-    const canonicalHref =
-      canonicalBase && !effectiveFailureHead
-        ? `${canonicalBase}${canonicalPath === "/" ? "" : canonicalPath}`
-        : undefined;
+    const nata = canonicalPath === "/nata" || canonicalPath.startsWith("/nata/");
+    const privateNata = /^\/nata\/(admin|invoice|masuk|lacak)(\/|$)/.test(canonicalPath);
+    const canonicalHref = effectiveFailureHead || privateNata
+      ? undefined
+      : nata
+        ? `https://${NATAGAMESTORE_CANONICAL_HOST}${canonicalPath.slice("/nata".length) || "/"}`
+        : canonicalBase ? `${canonicalBase}${canonicalPath}` : undefined;
 
     return {
       meta: [
@@ -131,11 +135,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { name: "theme-color", content: "#0f8f86" },
         { name: "apple-mobile-web-app-capable", content: "yes" },
         { name: "apple-mobile-web-app-title", content: String(s.store_name ?? "Ebrystore") },
-        ...(s.seo_robots === "noindex" ? [{ name: "robots", content: "noindex, nofollow" }] : []),
+        ...(privateNata || s.seo_robots === "noindex" ? [{ name: "robots", content: "noindex, nofollow" }] : []),
         ...(Array.isArray(s.seo_keywords) && s.seo_keywords.length
           ? [{ name: "keywords", content: s.seo_keywords.join(", ") }]
           : []),
-        ...verification,
+        ...(nata ? [] : verification),
         { property: "og:title", content: ogTitle },
         { property: "og:description", content: ogDescription },
         { property: "og:type", content: "website" },
@@ -143,9 +147,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { property: "og:locale", content: "id_ID" },
         ...(canonicalHref ? [{ property: "og:url", content: canonicalHref }] : []),
         { name: "twitter:card", content: String(s.seo_twitter_card ?? "summary_large_image") },
-        { name: "twitter:title", content: ogTitle },
-        { name: "twitter:description", content: ogDescription },
-        ...(ogImage
+        ...(!nata ? [
+          { name: "twitter:title", content: ogTitle },
+          { name: "twitter:description", content: ogDescription },
+        ] : []),
+        ...(ogImage && !nata
           ? [
             { property: "og:image", content: ogImage },
             { name: "twitter:image", content: ogImage },
