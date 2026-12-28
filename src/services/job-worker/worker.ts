@@ -89,6 +89,15 @@ async function start(): Promise<void> {
   }
 
   const workers: Worker[] = [
+    new Worker(JOB_QUEUES.nataScan, async () => {
+      const { scanNataPayments } = await import("@/lib/natagamestore/payment-worker.server");
+      return scanNataPayments();
+    }, { connection, concurrency: 1 }),
+    new Worker<{ orderId: string }>(JOB_QUEUES.nataDispatch, async ({ data }) => {
+      const { dispatchNataOrderToDigiflazz } = await import("@/lib/natagamestore/digiflazz.server");
+      const result = await dispatchNataOrderToDigiflazz(data.orderId);
+      return { status: result.status };
+    }, { connection, concurrency: 2 }),
     new Worker<WaDispatchJobPayload>(JOB_QUEUES.waDispatch, handleWaJob, {
       connection,
       concurrency: 1,

@@ -36,7 +36,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { NataRefundClaim } from "./nata-refund-claim";
 
 const INV_VERIFY_PREFIX = "nata.inv.v1.";
-const QR_POLL_INTERVAL_MS = 4_000;
+import { nataPollMs } from "@/lib/natagamestore/payment-poll";
 const FULFILLMENT_POLL_INTERVAL_MS = 3_000;
 const SPLASH_VERIFY_MS = 650;
 const CHECKMARK_HOLD_MS = 1_700;
@@ -510,7 +510,6 @@ export function NataInvoiceView({
     void fetchInvoice();
   }, [fetchInvoice]);
 
-  // Auto-poll adaptif: 4 detik saat menunggu QRIS, 3 detik saat pengiriman Digiflazz
   useEffect(() => {
     if (!order) return;
     const isWaiting = order.payment_status === "waiting_payment";
@@ -521,7 +520,7 @@ export function NataInvoiceView({
         order.fulfillment_status === "pending");
 
     if (!isWaiting && !isInProgress) return;
-    const intervalMs = isWaiting ? QR_POLL_INTERVAL_MS : FULFILLMENT_POLL_INTERVAL_MS;
+    const intervalMs = isWaiting ? nataPollMs(Date.now() - Date.parse(order.created_at)) : FULFILLMENT_POLL_INTERVAL_MS;
 
     const timer = window.setInterval(() => {
       if (document.visibilityState === "hidden") return;

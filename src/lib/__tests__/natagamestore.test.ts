@@ -910,7 +910,7 @@ describe("NataGamestore SQL migration & UI Anti-Slop invariants", () => {
     expect(invoiceSrc).toContain("playNataSuccessChime");
     expect(invoiceSrc).toContain("unlockNataAudio");
     expect(invoiceSrc).toContain("visibilitychange");
-    expect(invoiceSrc).toContain("QR_POLL_INTERVAL_MS = 4_000");
+    expect(invoiceSrc).toContain("nataPollMs(Date.now() - Date.parse(order.created_at))");
     expect(invoiceSrc).toContain("FULFILLMENT_POLL_INTERVAL_MS = 3_000");
 
     // 2. Identitas visual produk + 4-step stepper + progressive disclosure

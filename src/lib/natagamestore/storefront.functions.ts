@@ -1210,8 +1210,8 @@ export const createNataGuestOrder = createServerFn({ method: "POST" })
         };
       }
 
-      // Saldo terpotong atomik -> langsung kirim ke Digiflazz!
-      await dispatchNataOrderToDigiflazz(String(inserted.id));
+      const { enqueueNataDispatch } = await import("../job-queue.server");
+      if (!await enqueueNataDispatch(String(inserted.id))) await dispatchNataOrderToDigiflazz(String(inserted.id));
       const { data: refreshed } = await sb
         .from("nata_orders")
         .select("*")
@@ -1261,6 +1261,8 @@ export const createNataGuestOrder = createServerFn({ method: "POST" })
     if (updErr || !finalized) {
       return { ok: false as const, error: "Gagal menyimpan data QRIS pembayaran." };
     }
+    const { scheduleNataScan } = await import("../job-queue.server");
+    await scheduleNataScan();
 
     return {
       ok: true as const,
@@ -1359,11 +1361,12 @@ export const getNataGuestInvoice = createServerFn({ method: "POST" })
         reservationId: String(currentRow.qr_reservation_id),
         payableAmountIdr: Number(currentRow.payable_amount_idr),
         createdAtIso: String(currentRow.created_at),
-      });
+      }, !expired);
 
       if (checkRes.paid) {
-        await dispatchNataOrderToDigiflazz(String(currentRow.id));
-      } else if (expired) {
+        const { enqueueNataDispatch } = await import("../job-queue.server");
+        if (!await enqueueNataDispatch(String(currentRow.id))) await dispatchNataOrderToDigiflazz(String(currentRow.id));
+      } else if (expired && checkRes.checked && !checkRes.error) {
         await sb
           .from("nata_orders")
           .update({ payment_status: "expired", updated_at: new Date().toISOString() })
@@ -1378,7 +1381,7 @@ export const getNataGuestInvoice = createServerFn({ method: "POST" })
     if (
       data.triggerCheck &&
       currentRow.payment_status === "paid" &&
-      (currentRow.fulfillment_status === "queued" ||
+      ((currentRow.fulfillment_status === "queued" && Date.now() - Date.parse(currentRow.updated_at) > 10_000) ||
         currentRow.fulfillment_status === "pending" ||
         currentRow.fulfillment_status === "dispatching")
     ) {
@@ -1500,7 +1503,7 @@ export const trackNataGuestOrder = createServerFn({ method: "POST" })
       });
       if (checkRes.paid) {
         await dispatchNataOrderToDigiflazz(String(currentRow.id));
-      } else if (Date.parse(String(currentRow.expired_at)) <= Date.now()) {
+      } else if (checkRes.checked && !checkRes.error && Date.parse(String(currentRow.expired_at)) <= Date.now()) {
         await sb
           .from("nata_orders")
           .update({ payment_status: "expired", updated_at: new Date().toISOString() })
@@ -1970,6 +1973,9 @@ export const createNataMemberTopupFn = createServerFn({ method: "POST" })
       return { ok: false as const, error: issued.message };
     }
 
+    const { scheduleNataScan } = await import("../job-queue.server");
+    await scheduleNataScan();
+
     return {
       ok: true as const,
       topup: {
@@ -2043,7 +2049,7 @@ export const checkNataMemberTopupStatusFn = createServerFn({ method: "POST" })
         topupId: String(row.id),
         payableAmountIdr: Number(row.payable_amount_idr),
         createdAtIso: String(row.created_at),
-      });
+      }, !expired);
 
       if (checkRes.paid) {
         paid = true;
@@ -2060,7 +2066,7 @@ export const checkNataMemberTopupStatusFn = createServerFn({ method: "POST" })
             balanceIdr = Number(freshMem.balance_idr);
           }
         }
-      } else if (expired) {
+      } else if (expired && checkRes.checked && !checkRes.error) {
         await sb
           .from("nata_member_topups")
           .update({ status: "expired", updated_at: new Date().toISOString() })

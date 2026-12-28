@@ -13,6 +13,8 @@ import { buildBullMqConnectionOptions, getRedisQueueUrl } from "./redis.server";
 import { logStructured, scrubSensitiveString } from "./observability.server";
 
 export const JOB_QUEUES = {
+  nataScan: "nata-qris-scan",
+  nataDispatch: "nata-paid-dispatch",
   waDispatch: "ebry-wa-dispatch",
   emailDispatch: "ebry-email-dispatch",
   digiflazzReconcile: "ebry-digiflazz-reconcile",
@@ -123,6 +125,17 @@ async function addJobSafely<T>(
     warnThrottled(`queue_enqueue_failed_${queueName}`, err);
     return false;
   }
+}
+
+export function scheduleNataScan(delay = 2_000) {
+  const slot = Math.ceil((Date.now() + delay) / 1000);
+  return addJobSafely(JOB_QUEUES.nataScan, "scan", {}, {
+    jobId: `scan-${slot}`, delay: slot * 1000 - Date.now(),
+  });
+}
+
+export function enqueueNataDispatch(orderId: string) {
+  return addJobSafely(JOB_QUEUES.nataDispatch, "dispatch", { orderId }, { jobId: `send-${orderId}` });
 }
 
 function timeBucket(windowMs = 5_000): number {

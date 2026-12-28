@@ -1,5 +1,11 @@
 # Catatan pembaruan EBRYSTORE
 
+### 28 Desember 2026 | Pemeriksaan pembayaran NataGamestore
+
+- Invoice QRIS dan isi saldo baru menjadwalkan pemindaian BullMQ dengan interval adaptif. Daftar mutasi menyaring nominal; konfirmasi tetap memerlukan ID dari `/check-payment` dan klaim atomik. Valkey membatasi pemeriksaan bersamaan.
+- Pesanan lunas masuk antrean pengiriman Nata. Status `paid` dan `queued` di database tetap dipulihkan cron bila antrean terputus. Tidak ada perubahan skema atau aturan refund.
+- Tiga uji sintetis baru lulus, 20 dari 21 uji lama lulus. Adaptor EbryStore pada HEAD belum memuat `200020` yang diharapkan uji lama. ESLint terarah tanpa error, dengan peringatan. Belum ada pengukuran pembayaran nyata setelah perubahan.
+
 ### 28 Desember 2026 | Refund QRIS ke saldo NataGamestore
 
 - Untuk pesanan baru, kegagalan final Digiflazz setelah pelunasan QRIS yang cocok dengan mutasi membuat kredit member atau hak klaim tamu. Pesanan lama memerlukan pemeriksaan owner per invoice. Pending, review dan refund manual aktif tidak memicu kredit otomatis.

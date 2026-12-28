@@ -123,7 +123,7 @@ export const Route = createFileRoute("/api/public/jobs/nata-reconcile")({
           if (res.paid) {
             stats.qrisPaid += 1;
             await dfzMod.dispatchNataOrderToDigiflazz(String(row.id));
-          } else if (Date.parse(String(row.expired_at)) <= Date.now()) {
+          } else if (res.checked && !res.error && Date.parse(String(row.expired_at)) <= Date.now()) {
             await sb
               .from("nata_orders")
               .update({ payment_status: "expired", updated_at: new Date().toISOString() })
@@ -149,7 +149,7 @@ export const Route = createFileRoute("/api/public/jobs/nata-reconcile")({
           });
           if (res.paid) {
             stats.topupsPaid += 1;
-          } else if (Date.parse(String(row.expires_at)) <= Date.now()) {
+          } else if (res.checked && !res.error && Date.parse(String(row.expires_at)) <= Date.now()) {
             await sb
               .from("nata_member_topups")
               .update({ status: "expired", updated_at: new Date().toISOString() })

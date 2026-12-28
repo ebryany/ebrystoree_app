@@ -20,8 +20,9 @@ import {
   isValidStaticQrisString,
   maskSecretPreview,
   normalizeShopeepayQrisBaseUrl,
-  SHOPEEPAY_QRIS_CHECK_COOLDOWN_MS,
 } from "../shopeepay-qris.server";
+import { getRedisCacheClient } from "../redis.server";
+import { nataPollMs, candidateAmounts } from "./payment-poll";
 
 export const NATA_SHOPEEPAY_DEFAULT_BASE_URL = "http://127.0.0.1:3046";
 const NATA_CFG_CACHE_NS = "nata-qris-cfg";
@@ -483,8 +484,62 @@ function writeCooldown(reservationId: string, entry: CooldownEntry) {
   nataCheckCooldown.set(reservationId, entry);
 }
 
-/** Cek mutasi ShopeePay milik teman & lunasi pesanan secara atomik via RPC `nata_claim_qris_payment`. */
-export async function checkAndSettleNataOrderQris(params: {
+// /transactions lacks mutation IDs. A hit must still pass /check-payment and the atomic claim.
+export async function loadNataCandidates(startMs: number) {
+  const cfg = await loadNataQrisConfig();
+  if (!isNataQrisReady(cfg)) return null;
+  const result = await callNataSidecarJson<{ success: boolean; data?: { transactions?: unknown } }>(
+    cfg, `/transactions?startTime=${Math.floor(startMs / 1000)}&pageSize=100`, { method: "GET" },
+  );
+  return result.ok && result.data?.success === true ? candidateAmounts(result.data.data?.transactions) : null;
+}
+
+const running = new Map<string, Promise<unknown>>();
+
+type CheckResult = {
+  checked: boolean;
+  paid: boolean;
+  alreadyPaid?: boolean;
+  error?: string;
+  balanceAfterIdr?: number;
+  cooldownLeftSec?: number;
+};
+
+export async function singleCheck(
+  key: string, run: () => Promise<CheckResult>, useScanHint = false,
+): Promise<CheckResult> {
+  const redis = getRedisCacheClient();
+  if (useScanHint && redis?.status === "ready" &&
+      await redis.get(`nata:qris:absent:${key}`).catch(() => null)) {
+    return { checked: false, paid: false };
+  }
+  const active = running.get(key);
+  if (active) return active as Promise<CheckResult>;
+  const task = (async () => {
+    const lock = `nata:qris:check:${key}`;
+    const owner = crypto.randomUUID();
+    const acquired = redis?.status === "ready"
+      ? await redis.set(lock, owner, "PX", 20_000, "NX").catch(() => undefined)
+      : undefined;
+    if (acquired === null) return { checked: false, paid: false } as const;
+    try {
+      return await run();
+    } finally {
+      if (acquired && redis) {
+        await redis.eval("if redis.call('get',KEYS[1]) == ARGV[1] then return redis.call('del',KEYS[1]) end return 0",
+          1, lock, owner).catch(() => {});
+      }
+    }
+  })().finally(() => running.delete(key));
+  running.set(key, task);
+  return task;
+}
+
+export function checkAndSettleNataOrderQris(params: Parameters<typeof settleOrder>[0], useScanHint = false) {
+  return singleCheck(`order:${params.reservationId}`, () => settleOrder(params), useScanHint);
+}
+
+async function settleOrder(params: {
   orderId: string;
   reservationId: string;
   payableAmountIdr: number;
@@ -522,11 +577,12 @@ export async function checkAndSettleNataOrderQris(params: {
     const cached = nataCheckCooldown.get(params.reservationId);
     if (cached && !cached.paid) {
       const elapsed = nowMs - cached.checkedAt;
-      if (elapsed < SHOPEEPAY_QRIS_CHECK_COOLDOWN_MS) {
+      const interval = nataPollMs(nowMs - Date.parse(params.createdAtIso));
+      if (elapsed < interval) {
         return {
           checked: false,
           paid: false,
-          cooldownLeftSec: Math.max(1, Math.ceil((SHOPEEPAY_QRIS_CHECK_COOLDOWN_MS - elapsed) / 1000)),
+          cooldownLeftSec: Math.max(1, Math.ceil((interval - elapsed) / 1000)),
         };
       }
     }
@@ -722,7 +778,11 @@ export async function issueNataMemberTopupQris(params: {
 }
 
 /** Cek mutasi ShopeePay milik teman & kreditkan Saldo Member secara atomik. */
-export async function checkAndSettleNataMemberTopupQris(params: {
+export function checkAndSettleNataMemberTopupQris(params: Parameters<typeof settleTopup>[0], useScanHint = false) {
+  return singleCheck(`topup:${params.topupId}`, () => settleTopup(params), useScanHint);
+}
+
+async function settleTopup(params: {
   topupId: string;
   payableAmountIdr: number;
   createdAtIso: string;
@@ -761,11 +821,12 @@ export async function checkAndSettleNataMemberTopupQris(params: {
     const cached = nataCheckCooldown.get(cooldownKey);
     if (cached && !cached.paid) {
       const elapsed = nowMs - cached.checkedAt;
-      if (elapsed < SHOPEEPAY_QRIS_CHECK_COOLDOWN_MS) {
+      const interval = nataPollMs(nowMs - Date.parse(params.createdAtIso));
+      if (elapsed < interval) {
         return {
           checked: false,
           paid: false,
-          cooldownLeftSec: Math.max(1, Math.ceil((SHOPEEPAY_QRIS_CHECK_COOLDOWN_MS - elapsed) / 1000)),
+          cooldownLeftSec: Math.max(1, Math.ceil((interval - elapsed) / 1000)),
         };
       }
     }
