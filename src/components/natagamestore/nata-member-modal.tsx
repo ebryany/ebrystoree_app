@@ -52,6 +52,7 @@ import {
   type NataWalletLedgerItem,
 } from "@/lib/natagamestore/types";
 
+import {MemberLibrary,NataMissions,Reorder} from "./nata-library";
 export type NataMemberTabKey = "orders" | "wallet" | "rewards";
 
 function formatTopupCountdown(expiresAtIso: string, nowMs: number): string {
@@ -533,6 +534,7 @@ export function NataMemberAuthPanel({
       setTopupError(null);
       qc.removeQueries({ queryKey: ["nata-member-wallet"] });
       qc.removeQueries({ queryKey: ["nata-member-rewards"] });
+      qc.removeQueries({ queryKey: ["nata-library"] });
       onAuthChanged();
     } finally {
       setLoading(false);
@@ -887,7 +889,7 @@ export function NataMemberAuthPanel({
               </div>
             ) : null}
 
-            {/* Tab Riwayat Transaksi vs Mutasi Saldo vs Reward Poin */}
+            {active && <MemberLibrary key={member.id} owner={member.id} orders={recentOrders}/>}
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="nata-account-tabs" role="group" aria-label={lang === "en" ? "Account activity" : "Aktivitas akun"}>
@@ -956,6 +958,7 @@ export function NataMemberAuthPanel({
                           >
                             {ord.product_name}
                           </a>
+                          <Reorder order={ord} owner={member.id}/>
                           <p className="nata-mono text-[11px] text-[var(--nata-subtle)]">
                             {ord.invoice_number}
                             {ord.payment_provider === "nata_member_balance" ? " · Saldo" : " · QRIS"}
@@ -1017,6 +1020,7 @@ export function NataMemberAuthPanel({
                 )
               ) : (
                 <div className="mt-2.5 space-y-2.5">
+                  {active && <NataMissions owner={member.id}/>}
                   {rewardFeedback ? (
                     <div
                       role={rewardFeedback.ok ? "status" : "alert"}

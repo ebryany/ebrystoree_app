@@ -352,6 +352,8 @@ export const listNataAdminOrders = createServerFn({ method: "POST" })
     z
       .object({
         search: z.string().trim().max(80).optional().default(""),
+        days:z.enum(["all","1","7","30"]).optional(),
+        product:z.string().trim().min(1).max(120).optional(),
         paymentStatus: z
           .enum(["all", "waiting_payment", "paid", "expired", "cancelled"])
           .optional()
@@ -383,6 +385,8 @@ export const listNataAdminOrders = createServerFn({ method: "POST" })
       .order("created_at", { ascending: false })
       .limit(data.limit);
 
+    if(data.days&&data.days!=="all")query=query.gte("created_at",new Date(Date.now()-Number(data.days)*86400000).toISOString());
+    if(data.product)query=query.eq("buyer_sku_code",data.product);
     if (data.paymentStatus !== "all") query = query.eq("payment_status", data.paymentStatus);
     if (data.fulfillmentStatus !== "all") query = query.eq("fulfillment_status", data.fulfillmentStatus);
     if (data.search) {
@@ -394,7 +398,8 @@ export const listNataAdminOrders = createServerFn({ method: "POST" })
       }
     }
 
-    const { data: rows } = await query;
+    const { data: rows,error } = await query;
+    if(error)throw new Error("Gagal memuat pesanan Nata.");
     return {
       unauthenticated: false as const,
       orders: (rows ?? []).map((o: any) => ({
@@ -428,6 +433,7 @@ export const listNataAdminOrders = createServerFn({ method: "POST" })
         provider_message: o.provider_message ? String(o.provider_message) : null,
         admin_note: o.admin_note ? String(o.admin_note) : null,
         paid_at: o.paid_at ?? null,
+        dispatched_at:o.dispatched_at??null,
         completed_at: o.completed_at ?? null,
         created_at: String(o.created_at),
       })),
@@ -515,6 +521,7 @@ export const adminActionNataOrder = createServerFn({ method: "POST" })
         provider_message: latest.provider_message ? String(latest.provider_message) : null,
         admin_note: latest.admin_note ? String(latest.admin_note) : null,
         paid_at: latest.paid_at ?? null,
+        dispatched_at: latest.dispatched_at ?? null,
         completed_at: latest.completed_at ?? null,
         created_at: String(latest.created_at),
       };

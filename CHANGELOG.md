@@ -1,5 +1,13 @@
 # Catatan pembaruan EBRYSTORE
 
+### 28 Desember 2026 | Aktivitas member dan analisis pengiriman Nata
+
+- Akun game dan nominal favorit tersimpan per member. Beli lagi mengambil tujuan dari riwayat sesi yang sama dan meminta konfirmasi. Jika total berubah, checkout membatalkan klaim promo dan meminta pembeli memeriksa ulang.
+- Level Bronze, Silver, Gold dan Platinum mengikuti transaksi lunas yang berhasil tanpa refund. Misi 1, 5 dan 20 transaksi memberi lencana sekali klaim, tanpa kredit poin atau saldo.
+- Kotak masuk profil menampilkan status 25 pesanan terbaru serta pemberitahuan harga turun dan ketersediaan. Cron merotasi maksimal 100 pantauan per putaran. Tabel baru `nata_library` hanya diakses lewat server.
+- Admin Pesanan: filter periode dan SKU, rasio terkirim per produk dari maksimal 100 hasil terbaru, serta kronologi pembayaran dan pengiriman dalam WITA.
+- Build produksi 12 WOFF2, ESLint terarah, enam tes Vitest dan uji sintetis PGlite lulus. Typecheck proyek masih melaporkan masalah di luar Nata. Tidak ada uji browser atau transaksi riil.
+
 ### 28 Desember 2026 | Domain resmi NataGamestore
 
 - Domain utama, www dan admin memakai Cloudflare Tunnel serta sertifikat Let's Encrypt dengan verifikasi Full (strict). Jalur ACME tetap melalui HTTP lokal untuk perpanjangan. Template Nginx menyertakan pengalihan HTTPS, www dan `/promo`.

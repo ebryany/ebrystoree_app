@@ -216,7 +216,10 @@ export const Route = createFileRoute("/api/public/jobs/nata-reconcile")({
           }
         }
 
-        return json({ ok: true, ...stats });
+        const watches = await import("@/lib/natagamestore/watch.server")
+          .then(({ refreshNataWatches }) => refreshNataWatches())
+          .catch(() => { console.warn("NATA_WATCH_REFRESH_FAILED"); return null; });
+        return json({ ok: true, ...stats, watches });
       },
     },
   },

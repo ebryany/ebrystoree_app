@@ -706,6 +706,7 @@ export const inquireNataEwalletOwner = createServerFn({ method: "POST" })
 
 const createGuestOrderSchema = z
   .object({
+    expectedTotalIdr: z.number().int().positive().optional(),
     gameSlug: z.string().trim().min(1).max(80).regex(/^[a-z0-9-]+$/),
     buyerSkuCode: z.string().trim().min(1).max(80),
     userId: z.string().trim().min(3).max(64),
@@ -1089,6 +1090,10 @@ export const createNataGuestOrder = createServerFn({ method: "POST" })
           )
         : 0;
     const baseTagihan = subtotalAfterDiscount + adminFeeIdr;
+    if(data.expectedTotalIdr!==undefined&&data.expectedTotalIdr!==baseTagihan){
+      await rollbackClaimedPromo();
+      return {ok:false as const,error:"Harga atau biaya berubah. Muat ulang dan periksa total terbaru sebelum membayar."};
+    }
 
     if (payWithBalance && currentMember && currentMember.balanceIdr < baseTagihan) {
       await rollbackClaimedPromo();

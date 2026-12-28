@@ -15,6 +15,7 @@ import { escapeCsvFormulaCell } from "@/lib/natagamestore/admin-modules";
 import { formatIdr } from "@/lib/natagamestore/types";
 import { NataNativeDialog } from "../nata-shell";
 import { NataAdminShell } from "./nata-admin-shell";
+import {DeliveryChart,OrderTimeline} from "./nata-delivery-chart";
 import {
   NataAdminBanner,
   NataAdminConfirmDialog,
@@ -57,6 +58,8 @@ interface PendingConfirmState {
 
 export function NataAdminOrdersView() {
   const [search, setSearch] = useState("");
+  const [days,setDays]=useState<"all"|"1"|"7"|"30">("all");
+  const [product,setProduct]=useState("");
   const [paymentStatus, setPaymentStatus] = useState<PaymentFilter>("all");
   const [fulfillmentStatus, setFulfillmentStatus] = useState<FulfillmentFilter>("all");
   const [preset, setPreset] = useState<QuickPreset>("all");
@@ -69,10 +72,10 @@ export function NataAdminOrdersView() {
   const qc = useQueryClient();
 
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
-    queryKey: ["nata-admin-orders", search, paymentStatus, fulfillmentStatus],
+    queryKey: ["nata-admin-orders", search, paymentStatus, fulfillmentStatus,days,product],
     queryFn: () =>
       listNataAdminOrders({
-        data: { search, paymentStatus, fulfillmentStatus, limit: 100 },
+        data: { search, paymentStatus, fulfillmentStatus, limit: 100,days,product:product||undefined },
       }),
     staleTime: 15_000,
   });
@@ -345,6 +348,21 @@ export function NataAdminOrdersView() {
       />
 
       <div className="nata-card space-y-3 p-4">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label>Periode pesanan
+            <select className="nata-input" value={days} onChange={e=>setDays(e.target.value as typeof days)}>
+              <option value="all">Semua waktu</option><option value="1">24 jam terakhir</option>
+              <option value="7">7 hari terakhir</option><option value="30">30 hari terakhir</option>
+            </select>
+          </label>
+          <label>Produk
+            <select className="nata-input" value={product} onChange={e=>setProduct(e.target.value)}>
+              <option value="">Semua produk</option>
+              {product&&!rawOrders.some((o:any)=>o.buyer_sku_code===product)&&<option value={product}>{product}</option>}
+              {Array.from(new Map<string,string>(rawOrders.map((o:any)=>[o.buyer_sku_code,`${o.game_name} · ${o.product_name}`]))).map(([code,name])=><option key={code} value={code}>{name}</option>)}
+            </select>
+          </label>
+        </div>
         <div className="na-chip-row" role="group" aria-label="Filter cepat pesanan">
           {(
             [
@@ -422,6 +440,7 @@ export function NataAdminOrdersView() {
         </div>
       </div>
 
+      {!isLoading&&!isError&&orders.length>0&&<DeliveryChart orders={orders} product={product} onProduct={setProduct}/>}
       {isLoading ? (
         <NataAdminStateBlock kind="loading" title="Memuat daftar pesanan..." />
       ) : isError ? (
@@ -529,6 +548,7 @@ export function NataAdminOrdersView() {
       >
         {selectedOrder ? (
           <div className="space-y-4">
+            <OrderTimeline order={selectedOrder}/>
             <div className="space-y-2 rounded-xl border border-[var(--nata-border)] bg-[var(--nata-surface-2)] p-3.5 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <NataAdminStatusBadge value={selectedOrder.payment_status} />

@@ -47,6 +47,7 @@ import {
   resolvePpobBrandIcon,
 } from "./nata-game-artwork";
 import { NataNativeDialog, NataShell, useNataShell } from "./nata-shell";
+import {QuickAccounts,ProductTools} from "./nata-library";
 
 type PriceBracketKey = "all" | "budget" | "mid" | "large";
 
@@ -133,7 +134,9 @@ function NataTopupCheckoutBody({
   onRetry: () => void;
 }) {
   const qc = useQueryClient();
-  const { lang, member, openMemberModal } = useNataShell();
+  const { lang, member, recentOrders, openMemberModal } = useNataShell();
+  const [repeat,setRepeat]=useState(false);
+  const [reviewed,setReviewed]=useState(false);
 
   const uidRef = useRef<HTMLInputElement | null>(null);
   const zoneInputRef = useRef<HTMLInputElement | null>(null);
@@ -398,6 +401,22 @@ function NataTopupCheckoutBody({
         )
       : 0;
   const estimatedTotal = afterDiscount + adminFeeIdr;
+  useEffect(()=>{
+    if(!member||!game||!initialSku||initialUid||initialZone||userId||zoneId)return;
+    try{
+      const raw=sessionStorage.getItem("nata-repeat");
+      if(!raw)return;
+      sessionStorage.removeItem("nata-repeat");
+      const intent=JSON.parse(raw);
+      if(intent.owner!==member.id||Date.now()-intent.at>60000)return;
+      const order=recentOrders.find(o=>o.invoice_number===intent.invoice&&o.game_slug===game.slug&&o.buyer_sku_code===initialSku&&o.payment_status==="paid"&&o.fulfillment_status==="succeeded"&&!o.wallet_refund_state);
+      if(!order)return;
+      setUserId(order.target_user_id);
+      setZoneId(order.target_zone_id);
+      setRepeat(true);
+    }catch{ return; }
+  },[member,game,initialSku,initialUid,initialZone,recentOrders,userId,zoneId]);
+  useEffect(()=>setReviewed(false),[estimatedTotal,selectedSkuCode,userId,zoneId,paymentMethod]);
   const qrisRangeError =
     !isBalanceMethod && data?.found && selectedSku
       ? estimatedTotal < data.qrisMinAmount
@@ -668,6 +687,11 @@ function NataTopupCheckoutBody({
       return;
     }
 
+    if(repeat&&!reviewed){
+      setSubmitError("Periksa kembali tujuan dan harga terbaru, lalu centang konfirmasi beli lagi.");
+      smoothScrollAndFocus(uidRef.current);
+      return;
+    }
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -675,6 +699,7 @@ function NataTopupCheckoutBody({
         data: {
           gameSlug: game.slug,
           buyerSkuCode: selectedSku.buyer_sku_code,
+          expectedTotalIdr:estimatedTotal,
           userId: targetCheck.userId,
           zoneId: targetCheck.zoneId,
           nickname: plnInfo?.name ?? ewalletOwner?.name ?? "",
@@ -1034,6 +1059,12 @@ function NataTopupCheckoutBody({
                   ) : null}
                 </div>
 
+                {member&&game.category==="game"&&<QuickAccounts owner={member.id} slug={game.slug} uid={userId} zone={zoneId} valid={isTargetReady}
+                  pick={(uid,zone)=>{setUserId(uid);setZoneId(zone);setAppliedVoucher(null);setSubmitError(null);setRepeat(true);setReviewed(false);uidRef.current?.focus()}}/>}
+                {repeat&&<label className="nata-library flex min-h-11 items-center gap-3">
+                  <input type="checkbox" checked={reviewed} disabled={!selectedSku||!isTargetReady} onChange={e=>{setReviewed(e.target.checked);setSubmitError(null)}}/>
+                  Saya sudah memeriksa tujuan {[userId,zoneId].filter(Boolean).join(" / ")} dan {selectedSku?`${selectedSku.display_name} seharga ${formatIdr(estimatedTotal)}${isBalanceMethod?"":" sebelum kode unik QRIS"}`:"nominal yang akan dibeli"}.
+                </label>}
                 <div
                   className={`mt-3.5 grid gap-3 ${
                     game.input_mode === "user_id_and_zone"
@@ -1276,7 +1307,7 @@ function NataTopupCheckoutBody({
                   ) : null}
                 </div>
 
-                {/* Tab Sub-Grup (muncul bila kategori punya >1 jenis, misal Telkomsel: Paket Internet vs Pulsa Reguler) */}
+                {member?<ProductTools key={`${game.slug}:${selectedSkuCode}`} owner={member.id} slug={game.slug} skus={allSkus} selected={selectedSkuCode}/>:<button type="button" className="nata-btn-secondary mt-3 min-h-11" onClick={()=>openMemberModal("orders")}>Masuk untuk menyimpan favorit dan memantau harga</button>}
                 {subGroups.length > 1 ? (
                   <div
                     role="tablist"
