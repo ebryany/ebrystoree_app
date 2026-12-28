@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {useNataLive} from "./use-nata-live";
+import {homeHref as discoveryHref} from "@/lib/natagamestore/home-href";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
@@ -33,7 +34,7 @@ import {
   DEFAULT_NATA_BRAND_SETTINGS,
   formatIdr,
   normalizeWhatsappNumber,
-  resolveNataHref,
+  resolveNataHref as resolveDefaultHref,
   type NataBrandSettings,
   type NataGuestOrderView,
   type NataLang,
@@ -77,6 +78,7 @@ interface NataShellProps {
   children: ReactNode;
   embeddedInEbrystore?: boolean;
   onQuickSearch?: (query: string) => void;
+  homeDiscovery?:boolean;
   searchValue?: string;
   activeNav?: "topup" | "promo" | "explore" | "reward" | "profile" | "track";
   hideMobileBottomNav?: boolean;
@@ -222,6 +224,7 @@ export function NataShell({
   children,
   embeddedInEbrystore = false,
   onQuickSearch,
+  homeDiscovery=false,
   searchValue = "",
   activeNav = "topup",
   hideMobileBottomNav = false,
@@ -365,6 +368,7 @@ export function NataShell({
     "--nata-gold": brand.secondary_accent || "#F59E0B",
   } as React.CSSProperties;
 
+  const resolveNataHref = homeDiscovery ? discoveryHref : resolveDefaultHref;
   const homeHref = embeddedInEbrystore ? "/terasppob" : resolveNataHref("/");
   const trackHref = resolveNataHref("/lacak");
   const priceHref = resolveNataHref("/daftar-harga");
@@ -397,6 +401,7 @@ export function NataShell({
     e.preventDefault();
     if (onQuickSearch) {
       onQuickSearch(localSearch);
+      if(homeDiscovery)document.getElementById("etalase")?.focus();
       return;
     }
     const q = localSearch.trim();
@@ -417,16 +422,18 @@ export function NataShell({
     >
       <div
         data-nata-theme={theme}
+        data-discovery={homeDiscovery||undefined}
         data-storefront={embeddedInEbrystore ? "teras" : "nata"}
         className={`nata-root flex min-h-dvh flex-col ${
           hideMobileBottomNav ? "nata-mobile-safe-pad-checkout" : "nata-mobile-safe-pad"
         }`}
         style={rootStyle}
       >
+        {homeDiscovery&&<a className="nh-skip" href="#etalase">{lang==="en"?"Skip to catalog":"Langsung ke katalog"}</a>}
         <nav aria-label={lang === "en" ? "Main" : "Utama"}
           className="nata-shop-nav nata-no-print" data-checkout={hideMobileBottomNav}>
           {([
-            ["topup", homeHref, ShoppingBag, "Top Up"],
+            ["topup", homeDiscovery?"#etalase":homeHref, ShoppingBag, homeDiscovery?(lang==="en"?"Catalog":"Katalog"):"Top Up"],
             ["promo", `${homeHref}#promo`, Ticket, "Promo"],
             ["explore", articlesHref, Globe, "Explore"],
             ["reward", rewardsHref, Gift, "Reward"],
@@ -491,7 +498,7 @@ export function NataShell({
                       {embeddedInEbrystore ? "TerasPPOB" : brand.brand_name}
                     </span>
                     <span className="block text-[10.5px] font-medium text-[var(--nata-muted)]">
-                      {embeddedInEbrystore ? `Powered by ${brand.brand_name}` : "Top-Up Instan 24 Jam"}
+                      {embeddedInEbrystore ? `Powered by ${brand.brand_name}` : homeDiscovery?"Game & layanan digital":"Top-Up Instan 24 Jam"}
                     </span>
                   </div>
                 </a>
@@ -507,6 +514,8 @@ export function NataShell({
                   <input
                     ref={searchRef}
                     type="search"
+                    aria-controls={homeDiscovery?"nh-results":undefined}
+                    onKeyDown={e=>{if(homeDiscovery&&e.key==="Escape"){setLocalSearch("");onQuickSearch?.("")}}}
                     value={localSearch}
                     onChange={(e) => {
                       setLocalSearch(e.target.value);
@@ -722,7 +731,7 @@ export function NataShell({
                   </div>
                 </div>
                 <p className="mt-3 text-xs leading-relaxed text-[var(--nata-muted)]">
-                  {brand.tagline}
+                  {homeDiscovery?(lang==="en"?"Game top-ups and digital vouchers.":"Top up game dan voucher digital."):brand.tagline}
                 </p>
                 <p className="mt-2 text-[11px] text-[var(--nata-subtle)]">
                   {brand.operational_hours}
@@ -735,7 +744,7 @@ export function NataShell({
                 </h2>
                 <ul className="mt-3.5 space-y-2.5 text-xs text-[var(--nata-muted)]">
                   <li>
-                    <a href={homeHref} className="hover:text-[var(--nata-text)]">
+                    <a href={homeDiscovery?"#etalase":homeHref} className="hover:text-[var(--nata-text)]">
                       {lang === "en" ? "Game Top-Up Catalog" : "Katalog Top-Up Game"}
                     </a>
                   </li>
@@ -772,9 +781,9 @@ export function NataShell({
                       Turnamen &amp; Livescore
                     </a>
                   </li>
-                  <li>
+                  {(!homeDiscovery||brand.show_ppob_categories)&&<><li>
                     <a
-                      href={resolveNataHref("/topup/pulsa")}
+                      href={homeDiscovery?`${homeHref}?tab=pulsa_data#etalase`:resolveNataHref("/topup/pulsa")}
                       className="hover:text-[var(--nata-text)]"
                     >
                       Pulsa &amp; Paket Data
@@ -782,12 +791,12 @@ export function NataShell({
                   </li>
                   <li>
                     <a
-                      href={resolveNataHref("/topup/token-pln")}
+                      href={homeDiscovery?`${homeHref}?tab=pln_ewallet#etalase`:resolveNataHref("/topup/token-pln")}
                       className="hover:text-[var(--nata-text)]"
                     >
                       Token Listrik PLN &amp; E-Wallet
                     </a>
-                  </li>
+                  </li></>}
                 </ul>
               </div>
 
@@ -880,7 +889,7 @@ export function NataShell({
                   © {new Date().getFullYear()} {brand.brand_name} ({brand.domain}). Seluruh hak
                   cipta dilindungi.
                 </span>
-                <span>QRIS Otomatis 0% Admin · Struk SN Resmi</span>
+                {homeDiscovery?<a href={trackHref}>{lang==="en"?"Check order status":"Cek status pesanan"}</a>:<span>QRIS Otomatis 0% Admin · Struk SN Resmi</span>}
               </div>
             </div>
           </footer>

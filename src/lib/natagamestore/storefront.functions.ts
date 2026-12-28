@@ -433,6 +433,12 @@ export const getNataStorefrontHome = createServerFn({ method: "GET" }).handler(a
     games,
     quickTopupGames,
     flashSales,
+    availableOfferIds: promoDeals.filter(deal =>
+      deal.ends_at && matchedBySlug.get(deal.game_slug)?.some(s =>
+        s.buyer_sku_code === deal.buyer_sku_code && s.availability === "ready" &&
+        (deal.is_upcoming || (s.flash_sale?.id === deal.id && s.flash_sale.promo_price_idr === deal.promo_price_idr))
+      )
+    ).map(deal => deal.id),
     promoDeals,
     articles,
     tournaments,
@@ -444,6 +450,24 @@ export const getNataStorefrontHome = createServerFn({ method: "GET" }).handler(a
     qrisAdminFeeFlat: qrisCfg?.adminFeeFlatIdr ?? 0,
     qrisAdminFeePercent: qrisCfg?.adminFeePercent ?? 0,
   };
+});
+
+// Only public catalog data may enter this cache. Member state is requested separately.
+export const getNataDiscovery = createServerFn({ method: "GET" }).handler(async () => {
+  const { getOrLoad } = await import("../server-cache.server");
+  return getOrLoad("nata-discovery", "public", 10_000, async () => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [home, fees] = await Promise.all([
+      getNataStorefrontHome(),
+      (supabaseAdmin as any).from("nata_fee_tiers").select("fee_flat_idr,fee_percent").eq("is_active", true),
+    ]);
+    const noQrisFee = home.qrisReady && !fees.error && !home.qrisAdminFeeFlat && !home.qrisAdminFeePercent &&
+      fees.data?.every((tier: {fee_flat_idr:number;fee_percent:number}) =>
+        Number(tier.fee_flat_idr) === 0 && Number(tier.fee_percent) === 0) === true;
+    return { ...home, noQrisFee };
+  }, {
+    shouldCache: home => home.games.length > 0 && !home.brand.maintenance_mode,
+  });
 });
 
 /** Muat detail 1 game/layanan + seluruh SKU terkelompok untuk halaman `/topup/$slug`. */

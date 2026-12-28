@@ -169,6 +169,7 @@ export function NataBrandEmblem({ size = 34 }: { size?: number }) {
 
 /** Ikon Aplikasi Game & Layanan PPOB berbentuk App-Icon Tile tajam. */
 export function NataGameAppIcon({
+  priority = false,
   slug,
   name,
   category,
@@ -176,6 +177,7 @@ export function NataGameAppIcon({
   accentHex = "#E11D48",
   className = "h-full w-full",
 }: {
+  priority?:boolean;
   slug: string;
   name: string;
   category: NataGameCategory;
@@ -191,7 +193,8 @@ export function NataGameAppIcon({
         alt={name}
         width={256}
         height={256}
-        loading="lazy"
+        loading={priority?"eager":"lazy"}
+        fetchPriority={priority?"high":"auto"}
         decoding="async"
         className={`${className} object-cover`}
       />

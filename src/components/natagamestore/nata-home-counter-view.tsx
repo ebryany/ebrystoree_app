@@ -16,20 +16,17 @@ import {
   Pause,
   Play,
   RotateCcw,
-  Search,
   Users,
   Wallet,
-  X,
 } from "@/components/icons/lucide-compat";
 import { onceRevealTransition, useOnceReveal } from "@/components/home/motion-primitives";
-import { getNataStorefrontHome } from "@/lib/natagamestore/storefront.functions";
+import { getNataDiscovery } from "@/lib/natagamestore/storefront.functions";
 import {
   formatIdr,
   formatNataSkuAvailabilityLabel,
   formatNataSkuCardTitle,
   normalizeWhatsappNumber,
   readLocalNataOrders,
-  resolveNataHref,
   type NataBannerItem,
   type NataGameItem,
   type NataLocalOrderBookmark,
@@ -39,6 +36,15 @@ import {
 import { safeExternalHref } from "@/lib/utils";
 import { NataGameAppIcon, NataItemCurrencyIcon } from "./nata-game-artwork";
 import { NataShell, useNataShell } from "./nata-shell";
+import { homeHref as resolveNataHref } from "@/lib/natagamestore/home-href";
+import { NataHomeFeature, NataOrderHelp } from "./nata-home-feature";
+import {
+  matchesService,
+  sortServices,
+  startingPrice,
+  validOffer,
+  type HomeSort,
+} from "@/lib/natagamestore/home-discovery";
 
 /**
  * Beranda NataGamestore "Konter Voucher".
@@ -50,18 +56,15 @@ import { NataShell, useNataShell } from "./nata-shell";
 
 type TopupTabKey = "voucher_game" | "trending" | "pulsa_data" | "pln_ewallet" | "all";
 
-const VALID_TOPUP_TABS = new Set<TopupTabKey>(["voucher_game", "trending", "pulsa_data", "pln_ewallet", "all"]);
+const VALID_TOPUP_TABS = new Set<TopupTabKey>([
+  "voucher_game",
+  "trending",
+  "pulsa_data",
+  "pln_ewallet",
+  "all",
+]);
 
 const CALM_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
-
-const QUICK_LAUNCH_FALLBACK = [
-  { slug: "mlbb", name: "Mobile Legends", shortName: "MLBB", category: "game" as const },
-  { slug: "free-fire", name: "Free Fire", shortName: "Free Fire", category: "game" as const },
-  { slug: "pubg-mobile", name: "PUBG Mobile", shortName: "PUBG", category: "game" as const },
-  { slug: "valorant", name: "Valorant", shortName: "Valorant", category: "game" as const },
-  { slug: "roblox", name: "Roblox", shortName: "Roblox", category: "game" as const },
-  { slug: "token-pln", name: "Token PLN", shortName: "Token PLN", category: "pln" as const },
-];
 
 function formatRelativeDateId(iso: string): string {
   const ts = Date.parse(iso);
@@ -72,7 +75,11 @@ function formatRelativeDateId(iso: string): string {
   if (diffHr < 24) return `${diffHr} jam lalu`;
   const diffDay = Math.floor(diffHr / 24);
   if (diffDay < 7) return `${diffDay} hari lalu`;
-  return new Date(ts).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+  return new Date(ts).toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 function buildCommunityWaUrl(rawPhone: string, brandName: string): string | null {
@@ -171,7 +178,7 @@ function NataHomeCounterInner({
   onClearSearch,
   initialTab,
 }: {
-  data: Awaited<ReturnType<typeof getNataStorefrontHome>> | undefined;
+  data: Awaited<ReturnType<typeof getNataDiscovery>> | undefined;
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
@@ -187,7 +194,21 @@ function NataHomeCounterInner({
   const banners = data?.banners ?? [];
   const games = data?.games ?? [];
   const quickTopupGames = data?.quickTopupGames ?? [];
-  const promoDeals = data?.promoDeals ?? [];
+  const ready = !!data?.serviceActive && !data.depositBlocked;
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+  const promoDeals = useMemo(
+    () =>
+      ready
+        ? (data?.promoDeals ?? []).filter(
+            (d) => data?.availableOfferIds.includes(d.id) && validOffer(d, games, now),
+          )
+        : [],
+    [ready, data, games, now],
+  );
   const articles = data?.articles ?? [];
   const tournaments = data?.tournaments ?? [];
   const livescores = data?.livescores ?? [];
@@ -198,21 +219,36 @@ function NataHomeCounterInner({
   }, []);
 
   const repeatOrderChips = useMemo(() => {
-    const items: Array<{ key: string; title: string; subtitle: string; href: string; amount: number }> = [];
+    const items: Array<{
+      key: string;
+      title: string;
+      subtitle: string;
+      href: string;
+      amount: number;
+      repeat?: boolean;
+    }> = [];
     const seen = new Set<string>();
-    for (const ord of recentOrders.slice(0, 4)) {
+    for (const ord of recentOrders) {
+      if (items.length >= 4) break;
+      if (
+        ord.payment_status !== "paid" ||
+        ord.fulfillment_status !== "succeeded" ||
+        ord.wallet_refund_state ||
+        !games.some((g) => g.slug === ord.game_slug)
+      )
+        continue;
       const k = `${ord.game_slug}:${ord.buyer_sku_code}:${ord.target_user_id}`;
       if (seen.has(k)) continue;
       seen.add(k);
+      seen.add(ord.invoice_number);
       items.push({
         key: ord.invoice_number,
         title: ord.game_name,
         subtitle: formatNataSkuCardTitle(ord.product_name, ord.game_name, ord.game_slug),
         href: resolveNataHref(
-          `/topup/${ord.game_slug}?sku=${encodeURIComponent(ord.buyer_sku_code)}&uid=${encodeURIComponent(ord.target_user_id)}${
-            ord.target_zone_id ? `&zone=${encodeURIComponent(ord.target_zone_id)}` : ""
-          }`,
+          `/topup/${ord.game_slug}?sku=${encodeURIComponent(ord.buyer_sku_code)}`,
         ),
+        repeat: true,
         amount: ord.payable_amount_idr,
       });
     }
@@ -224,39 +260,43 @@ function NataHomeCounterInner({
         key: loc.invoiceNumber,
         title: loc.gameName,
         subtitle: loc.productName,
-        href: `${resolveNataHref(`/invoice/${loc.invoiceNumber}`)}?t=${encodeURIComponent(loc.guestToken)}`,
+        href: resolveNataHref(`/invoice/${encodeURIComponent(loc.invoiceNumber)}`),
         amount: loc.payableAmount,
       });
     }
     return items.slice(0, 4);
-  }, [recentOrders, localOrders]);
+  }, [recentOrders, localOrders, games]);
 
   const quickLaunchItems = useMemo(() => {
-    const allowed = showPpob ? QUICK_LAUNCH_FALLBACK : QUICK_LAUNCH_FALLBACK.filter((i) => i.category === "game");
-    return allowed.map((fallback) => {
-      const live = games.find((g) => g.slug === fallback.slug);
-      return {
-        slug: fallback.slug,
-        name: live?.name ?? fallback.name,
-        shortName: fallback.shortName,
-        category: live?.category ?? fallback.category,
-        coverUrl: live?.cover_url ?? "",
-        accentHex: live?.accent_hex ?? "#E11D48",
-        minPrice: live?.min_price_idr ?? null,
-      };
-    });
-  }, [games, showPpob]);
+    return games.filter((g) => g.is_popular && startingPrice(g)).slice(0, 6);
+  }, [games]);
 
   // Banner admin (slider bila ada banner aktif)
   const heroTrackRef = useRef<HTMLDivElement | null>(null);
   const [heroIdx, setHeroIdx] = useState(0);
-  const [heroPaused, setHeroPaused] = useState(false);
-  const customBanners: NataBannerItem[] = banners;
+  const [heroPaused, setHeroPaused] = useState(true);
+  const canShowMessage = (text: string) => {
+    if (/QRIS/i.test(text) && (!data?.qrisReady || !ready)) return false;
+    return !/(?:^|\s)0%|bebas biaya/i.test(text) || data?.noQrisFee === true;
+  };
+  const customBanners: NataBannerItem[] = banners.filter((b) => {
+    if (b.ends_at && Date.parse(b.ends_at) <= now) return false;
+    if (!canShowMessage(`${b.title} ${b.subtitle}`)) return false;
+    const target = b.target_url.match(/^\/(?:nata\/)?topup\/([^?#/]+)/);
+    return !target || games.some((g) => g.slug === target[1] && g.ready_sku_count);
+  });
+  useEffect(() => {
+    if (heroIdx >= customBanners.length) setHeroIdx(0);
+  }, [heroIdx, customBanners.length]);
   const hasBannerSlider = customBanners.length > 0;
 
   useEffect(() => {
     if (!hasBannerSlider || heroPaused || customBanners.length <= 1) return;
-    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
     const timer = window.setInterval(() => {
       setHeroIdx((prev) => {
         const next = (prev + 1) % customBanners.length;
@@ -273,7 +313,7 @@ function NataHomeCounterInner({
     setHeroIdx(index);
     const track = heroTrackRef.current;
     const slide = track?.children[index] as HTMLElement | undefined;
-    if (track && slide) track.scrollTo({ left: slide.offsetLeft, behavior: "smooth" });
+    if (track && slide) track.scrollTo({ left: slide.offsetLeft, behavior: "auto" });
   };
 
   const handleHeroTrackScroll = () => {
@@ -282,7 +322,10 @@ function NataHomeCounterInner({
     const firstSlide = track.children[0] as HTMLElement | undefined;
     const slideWidth = firstSlide?.offsetWidth || track.clientWidth;
     if (slideWidth <= 0) return;
-    const nextIdx = Math.min(customBanners.length - 1, Math.max(0, Math.round(track.scrollLeft / slideWidth)));
+    const nextIdx = Math.min(
+      customBanners.length - 1,
+      Math.max(0, Math.round(track.scrollLeft / slideWidth)),
+    );
     if (nextIdx !== heroIdx) setHeroIdx(nextIdx);
   };
 
@@ -292,8 +335,12 @@ function NataHomeCounterInner({
 
   const activeKilatGame = useMemo(() => {
     if (quickTopupGames.length === 0) return null;
-    if (selectedKilatSlug) return quickTopupGames.find((g) => g.slug === selectedKilatSlug) ?? quickTopupGames[0];
-    return quickTopupGames.find((g) => g.skus.length > 0) ?? quickTopupGames[0];
+    if (selectedKilatSlug)
+      return quickTopupGames.find((g) => g.slug === selectedKilatSlug) ?? quickTopupGames[0];
+    return (
+      quickTopupGames.find((g) => g.skus.some((s) => s.availability === "ready")) ??
+      quickTopupGames[0]
+    );
   }, [quickTopupGames, selectedKilatSlug]);
 
   const kilatSubGroups = useMemo(() => {
@@ -306,7 +353,9 @@ function NataHomeCounterInner({
   const kilatVisibleSkus = useMemo(() => {
     if (!activeKilatGame) return [];
     const list =
-      kilatSubGroup === "all" ? activeKilatGame.skus : activeKilatGame.skus.filter((s) => s.sub_group === kilatSubGroup);
+      kilatSubGroup === "all"
+        ? activeKilatGame.skus
+        : activeKilatGame.skus.filter((s) => s.sub_group === kilatSubGroup);
     return pickRepresentativeQuickSkus(list);
   }, [activeKilatGame, kilatSubGroup]);
 
@@ -325,7 +374,10 @@ function NataHomeCounterInner({
     return Array.from(map.entries()).slice(0, 6);
   }, [promoDealsByTab]);
   const filteredPromoDeals: NataPromoDealItem[] = useMemo(
-    () => (promoGameFilter === "all" ? promoDealsByTab : promoDealsByTab.filter((d) => d.game_slug === promoGameFilter)),
+    () =>
+      promoGameFilter === "all"
+        ? promoDealsByTab
+        : promoDealsByTab.filter((d) => d.game_slug === promoGameFilter),
     [promoDealsByTab, promoGameFilter],
   );
   const gameSlugsWithPromo = useMemo(() => {
@@ -335,7 +387,9 @@ function NataHomeCounterInner({
   }, [promoDeals]);
 
   // Etalase katalog
-  const [topupTab, setTopupTab] = useState<TopupTabKey>(initialTab);
+  const [category, setTopupTab] = useState<TopupTabKey>(initialTab);
+  const [sort, setSort] = useState<HomeSort>("catalog");
+  const [availableOnly, setAvailableOnly] = useState(false);
   const [expandedCatalog, setExpandedCatalog] = useState(false);
   useEffect(() => {
     setTopupTab(initialTab);
@@ -353,29 +407,31 @@ function NataHomeCounterInner({
     [games],
   );
 
-  const instantSearchMatches: NataGameItem[] = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return [];
-    return games.filter(
-      (g) =>
-        g.name.toLowerCase().includes(q) ||
-        g.publisher.toLowerCase().includes(q) ||
-        g.slug.toLowerCase().includes(q) ||
-        g.category.toLowerCase().includes(q),
-    );
-  }, [games, search]);
+  const topupTab = tabCounts[category] ? category : "all";
+  const searching = !!search.trim();
+  useEffect(() => {
+    if (searching) {
+      setTopupTab("all");
+      setExpandedCatalog(false);
+      document.getElementById("etalase")?.scrollIntoView({ block: "start" });
+    }
+  }, [searching]);
 
   const filteredCatalogGames: NataGameItem[] = useMemo(() => {
-    if (search.trim()) return instantSearchMatches;
-    return games.filter((g) => {
-      if (topupTab === "all") return true;
-      if (topupTab === "trending") return g.is_popular;
-      if (topupTab === "voucher_game") return g.category === "game" || g.category === "voucher";
-      if (topupTab === "pulsa_data") return g.category === "pulsa" || g.category === "data";
-      if (topupTab === "pln_ewallet") return g.category === "pln" || g.category === "ewallet";
-      return true;
-    });
-  }, [games, search, instantSearchMatches, topupTab]);
+    return sortServices(
+      games.filter((g) => {
+        if (availableOnly && (!ready || !g.ready_sku_count)) return false;
+        if (search.trim() && !matchesService(g, search)) return false;
+        if (topupTab === "all") return true;
+        if (topupTab === "trending") return g.is_popular;
+        if (topupTab === "voucher_game") return g.category === "game" || g.category === "voucher";
+        if (topupTab === "pulsa_data") return g.category === "pulsa" || g.category === "data";
+        if (topupTab === "pln_ewallet") return g.category === "pln" || g.category === "ewallet";
+        return true;
+      }),
+      sort,
+    );
+  }, [games, search, availableOnly, ready, sort, topupTab]);
 
   const visibleCatalogGames =
     expandedCatalog || search.trim() ? filteredCatalogGames : filteredCatalogGames.slice(0, 12);
@@ -383,7 +439,12 @@ function NataHomeCounterInner({
   const animateCatalogLayout = visibleCatalogGames.length <= 36;
 
   const realCommunityLinks = useMemo(() => {
-    const items: Array<{ key: string; label: string; href: string; kind: "wa" | "ig" | "dc" | "tt" }> = [];
+    const items: Array<{
+      key: string;
+      label: string;
+      href: string;
+      kind: "wa" | "ig" | "dc" | "tt";
+    }> = [];
     const wa = buildCommunityWaUrl(brand?.whatsapp_cs ?? "", brand?.brand_name ?? "NataGamestore");
     const ig = safeExternalHref(brand?.instagram_url);
     const dc = safeExternalHref(brand?.discord_url);
@@ -398,36 +459,48 @@ function NataHomeCounterInner({
   const topupTabs: Array<{ key: TopupTabKey; labelId: string; labelEn: string }> = showPpob
     ? [
         { key: "voucher_game", labelId: "Game & Voucher", labelEn: "Games & Vouchers" },
-        { key: "trending", labelId: "Paling Dicari", labelEn: "Popular" },
+        { key: "trending", labelId: "Populer", labelEn: "Popular" },
         { key: "pulsa_data", labelId: "Pulsa & Data", labelEn: "Credit & Data" },
         { key: "pln_ewallet", labelId: "PLN & E-Wallet", labelEn: "PLN & E-Wallet" },
         { key: "all", labelId: "Semua Layanan", labelEn: "Everything" },
       ]
     : [
         { key: "voucher_game", labelId: "Game & Voucher", labelEn: "Games & Vouchers" },
-        { key: "trending", labelId: "Paling Dicari", labelEn: "Popular" },
+        { key: "trending", labelId: "Populer", labelEn: "Popular" },
         { key: "all", labelId: "Semua Layanan", labelEn: "Everything" },
       ];
 
   const leadArticle = articles[0] ?? null;
   const secondaryArticles = articles.slice(1, 5);
   const hasExploreContent =
-    articles.length > 0 || tournaments.length > 0 || livescores.length > 0 || realCommunityLinks.length > 0;
+    articles.length > 0 ||
+    tournaments.length > 0 ||
+    livescores.length > 0 ||
+    realCommunityLinks.length > 0;
 
   const scrollTrackBy = (ref: React.RefObject<HTMLDivElement | null>, delta: number) => {
-    ref.current?.scrollBy({ left: delta, behavior: "smooth" });
+    ref.current?.scrollBy({
+      left: delta,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
   };
 
   return (
-    <div className="nh-root mx-auto max-w-[1240px] px-4 pt-5 pb-14 sm:px-6 sm:pt-8 sm:pb-20">
+    <div className="nh-root nh-shop mx-auto max-w-[1240px] px-4 pt-5 pb-14 sm:px-6 sm:pt-8 sm:pb-20">
       {isError ? (
         <div role="alert" className="nh-notice nh-notice-bad mb-6">
           <AlertCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold text-[var(--nata-text)]">Katalog belum termuat</p>
-            <p className="text-xs text-[var(--nata-muted)]">Periksa koneksi internet, lalu muat ulang katalognya.</p>
+            <p className="text-xs text-[var(--nata-muted)]">
+              Periksa koneksi internet, lalu muat ulang katalognya.
+            </p>
           </div>
-          <button type="button" onClick={onRetry} className="nata-btn-primary !min-h-[40px] !px-4 !text-xs">
+          <button
+            type="button"
+            onClick={onRetry}
+            className="nata-btn-primary !min-h-[40px] !px-4 !text-xs"
+          >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             Muat Ulang
           </button>
@@ -438,134 +511,93 @@ function NataHomeCounterInner({
         <div role="status" className="nh-notice nh-notice-warn mb-6">
           <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="text-xs font-medium">
-            {!data.serviceActive
-              ? "Layanan pemrosesan otomatis sedang dijeda sementara oleh admin."
-              : "Saldo server sedang diisi ulang rutin. Transaksi baru akan segera dibuka kembali."}
+            {en
+              ? "New orders are paused. You can still track existing orders."
+              : "Pesanan baru sedang dijeda. Anda tetap bisa melacak pesanan sebelumnya."}
           </span>
         </div>
       ) : null}
 
-      {/* Hasil pencarian instan dari kolom cari di header */}
-      <AnimatePresence initial={false}>
-        {search.trim() ? (
-          <m.section
-            key="search"
-            aria-label="Hasil pencarian cepat"
-            className="nh-search-panel mb-8"
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22, ease: CALM_EASE }}
+      {!searching &&
+        ready &&
+        brand?.announcement_active &&
+        brand.announcement_text?.trim() &&
+        canShowMessage(brand.announcement_text) && (
+          <p className="nh-announcement">{brand.announcement_text}</p>
+        )}
+      <section aria-label="Konter top up" className="nh-counter nh-market" hidden={searching}>
+        <NataHomeFeature
+          game={games.find((g) => g.slug === activeKilatGame?.slug)}
+          en={en}
+          loading={isLoading}
+          ready={ready}
+        />
+        {hasBannerSlider ? (
+          <details
+            className="nh-campaign"
+            onToggle={(e) => {
+              if (!e.currentTarget.open) setHeroPaused(true);
+            }}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--nata-border)] pb-3">
-              <p className="flex items-center gap-2 text-xs font-bold text-[var(--nata-text)]">
-                <Search className="h-4 w-4 text-[var(--nata-rose)]" aria-hidden="true" />
-                <span>
-                  {instantSearchMatches.length} hasil untuk &ldquo;{search.trim()}&rdquo;
-                </span>
-              </p>
-              <button type="button" onClick={onClearSearch} className="nh-ghost-btn">
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-                Hapus pencarian
-              </button>
-            </div>
-            {instantSearchMatches.length === 0 ? (
-              <p className="pt-4 text-xs text-[var(--nata-muted)]">
-                Belum ada game atau layanan dengan kata itu. Coba Mobile Legends, Free Fire, Telkomsel, atau Token PLN.
-              </p>
-            ) : (
-              <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-                {instantSearchMatches.slice(0, 12).map((g) => (
-                  <a key={g.id} href={resolveNataHref(`/topup/${g.slug}`)} className="nh-search-hit">
-                    <span className="h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-[var(--nata-border)]">
-                      <NataGameAppIcon
-                        slug={g.slug}
-                        name={g.name}
-                        category={g.category}
-                        coverUrl={g.cover_url}
-                        accentHex={g.accent_hex}
-                      />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block truncate text-xs font-bold text-[var(--nata-text)]">{g.name}</span>
-                      <span className="nata-num block truncate text-[11px] text-[var(--nata-muted)]">
-                        {g.min_price_idr ? `Mulai ${formatIdr(g.min_price_idr)}` : g.publisher}
-                      </span>
-                    </span>
-                  </a>
-                ))}
-              </div>
-            )}
-          </m.section>
-        ) : null}
-      </AnimatePresence>
-
-      {/* ================================================================
-          KONTER: judul + rak pintasan (kiri) dan tiket Top Up Kilat (kanan)
-          ================================================================ */}
-      <section aria-label="Konter top up" className="nh-counter">
-        <div className="min-w-0">
-          {isLoading ? (
-            <div className="space-y-4 py-2" aria-hidden="true">
-              <div className="h-12 w-11/12 animate-pulse rounded-xl bg-[var(--nata-surface-2)]" />
-              <div className="h-12 w-3/4 animate-pulse rounded-xl bg-[var(--nata-surface-2)]" />
-              <div className="h-5 w-2/3 animate-pulse rounded-lg bg-[var(--nata-surface-2)]" />
-              <div className="flex gap-3 pt-2">
-                <div className="h-12 w-44 animate-pulse rounded-xl bg-[var(--nata-surface-2)]" />
-                <div className="h-12 w-32 animate-pulse rounded-xl bg-[var(--nata-surface-2)]" />
-              </div>
-            </div>
-          ) : hasBannerSlider ? (
-            <div>
-              <div
-                ref={heroTrackRef}
-                onScroll={handleHeroTrackScroll}
-                className="nata-carousel-track"
-                role="region"
-                aria-roledescription="carousel"
-                aria-label="Banner promosi utama"
-              >
-                {customBanners.map((b, idx) => {
-                  const href = resolveNataHref(b.target_url || "/topup/mlbb");
-                  const hasCover = Boolean(b.image_url);
-                  const Title = idx === 0 ? "h1" : "p";
-                  return (
-                    <article
-                      key={b.id}
-                      role="group"
-                      aria-roledescription="slide"
-                      aria-label={`${idx + 1} dari ${customBanners.length}`}
-                      className={`nata-carousel-slide nh-banner ${hasCover ? "nh-banner-cover" : ""}`}
-                    >
-                      {hasCover ? (
-                        <>
-                          <img
-                            src={b.image_url}
-                            alt=""
-                            aria-hidden="true"
-                            loading={idx === 0 ? "eager" : "lazy"}
-                            decoding="async"
-                            fetchPriority={idx === 0 ? "high" : "auto"}
-                            className="pointer-events-none absolute inset-0 h-full w-full object-cover"
-                          />
-                          <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[#08090a]/72" />
-                        </>
+            <summary>
+              {en ? "Store announcements" : "Info layanan Nata"} ({customBanners.length})
+            </summary>
+            <div
+              ref={heroTrackRef}
+              onScroll={handleHeroTrackScroll}
+              className="nata-carousel-track"
+              role="region"
+              aria-roledescription="carousel"
+              aria-label="Banner promosi utama"
+            >
+              {customBanners.map((b, idx) => {
+                const href = resolveNataHref(b.target_url || "/topup/mlbb");
+                const hasCover = Boolean(b.image_url);
+                const Title = "h2";
+                return (
+                  <article
+                    inert={idx !== heroIdx}
+                    key={b.id}
+                    role="group"
+                    aria-roledescription="slide"
+                    aria-label={`${idx + 1} dari ${customBanners.length}`}
+                    className={`nata-carousel-slide nh-banner ${hasCover ? "nh-banner-cover" : ""}`}
+                  >
+                    {hasCover ? (
+                      <>
+                        <img
+                          src={b.image_url}
+                          alt=""
+                          aria-hidden="true"
+                          loading="lazy"
+                          decoding="async"
+                          fetchPriority="low"
+                          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+                        />
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 bg-[#08090a]/72"
+                        />
+                      </>
+                    ) : null}
+                    <div className="relative max-w-xl">
+                      <Title
+                        className={`nh-hero-title !text-[clamp(1.6rem,1.15rem+1.9vw,2.5rem)] ${hasCover ? "!text-white" : ""}`}
+                      >
+                        {b.title}
+                      </Title>
+                      {b.subtitle ? (
+                        <p
+                          className={`mt-3 line-clamp-2 text-sm leading-relaxed ${hasCover ? "text-white/85" : "text-[var(--nata-muted)]"}`}
+                        >
+                          {b.subtitle}
+                        </p>
                       ) : null}
-                      <div className="relative max-w-xl">
-                        <Title className={`nh-hero-title !text-[clamp(1.6rem,1.15rem+1.9vw,2.5rem)] ${hasCover ? "!text-white" : ""}`}>
-                          {b.title}
-                        </Title>
-                        {b.subtitle ? (
-                          <p
-                            className={`mt-3 line-clamp-2 text-sm leading-relaxed ${hasCover ? "text-white/85" : "text-[var(--nata-muted)]"}`}
-                          >
-                            {b.subtitle}
-                          </p>
-                        ) : null}
-                        <div className="mt-5 flex flex-wrap items-center gap-3">
-                          <a href={href} className="nata-btn-primary !min-h-[46px] !px-5">
-                            <span>{b.cta_label || "Top Up Sekarang"}</span>
-                          </a>
+                      <div className="mt-5 flex flex-wrap items-center gap-3">
+                        <a href={href} className="nata-btn-primary !min-h-[46px] !px-5">
+                          <span>{b.cta_label || "Top Up Sekarang"}</span>
+                        </a>
+                        {href !== resolveNataHref("/daftar-harga") && (
                           <a
                             href={resolveNataHref("/daftar-harga")}
                             className={
@@ -576,136 +608,117 @@ function NataHomeCounterInner({
                           >
                             {en ? "Price List" : "Daftar Harga"}
                           </a>
-                        </div>
+                        )}
                       </div>
-                    </article>
-                  );
-                })}
-              </div>
-              {customBanners.length > 1 ? (
-                <div className="mt-3 flex items-center gap-1">
-                  {customBanners.map((b, idx) => (
-                    <button
-                      key={b.id}
-                      type="button"
-                      aria-label={`Tampilkan banner ${idx + 1}: ${b.title}`}
-                      aria-current={idx === heroIdx ? "true" : undefined}
-                      onClick={() => scrollHeroTo(idx)}
-                      className="nata-slide-marker"
-                    />
-                  ))}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+            {customBanners.length > 1 ? (
+              <div className="mt-3 flex items-center gap-1">
+                {customBanners.map((b, idx) => (
                   <button
+                    key={b.id}
                     type="button"
-                    onClick={() => setHeroPaused((v) => !v)}
-                    aria-label={heroPaused ? "Putar slide banner" : "Jeda slide banner"}
-                    className="nh-icon-btn ml-1"
-                  >
-                    {heroPaused ? <Play className="h-3.5 w-3.5" aria-hidden="true" /> : <Pause className="h-3.5 w-3.5" aria-hidden="true" />}
-                  </button>
-                </div>
-              ) : null}
-              <p className="sr-only" role="status" aria-live="polite">
-                {`Banner ${heroIdx + 1} dari ${customBanners.length}`}
-              </p>
-            </div>
-          ) : (
-            <div className="pt-1 sm:pt-4">
-              <h1 className="nh-hero-title">
-                {en ? (
-                  <>
-                    Diamonds, vouchers and bills, <span className="nh-mark">no queue.</span>
-                  </>
-                ) : (
-                  <>
-                    Diamond, voucher, dan tagihan <span className="nh-mark">tanpa antre.</span>
-                  </>
-                )}
-              </h1>
-              <p className="mt-4 max-w-[34rem] text-[15px] leading-relaxed text-[var(--nata-muted)]">
-                {en
-                  ? "Type your game ID or phone number, pay with QRIS, and the order is processed straight to your account. No sign-up needed."
-                  : "Ketik ID game atau nomor tujuan, bayar pakai QRIS, dan pesanan langsung diproses ke akun Anda. Tidak wajib daftar."}
-              </p>
-              <div className="mt-6 flex flex-wrap items-center gap-3">
-                <m.a href="#etalase" whileTap={{ scale: 0.97 }} className="nata-btn-primary !min-h-[48px] !px-6">
-                  <span>{en ? "Pick a game" : "Pilih Game"}</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </m.a>
-                <a href={resolveNataHref("/daftar-harga")} className="nata-btn-secondary !min-h-[48px] !px-5">
-                  {en ? "Price list" : "Daftar Harga"}
-                </a>
-                <a href={resolveNataHref("/lacak")} className="nh-text-link">
-                  {en ? "Track an order" : "Lacak Pesanan"}
-                </a>
-              </div>
-              <ul className="nh-facts" aria-label={en ? "Service facts" : "Fakta layanan"}>
-                {games.length > 0 ? (
-                  <li>
-                    <strong className="nata-num">{games.length}</strong> {en ? "services live" : "layanan aktif"}
-                  </li>
-                ) : null}
-                <li>{en ? "QRIS for every e-wallet and bank" : "QRIS semua e-wallet dan bank"}</li>
-                <li>{en ? "Instant member balance" : "Saldo Member instan"}</li>
-              </ul>
-            </div>
-          )}
-
-          {/* Rak pintasan: ubin game besar yang bisa digeser */}
-          <div className="nh-shelf-head">
-            <h2 className="text-sm font-bold text-[var(--nata-text)]">{en ? "Most searched" : "Paling sering dicari"}</h2>
-            <a href="#etalase" className="nh-text-link !min-h-9 !px-0">
-              {en ? "All services" : "Semua layanan"}
-              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </a>
-          </div>
-          <ul className="nh-quick-rail nata-no-scrollbar" aria-label={en ? "Quick shortcuts" : "Pintasan cepat"}>
-            {quickLaunchItems.map((item) => (
-              <li key={item.slug}>
-                <m.a
-                  href={resolveNataHref(`/topup/${item.slug}`)}
-                  className="nh-quick-tile group"
-                  whileTap={{ scale: 0.96 }}
+                    aria-label={`Tampilkan banner ${idx + 1}: ${b.title}`}
+                    aria-current={idx === heroIdx ? "true" : undefined}
+                    onClick={() => scrollHeroTo(idx)}
+                    className="nata-slide-marker"
+                  />
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setHeroPaused((v) => !v)}
+                  aria-label={heroPaused ? "Putar slide banner" : "Jeda slide banner"}
+                  className="nh-icon-btn ml-1"
                 >
-                  <span className="nh-quick-art">
-                    <NataGameAppIcon
-                      slug={item.slug}
-                      name={item.name}
-                      category={item.category}
-                      coverUrl={item.coverUrl}
-                      accentHex={item.accentHex}
-                    />
-                  </span>
-                  <span className="mt-2 block truncate text-[12.5px] font-bold text-[var(--nata-text)]">{item.shortName}</span>
-                  <span className="nata-num block truncate text-[11px] text-[var(--nata-muted)]">
-                    {item.minPrice ? formatIdr(item.minPrice) : en ? "Open" : "Buka"}
-                  </span>
-                </m.a>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        {/* TIKET TOP UP KILAT */}
+                  {heroPaused ? (
+                    <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+            ) : null}
+            <p className="sr-only" role="status" aria-live="polite">
+              {`Banner ${heroIdx + 1} dari ${customBanners.length}`}
+            </p>
+          </details>
+        ) : null}
+        {quickLaunchItems.length > 0 && ready && (
+          <div className="nh-picks">
+            <div className="nh-shelf-head">
+              <h2 className="text-sm font-bold text-[var(--nata-text)]">
+                {en ? "Store picks" : "Pilihan Nata"}
+              </h2>
+              <a href={resolveNataHref("/daftar-harga")} className="nh-text-link !min-h-11 !px-0">
+                {en ? "Price list" : "Daftar harga"}
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            </div>
+            <ul
+              className="nh-quick-rail nata-no-scrollbar"
+              aria-label={en ? "Quick shortcuts" : "Pintasan cepat"}
+            >
+              {quickLaunchItems.map((item) => (
+                <li key={item.slug}>
+                  <m.a
+                    href={resolveNataHref(`/topup/${item.slug}`)}
+                    className="nh-quick-tile group"
+                    whileTap={{ scale: 0.96 }}
+                  >
+                    <span className="nh-quick-art" aria-hidden="true">
+                      <NataGameAppIcon
+                        slug={item.slug}
+                        name={item.name}
+                        category={item.category}
+                        coverUrl={item.cover_url}
+                        accentHex={item.accent_hex}
+                      />
+                    </span>
+                    <span>
+                      <strong>{item.name}</strong>
+                      <span className="nata-num block">
+                        {en ? "From" : "Mulai"} {formatIdr(item.min_price_idr!)}
+                      </span>
+                    </span>
+                  </m.a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <aside aria-labelledby="nh-kilat-title" className="min-w-0">
           <div className="nh-ticket">
             <div className="nh-ticket-head">
               <div className="flex items-baseline justify-between gap-3">
-                <h2 id="nh-kilat-title" className="text-base font-extrabold text-[var(--nata-text)]">
+                <h2
+                  id="nh-kilat-title"
+                  className="text-base font-extrabold text-[var(--nata-text)]"
+                >
                   Top Up Kilat
                 </h2>
                 <span className="text-[11px] font-semibold text-[var(--nata-muted)]">
-                  {en ? "2 steps to checkout" : "2 langkah ke pembayaran"}
+                  {en ? "Select a pack to continue" : "Pilih paket untuk lanjut"}
                 </span>
               </div>
 
               <p className="nh-step">
                 <span className="nh-step-no">1</span>
                 {en ? "Choose a game" : "Pilih game"}
-                {activeKilatGame ? <span className="nh-step-value">{activeKilatGame.name}</span> : null}
+                {activeKilatGame ? (
+                  <span className="nh-step-value">{activeKilatGame.name}</span>
+                ) : null}
               </p>
 
               {quickTopupGames.length > 0 ? (
-                <div className="nh-kilat-games nata-no-scrollbar" role="tablist" aria-label="Pilih game top up kilat" onKeyDown={handleTablistKeys}>
+                <div
+                  className="nh-kilat-games nata-no-scrollbar"
+                  role="tablist"
+                  aria-label="Pilih game top up kilat"
+                  onKeyDown={handleTablistKeys}
+                >
                   {quickTopupGames.map((g) => {
                     const active = activeKilatGame?.slug === g.slug;
                     return (
@@ -746,7 +759,10 @@ function NataHomeCounterInner({
               ) : isLoading ? (
                 <div className="mt-3 flex gap-2" aria-hidden="true">
                   {Array.from({ length: 5 }).map((_, i) => (
-                    <div key={i} className="h-[52px] w-[52px] animate-pulse rounded-[14px] bg-[var(--nata-surface-2)]" />
+                    <div
+                      key={i}
+                      className="h-[52px] w-[52px] animate-pulse rounded-[14px] bg-[var(--nata-surface-2)]"
+                    />
                   ))}
                 </div>
               ) : null}
@@ -761,7 +777,11 @@ function NataHomeCounterInner({
                   {en ? "Choose a nominal" : "Pilih nominal"}
                 </p>
                 {kilatSubGroups.length > 1 ? (
-                  <div className="flex items-center gap-1 overflow-x-auto" role="group" aria-label="Jenis nominal">
+                  <div
+                    className="flex items-center gap-1 overflow-x-auto"
+                    role="group"
+                    aria-label="Jenis nominal"
+                  >
                     <button
                       type="button"
                       aria-pressed={kilatSubGroup === "all"}
@@ -770,7 +790,7 @@ function NataHomeCounterInner({
                     >
                       Semua
                     </button>
-                    {kilatSubGroups.slice(0, 2).map((grp) => (
+                    {kilatSubGroups.map((grp) => (
                       <button
                         key={grp}
                         type="button"
@@ -789,7 +809,10 @@ function NataHomeCounterInner({
                 {isLoading ? (
                   <div className="space-y-2" aria-hidden="true">
                     {Array.from({ length: 5 }).map((_, i) => (
-                      <div key={i} className="h-12 animate-pulse rounded-xl bg-[var(--nata-surface-2)]" />
+                      <div
+                        key={i}
+                        className="h-12 animate-pulse rounded-xl bg-[var(--nata-surface-2)]"
+                      />
                     ))}
                   </div>
                 ) : !activeKilatGame || kilatVisibleSkus.length === 0 ? (
@@ -797,12 +820,19 @@ function NataHomeCounterInner({
                     {activeKilatGame ? (
                       <>
                         <p>Nominal {activeKilatGame.name} sedang diperbarui.</p>
-                        <a href={resolveNataHref(`/topup/${activeKilatGame.slug}`)} className="nh-text-link !min-h-9">
+                        <a
+                          href={resolveNataHref(`/topup/${activeKilatGame.slug}`)}
+                          className="nh-text-link !min-h-9"
+                        >
                           Buka halaman {activeKilatGame.name}
                         </a>
                       </>
                     ) : (
-                      <p>{isError ? "Nominal belum termuat. Muat ulang halaman." : "Belum ada game kilat yang aktif."}</p>
+                      <p>
+                        {isError
+                          ? "Nominal belum termuat. Muat ulang halaman."
+                          : "Belum ada game kilat yang aktif."}
+                      </p>
                     )}
                   </div>
                 ) : (
@@ -810,13 +840,13 @@ function NataHomeCounterInner({
                     <m.ul
                       key={`${activeKilatGame.slug}:${kilatSubGroup}`}
                       className="nh-sku-list"
-                      initial={{ opacity: 0, x: 18 }}
+                      initial={false}
                       animate={{ opacity: 1, x: 0 }}
                       exit={{ opacity: 0, x: -18 }}
                       transition={{ duration: 0.24, ease: CALM_EASE }}
                     >
-                      {kilatVisibleSkus.map((sku, i) => {
-                        const isReady = sku.availability === "ready";
+                      {kilatVisibleSkus.map((sku) => {
+                        const isReady = ready && sku.availability === "ready";
                         const unavailLabel = formatNataSkuAvailabilityLabel({
                           availability: sku.availability,
                           start_cut_off: "",
@@ -830,12 +860,7 @@ function NataHomeCounterInner({
                           sku.sub_group,
                         );
                         return (
-                          <m.li
-                            key={sku.buyer_sku_code}
-                            initial={{ opacity: 0, y: 6 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.22, delay: 0.03 * i, ease: CALM_EASE }}
-                          >
+                          <m.li key={sku.buyer_sku_code} initial={false}>
                             {isReady ? (
                               <a
                                 href={resolveNataHref(
@@ -844,18 +869,36 @@ function NataHomeCounterInner({
                                 className="nh-sku-row group"
                               >
                                 <span className="flex min-w-0 items-center gap-2.5">
-                                  <NataItemCurrencyIcon gameSlug={activeKilatGame.slug} skuName={sku.display_name} alt="" size={24} />
-                                  <span className="truncate text-[13px] font-semibold text-[var(--nata-text)]">{cleanLabel}</span>
+                                  <NataItemCurrencyIcon
+                                    gameSlug={activeKilatGame.slug}
+                                    skuName={sku.display_name}
+                                    alt=""
+                                    size={24}
+                                  />
+                                  <span className="truncate text-[13px] font-semibold text-[var(--nata-text)]">
+                                    {cleanLabel}
+                                  </span>
                                 </span>
-                                <span className="nh-sku-price nata-num">{formatIdr(sku.selling_price_idr)}</span>
+                                <span className="nh-sku-price nata-num">
+                                  {formatIdr(sku.selling_price_idr)}
+                                </span>
                               </a>
                             ) : (
                               <div aria-disabled="true" className="nh-sku-row nh-sku-row-off">
                                 <span className="flex min-w-0 items-center gap-2.5">
-                                  <NataItemCurrencyIcon gameSlug={activeKilatGame.slug} skuName={sku.display_name} alt="" size={24} />
-                                  <span className="truncate text-[13px] font-semibold text-[var(--nata-muted)]">{cleanLabel}</span>
+                                  <NataItemCurrencyIcon
+                                    gameSlug={activeKilatGame.slug}
+                                    skuName={sku.display_name}
+                                    alt=""
+                                    size={24}
+                                  />
+                                  <span className="truncate text-[13px] font-semibold text-[var(--nata-muted)]">
+                                    {cleanLabel}
+                                  </span>
                                 </span>
-                                <span className="nh-tag-bad">{unavailLabel ?? "Gangguan"}</span>
+                                <span className="nh-tag-bad">
+                                  {ready ? (unavailLabel ?? "Gangguan") : "Dijeda"}
+                                </span>
                               </div>
                             )}
                           </m.li>
@@ -868,19 +911,35 @@ function NataHomeCounterInner({
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-[var(--nata-border-strong)] pt-3 text-xs">
                 {member ? (
-                  <button type="button" onClick={() => openMemberModal("wallet")} className="nh-ghost-btn !px-0 !text-[var(--nata-text)]">
-                    <Wallet className="h-3.5 w-3.5 text-[var(--nata-gold-text)]" aria-hidden="true" />
+                  <button
+                    type="button"
+                    onClick={() => openMemberModal("wallet")}
+                    className="nh-ghost-btn !px-0 !text-[var(--nata-text)]"
+                  >
+                    <Wallet
+                      className="h-3.5 w-3.5 text-[var(--nata-gold-text)]"
+                      aria-hidden="true"
+                    />
                     <span className="nata-num font-bold">{formatIdr(member.balanceIdr)}</span>
-                    <span className="text-[var(--nata-muted)]">· {member.points.toLocaleString("id-ID")} Poin</span>
+                    <span className="text-[var(--nata-muted)]">
+                      · {member.points.toLocaleString("id-ID")} Poin
+                    </span>
                   </button>
                 ) : (
-                  <button type="button" onClick={() => openMemberModal("wallet")} className="nh-ghost-btn !px-0">
+                  <button
+                    type="button"
+                    onClick={() => openMemberModal("wallet")}
+                    className="nh-ghost-btn !px-0"
+                  >
                     <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{en ? "Member balance" : "Masuk saldo member"}</span>
+                    <span>{en ? "Sign in to use your balance" : "Masuk untuk pakai saldo"}</span>
                   </button>
                 )}
                 {activeKilatGame ? (
-                  <a href={resolveNataHref(`/topup/${activeKilatGame.slug}`)} className="nh-text-link !min-h-9 !px-0 !text-[var(--nata-rose)]">
+                  <a
+                    href={resolveNataHref(`/topup/${activeKilatGame.slug}`)}
+                    className="nh-text-link !min-h-9 !px-0 !text-[var(--nata-rose)]"
+                  >
                     {en ? "All nominals" : "Semua nominal"}
                     <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </a>
@@ -892,12 +951,12 @@ function NataHomeCounterInner({
       </section>
 
       {/* BELI LAGI: struk mini dari transaksi sebelumnya */}
-      {repeatOrderChips.length > 0 ? (
+      {!searching && repeatOrderChips.length > 0 ? (
         <RevealBlock as="section" ariaLabel="Beli lagi" className="mt-10">
           <div className="flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-sm font-bold text-[var(--nata-text)]">
               <History className="h-4 w-4 text-[var(--nata-muted)]" aria-hidden="true" />
-              {en ? "Buy again" : "Beli lagi"}
+              {en ? "Buy again or view invoices" : "Beli lagi atau buka invoice"}
             </h2>
             <a href={resolveNataHref("/lacak")} className="nh-text-link !min-h-9 !px-0">
               {en ? "Order history" : "Riwayat transaksi"}
@@ -906,12 +965,32 @@ function NataHomeCounterInner({
           <ul className="nh-receipt-row nata-no-scrollbar mt-3">
             {repeatOrderChips.map((chip) => (
               <li key={chip.key}>
-                <a href={chip.href} className="nh-receipt">
+                <a
+                  href={chip.href}
+                  className="nh-receipt"
+                  onClick={() => {
+                    if (!chip.repeat || !member) return;
+                    try {
+                      sessionStorage.setItem(
+                        "nata-repeat",
+                        JSON.stringify({ owner: member.id, invoice: chip.key, at: Date.now() }),
+                      );
+                    } catch {
+                      /* Tujuan tetap dapat diisi manual. */
+                    }
+                  }}
+                >
                   <span className="min-w-0">
-                    <span className="block truncate text-xs font-bold text-[var(--nata-text)]">{chip.title}</span>
-                    <span className="block truncate text-[11px] text-[var(--nata-muted)]">{chip.subtitle}</span>
+                    <span className="block truncate text-xs font-bold text-[var(--nata-text)]">
+                      {chip.repeat ? (en ? "Buy again" : "Beli lagi") : "Invoice"} · {chip.title}
+                    </span>
+                    <span className="block truncate text-[11px] text-[var(--nata-muted)]">
+                      {chip.subtitle}
+                    </span>
                   </span>
-                  <span className="nata-num shrink-0 text-xs font-extrabold text-[var(--nata-text)]">{formatIdr(chip.amount)}</span>
+                  <span className="nata-num shrink-0 text-xs font-extrabold text-[var(--nata-text)]">
+                    {formatIdr(chip.amount)}
+                  </span>
                 </a>
               </li>
             ))}
@@ -919,25 +998,61 @@ function NataHomeCounterInner({
         </RevealBlock>
       ) : null}
 
-      {/* ================================================================
-          ETALASE: rel kategori (kiri di desktop) + ubin game yang tersaring
-          ================================================================ */}
-      <RevealBlock as="section" id="etalase" className="nh-etalase">
+      <section id="etalase" className="nh-etalase" aria-busy={isLoading} tabIndex={-1}>
         {/* id lama tetap tersedia untuk tautan #topup dari halaman lain */}
         <span id="topup" className="sr-only" />
         <div className="nh-etalase-head">
-          <h2 className="nh-section-title">{en ? "The shelf" : "Etalase"}</h2>
-          <p className="text-sm text-[var(--nata-muted)]">
-            {en
-              ? "Games, vouchers, credit, data, PLN tokens, and e-wallet balance."
-              : "Game, voucher, pulsa, kuota data, token PLN, dan saldo e-wallet."}
-          </p>
+          <div>
+            {searching ? (
+              <h1 className="nh-section-title">{en ? "Search results" : "Hasil pencarian"}</h1>
+            ) : (
+              <h2 className="nh-section-title">{en ? "Service catalog" : "Katalog layanan"}</h2>
+            )}
+            <p className="text-sm text-[var(--nata-muted)]" role="status">
+              {isLoading
+                ? en
+                  ? "Loading…"
+                  : "Memuat…"
+                : isError
+                  ? null
+                  : `${visibleCatalogGames.length} ${en ? "of" : "dari"} ${filteredCatalogGames.length} ${en ? "services" : "layanan"}`}
+            </p>
+          </div>
+          <div className="nh-tools">
+            <label>
+              <input
+                type="checkbox"
+                checked={availableOnly}
+                onChange={(e) => {
+                  setAvailableOnly(e.target.checked);
+                  setExpandedCatalog(false);
+                }}
+              />
+              {en ? "Available only" : "Tersedia saja"}
+            </label>
+            <select
+              aria-label={en ? "Sort by" : "Urutkan layanan"}
+              value={sort}
+              onChange={(e) => setSort(e.target.value as HomeSort)}
+            >
+              <option value="catalog">{en ? "Store order" : "Urutan toko"}</option>
+              <option value="price">{en ? "Lowest price" : "Harga terendah"}</option>
+              <option value="name">{en ? "Name A-Z" : "Nama A-Z"}</option>
+            </select>
+          </div>
         </div>
 
         <div className="nh-etalase-grid">
-            <div className="nh-rail nata-no-scrollbar" role="tablist" aria-label="Kategori etalase" onKeyDown={handleTablistKeys}>
-              {topupTabs.map((t) => {
-                const selected = !search.trim() && topupTab === t.key;
+          <div
+            className="nh-rail nata-no-scrollbar"
+            role="tablist"
+            aria-label="Kategori etalase"
+            onKeyDown={handleTablistKeys}
+          >
+            {topupTabs
+              .filter((t) => t.key === "all" || tabCounts[t.key] > 0)
+              .map((t) => {
+                const selected = topupTab === t.key;
                 return (
                   <button
                     key={t.key}
@@ -945,9 +1060,9 @@ function NataHomeCounterInner({
                     type="button"
                     role="tab"
                     aria-selected={selected}
-                    tabIndex={selected || (search.trim() && t.key === topupTab) ? 0 : -1}
+                    aria-controls="nh-results"
+                    tabIndex={selected ? 0 : -1}
                     onClick={() => {
-                      if (search.trim()) onClearSearch();
                       setTopupTab(t.key);
                       setExpandedCatalog(false);
                     }}
@@ -966,137 +1081,168 @@ function NataHomeCounterInner({
                   </button>
                 );
               })}
-            </div>
+          </div>
 
-            <div role="tabpanel" aria-labelledby={`nh-tab-${topupTab}`} className="min-w-0">
-              {search.trim() ? (
-                <div className="mb-4 flex items-center justify-between gap-2 text-xs text-[var(--nata-muted)]">
-                  <span>
-                    {en ? "Filtered by" : "Disaring dengan"} &ldquo;{search.trim()}&rdquo;
-                  </span>
-                  <button type="button" onClick={onClearSearch} className="nh-text-link !min-h-9 !px-0 !text-[var(--nata-rose)]">
-                    {en ? "Clear" : "Hapus saringan"}
-                  </button>
-                </div>
-              ) : null}
+          <div
+            id="nh-results"
+            role="tabpanel"
+            aria-labelledby={`nh-tab-${topupTab}`}
+            className="min-w-0"
+          >
+            {search.trim() ? (
+              <div className="mb-4 flex items-center justify-between gap-2 text-xs text-[var(--nata-muted)]">
+                <span>
+                  {en ? "Filtered by" : "Disaring dengan"} &ldquo;{search.trim()}&rdquo;
+                </span>
+                <button
+                  type="button"
+                  onClick={onClearSearch}
+                  className="nh-text-link !min-h-9 !px-0 !text-[var(--nata-rose)]"
+                >
+                  {en ? "Clear" : "Hapus saringan"}
+                </button>
+              </div>
+            ) : null}
 
-              {isLoading ? (
-                <div className="nh-tiles" aria-hidden="true">
-                  {Array.from({ length: 12 }).map((_, i) => (
-                    <div key={i} className="space-y-2">
-                      <div className="aspect-square animate-pulse rounded-[18px] bg-[var(--nata-surface-2)]" />
-                      <div className="h-3.5 w-3/4 animate-pulse rounded bg-[var(--nata-surface-2)]" />
-                    </div>
-                  ))}
-                </div>
-              ) : visibleCatalogGames.length === 0 ? (
-                <div className="nh-empty !py-10">
-                  <p className="text-sm font-bold text-[var(--nata-text)]">
-                    {isError ? "Etalase belum termuat" : "Belum ada layanan di kategori ini"}
-                  </p>
-                  <p className="mt-1">
-                    {isError ? "Muat ulang halaman untuk mencoba lagi." : "Buka kategori lain atau tampilkan semua layanan."}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (isError) {
-                        onRetry();
-                        return;
-                      }
-                      onClearSearch();
-                      setTopupTab("all");
-                    }}
-                    className="nata-btn-secondary mt-4"
-                  >
-                    {isError ? "Muat Ulang" : "Tampilkan Semua Layanan"}
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <m.ul className="nh-tiles" layout={animateCatalogLayout ? "position" : false}>
-                    <AnimatePresence mode="popLayout" initial={false}>
-                      {visibleCatalogGames.map((game) => {
-                        const hasRealPromo = gameSlugsWithPromo.has(game.slug);
-                        const isAllDisrupted = Boolean(game.sku_count && game.sku_count > 0 && game.ready_sku_count === 0);
-                        return (
-                          <m.li
-                            key={game.id}
-                            layout={animateCatalogLayout ? "position" : false}
-                            initial={{ opacity: 0, scale: 0.94 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            exit={{ opacity: 0, scale: 0.94 }}
-                            transition={{ duration: 0.22, ease: CALM_EASE }}
+            {isLoading ? (
+              <div className="nh-tiles" aria-hidden="true">
+                {Array.from({ length: 12 }).map((_, i) => (
+                  <div key={i} className="space-y-2">
+                    <div className="aspect-square animate-pulse rounded-[18px] bg-[var(--nata-surface-2)]" />
+                    <div className="h-3.5 w-3/4 animate-pulse rounded bg-[var(--nata-surface-2)]" />
+                  </div>
+                ))}
+              </div>
+            ) : visibleCatalogGames.length === 0 ? (
+              <div className="nh-empty !py-10">
+                <p className="text-sm font-bold text-[var(--nata-text)]">
+                  {isError
+                    ? "Etalase belum termuat"
+                    : en
+                      ? "No matching services"
+                      : "Tidak ada layanan yang cocok"}
+                </p>
+                <p className="mt-1">
+                  {isError
+                    ? "Muat ulang halaman untuk mencoba lagi."
+                    : "Buka kategori lain atau tampilkan semua layanan."}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isError) {
+                      onRetry();
+                      return;
+                    }
+                    onClearSearch();
+                    setAvailableOnly(false);
+                    setExpandedCatalog(true);
+                    setTopupTab("all");
+                  }}
+                  className="nata-btn-secondary mt-4"
+                >
+                  {isError ? "Muat Ulang" : "Tampilkan Semua Layanan"}
+                </button>
+              </div>
+            ) : (
+              <>
+                <m.ul className="nh-tiles" layout={animateCatalogLayout ? "position" : false}>
+                  <AnimatePresence mode="popLayout" initial={false}>
+                    {visibleCatalogGames.map((game) => {
+                      const hasRealPromo = gameSlugsWithPromo.has(game.slug);
+                      const isAllDisrupted = !ready || !game.ready_sku_count;
+                      return (
+                        <m.li
+                          key={game.id}
+                          layout={animateCatalogLayout ? "position" : false}
+                          initial={false}
+                          animate={{ opacity: 1, scale: 1 }}
+                          exit={{ opacity: 0, scale: 0.94 }}
+                          transition={{ duration: 0.22, ease: CALM_EASE }}
+                        >
+                          <a
+                            href={resolveNataHref(`/topup/${game.slug}`)}
+                            className="nh-tile group"
                           >
-                            <a href={resolveNataHref(`/topup/${game.slug}`)} className="nh-tile group">
-                              <span className="nh-tile-art">
-                                {isAllDisrupted ? (
-                                  <span className="nh-tile-tag nh-tile-tag-bad">Gangguan</span>
-                                ) : hasRealPromo ? (
-                                  <span className="nh-tile-tag">Promo</span>
-                                ) : null}
-                                <NataGameAppIcon
-                                  slug={game.slug}
-                                  name={game.name}
-                                  category={game.category}
-                                  coverUrl={game.cover_url}
-                                  accentHex={game.accent_hex}
-                                />
-                              </span>
-                              <span className="mt-2.5 block truncate text-[13px] font-bold leading-snug text-[var(--nata-text)]">
-                                {game.name}
-                              </span>
-                              <span
-                                className={`nata-num mt-0.5 block truncate text-[11.5px] ${
-                                  isAllDisrupted ? "font-semibold text-[var(--nata-bad-ink)]" : "text-[var(--nata-muted)]"
-                                }`}
-                              >
-                                {isAllDisrupted
-                                  ? "Sedang gangguan"
-                                  : game.min_price_idr
-                                    ? `Mulai ${formatIdr(game.min_price_idr)}`
-                                    : game.publisher}
-                              </span>
-                            </a>
-                          </m.li>
-                        );
-                      })}
-                    </AnimatePresence>
-                  </m.ul>
+                            <span className="nh-tile-art" aria-hidden="true">
+                              {isAllDisrupted ? (
+                                <span className="nh-tile-tag nh-tile-tag-bad">
+                                  {en ? "Unavailable" : "Belum tersedia"}
+                                </span>
+                              ) : hasRealPromo ? (
+                                <span className="nh-tile-tag">Promo</span>
+                              ) : null}
+                              <NataGameAppIcon
+                                slug={game.slug}
+                                name={game.name}
+                                category={game.category}
+                                coverUrl={game.cover_url}
+                                accentHex={game.accent_hex}
+                              />
+                            </span>
+                            <span className="mt-2.5 block truncate text-[13px] font-bold leading-snug text-[var(--nata-text)]">
+                              {game.name}
+                            </span>
+                            <span
+                              className={`nata-num mt-0.5 block truncate text-[11.5px] ${
+                                isAllDisrupted
+                                  ? "font-semibold text-[var(--nata-bad-ink)]"
+                                  : "text-[var(--nata-muted)]"
+                              }`}
+                            >
+                              {hasRealPromo && !isAllDisrupted && (
+                                <span className="sr-only">Promo </span>
+                              )}
+                              {isAllDisrupted
+                                ? en
+                                  ? "Unavailable"
+                                  : "Belum tersedia"
+                                : game.min_price_idr
+                                  ? `${en ? "From" : "Mulai"} ${formatIdr(game.min_price_idr)}`
+                                  : game.publisher}
+                            </span>
+                          </a>
+                        </m.li>
+                      );
+                    })}
+                  </AnimatePresence>
+                </m.ul>
 
-                  {!search.trim() && (filteredCatalogGames.length > 12 || topupTab !== "all") ? (
-                    <div className="mt-8 flex justify-center">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!expandedCatalog && topupTab !== "all" && filteredCatalogGames.length <= 12) {
-                            setTopupTab("all");
-                            setExpandedCatalog(true);
-                          } else {
-                            setExpandedCatalog((v) => !v);
-                          }
-                        }}
-                        className="nata-btn-secondary !px-7"
-                      >
-                        {expandedCatalog
-                          ? en
-                            ? "Show less"
-                            : "Ringkas Etalase"
+                {!search.trim() && (filteredCatalogGames.length > 12 || topupTab !== "all") ? (
+                  <div className="mt-8 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (
+                          !expandedCatalog &&
+                          topupTab !== "all" &&
+                          filteredCatalogGames.length <= 12
+                        ) {
+                          setTopupTab("all");
+                          setExpandedCatalog(true);
+                        } else {
+                          setExpandedCatalog((v) => !v);
+                        }
+                      }}
+                      className="nata-btn-secondary !px-7"
+                    >
+                      {expandedCatalog
+                        ? en
+                          ? "Show less"
+                          : "Ringkas Etalase"
+                        : filteredCatalogGames.length > 12
+                          ? `${en ? "Show more" : "Lihat lainnya"} (${filteredCatalogGames.length - 12})`
                           : en
-                            ? `View all ${games.length} services`
-                            : `Lihat Semua (${games.length} Layanan)`}
-                      </button>
-                    </div>
-                  ) : null}
-                </>
-              )}
+                            ? "All categories"
+                            : "Semua kategori"}
+                    </button>
+                  </div>
+                ) : null}
+              </>
+            )}
           </div>
         </div>
-      </RevealBlock>
-
-      {/* ================================================================
-          KIOS PROMO: potongan tiket dengan meter sisa kuota
-          ================================================================ */}
+      </section>
       {promoDeals.length > 0 ? (
         <PromoKiosk
           en={en}
@@ -1114,26 +1260,48 @@ function NataHomeCounterInner({
         />
       ) : (
         <section id="promo" className="nh-kiosk" aria-labelledby="nh-empty-promo">
-          <h2 id="nh-empty-promo" className="nh-section-title">Promo</h2>
+          <h2 id="nh-empty-promo" className="nh-section-title">
+            Promo
+          </h2>
           <p className="mt-2 text-sm text-[var(--nata-muted)]" role="status">
-            {isLoading ? (en ? "Loading offers…" : "Memuat promo…")
-              : isError ? (en ? "Could not load offers." : "Promo gagal dimuat.")
-              : (en ? "No offers available right now." : "Belum ada promo yang tersedia.")}
+            {isLoading
+              ? en
+                ? "Loading offers…"
+                : "Memuat promo…"
+              : isError
+                ? en
+                  ? "Could not load offers."
+                  : "Promo gagal dimuat."
+                : en
+                  ? "No offers available right now."
+                  : "Belum ada promo yang tersedia."}
           </p>
-          <a className="nh-text-link mt-3" href="#topup">{en ? "Browse products" : "Lihat etalase"}</a>
+          <a className="nh-text-link mt-3" href="#topup">
+            {en ? "Browse products" : "Lihat etalase"}
+          </a>
         </section>
       )}
 
-      {/* ================================================================
-          RUANG KOMUNITAS: artikel bernomor, papan skor, kanal resmi
-          ================================================================ */}
+      <NataOrderHelp en={en} qris={!!data?.qrisReady && ready} />
+      {!hasExploreContent && (
+        <div id="explore">
+          <a className="nh-text-link" href={resolveNataHref("/artikel")}>
+            {en ? "View guides" : "Lihat panduan"}
+          </a>
+        </div>
+      )}
       {hasExploreContent ? (
         <section id="explore" className="mt-16 space-y-12">
           {leadArticle ? (
             <RevealBlock>
               <div className="flex items-baseline justify-between gap-3">
-                <h2 className="nh-section-title">{en ? "Guides & patch notes" : "Panduan & artikel"}</h2>
-                <a href={resolveNataHref("/artikel")} className="nh-text-link !min-h-9 !px-0 !text-[var(--nata-rose)]">
+                <h2 className="nh-section-title">
+                  {en ? "Guides & patch notes" : "Panduan & artikel"}
+                </h2>
+                <a
+                  href={resolveNataHref("/artikel")}
+                  className="nh-text-link !min-h-9 !px-0 !text-[var(--nata-rose)]"
+                >
                   {en ? "All articles" : "Semua artikel"}
                   <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
@@ -1145,7 +1313,9 @@ function NataHomeCounterInner({
                       01
                     </span>
                     <p className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-                      <span className="font-bold text-[var(--nata-rose)]">{leadArticle.category}</span>
+                      <span className="font-bold text-[var(--nata-rose)]">
+                        {leadArticle.category}
+                      </span>
                       <span aria-hidden="true" className="text-[var(--nata-subtle)]">
                         ·
                       </span>
@@ -1153,13 +1323,17 @@ function NataHomeCounterInner({
                       <span aria-hidden="true" className="text-[var(--nata-subtle)]">
                         ·
                       </span>
-                      <span className="text-[var(--nata-subtle)]">{formatRelativeDateId(leadArticle.published_at)}</span>
+                      <span className="text-[var(--nata-subtle)]">
+                        {formatRelativeDateId(leadArticle.published_at)}
+                      </span>
                     </p>
                     <h3 className="mt-2 text-xl font-extrabold leading-snug text-[var(--nata-text)] group-hover:underline sm:text-2xl">
                       {leadArticle.title}
                     </h3>
                     {leadArticle.excerpt ? (
-                      <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-[var(--nata-muted)]">{leadArticle.excerpt}</p>
+                      <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-[var(--nata-muted)]">
+                        {leadArticle.excerpt}
+                      </p>
                     ) : null}
                     <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-bold text-[var(--nata-text)]">
                       {en ? "Read the guide" : "Baca panduan"}
@@ -1171,13 +1345,18 @@ function NataHomeCounterInner({
                   <ol className="nh-article-list">
                     {secondaryArticles.map((art, idx) => (
                       <li key={art.id}>
-                        <a href={resolveNataHref(`/artikel/${art.slug}`)} className="nh-article-row group">
+                        <a
+                          href={resolveNataHref(`/artikel/${art.slug}`)}
+                          className="nh-article-row group"
+                        >
                           <span className="nh-index-sm nata-num" aria-hidden="true">
                             {String(idx + 2).padStart(2, "0")}
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center gap-2 text-[11px] text-[var(--nata-muted)]">
-                              <span className="font-semibold text-[var(--nata-rose)]">{art.game_name}</span>
+                              <span className="font-semibold text-[var(--nata-rose)]">
+                                {art.game_name}
+                              </span>
                               <span aria-hidden="true">·</span>
                               <span>{formatRelativeDateId(art.published_at)}</span>
                             </span>
@@ -1199,7 +1378,9 @@ function NataHomeCounterInner({
               {tournaments.length > 0 ? (
                 <div className="min-w-0">
                   <div className="flex items-baseline justify-between gap-2">
-                    <h2 className="nh-section-title !text-lg">{en ? "Community tournaments" : "Turnamen komunitas"}</h2>
+                    <h2 className="nh-section-title !text-lg">
+                      {en ? "Community tournaments" : "Turnamen komunitas"}
+                    </h2>
                     <span className="nata-num text-xs text-[var(--nata-muted)]">
                       {tournaments.length} {en ? "events" : "jadwal"}
                     </span>
@@ -1207,15 +1388,24 @@ function NataHomeCounterInner({
                   <ul className="nh-board mt-4">
                     {tournaments.map((trn) => {
                       const isFull = trn.registered_teams >= trn.max_teams || trn.status !== "open";
-                      const fillPct = trn.max_teams > 0 ? Math.min(100, Math.round((trn.registered_teams / trn.max_teams) * 100)) : 0;
+                      const fillPct =
+                        trn.max_teams > 0
+                          ? Math.min(100, Math.round((trn.registered_teams / trn.max_teams) * 100))
+                          : 0;
                       return (
                         <li key={trn.id} className="nh-board-row">
                           <div className="flex min-w-0 items-center gap-3">
                             <span className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-[var(--nata-border)]">
-                              <NataGameAppIcon slug={trn.game_slug} name={trn.game_name} category="game" />
+                              <NataGameAppIcon
+                                slug={trn.game_slug}
+                                name={trn.game_name}
+                                category="game"
+                              />
                             </span>
                             <div className="min-w-0">
-                              <h3 className="truncate text-sm font-bold text-[var(--nata-text)]">{trn.title}</h3>
+                              <h3 className="truncate text-sm font-bold text-[var(--nata-text)]">
+                                {trn.title}
+                              </h3>
                               <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[var(--nata-muted)]">
                                 <span className="inline-flex items-center gap-1 font-semibold text-[var(--nata-gold-text)]">
                                   <Gift className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1230,7 +1420,10 @@ function NataHomeCounterInner({
                               </p>
                               <div className="mt-2 flex items-center gap-2">
                                 <span className="nh-meter w-28" aria-hidden="true">
-                                  <span className="nh-meter-fill" style={{ transform: `scaleX(${fillPct / 100})` }} />
+                                  <span
+                                    className="nh-meter-fill"
+                                    style={{ transform: `scaleX(${fillPct / 100})` }}
+                                  />
                                 </span>
                                 <span className="nata-num inline-flex items-center gap-1 text-[11px] text-[var(--nata-muted)]">
                                   <Users className="h-3 w-3" aria-hidden="true" />
@@ -1243,7 +1436,13 @@ function NataHomeCounterInner({
                             href={resolveNataHref(`/turnamen/${trn.slug}`)}
                             className={`shrink-0 ${isFull ? "nata-btn-secondary" : "nata-btn-primary"} !min-h-[40px] !px-4 !text-xs`}
                           >
-                            {isFull ? (en ? "View details" : "Lihat Detail") : en ? "Register team" : "Daftar Tim"}
+                            {isFull
+                              ? en
+                                ? "View details"
+                                : "Lihat Detail"
+                              : en
+                                ? "Register team"
+                                : "Daftar Tim"}
                           </a>
                         </li>
                       );
@@ -1254,7 +1453,9 @@ function NataHomeCounterInner({
 
               {livescores.length > 0 ? (
                 <div className="min-w-0">
-                  <h2 className="nh-section-title !text-lg">{en ? "Match scores" : "Papan skor"}</h2>
+                  <h2 className="nh-section-title !text-lg">
+                    {en ? "Match scores" : "Papan skor"}
+                  </h2>
                   <ul className="nh-board mt-4">
                     {livescores.map((mt) => (
                       <li key={mt.id} className="nh-score">
@@ -1264,14 +1465,24 @@ function NataHomeCounterInner({
                           </span>
                           <span
                             className={`nh-score-status ${
-                              mt.status === "live" ? "is-live" : mt.status === "finished" ? "is-done" : ""
+                              mt.status === "live"
+                                ? "is-live"
+                                : mt.status === "finished"
+                                  ? "is-done"
+                                  : ""
                             }`}
                           >
-                            {mt.status === "live" ? "LIVE" : mt.status === "finished" ? "Selesai" : "Jadwal"}
+                            {mt.status === "live"
+                              ? "LIVE"
+                              : mt.status === "finished"
+                                ? "Selesai"
+                                : "Jadwal"}
                           </span>
                         </div>
                         <div className="mt-2.5 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-                          <span className="truncate text-sm font-bold text-[var(--nata-text)]">{mt.team_a}</span>
+                          <span className="truncate text-sm font-bold text-[var(--nata-text)]">
+                            {mt.team_a}
+                          </span>
                           <span className="nh-score-num nata-num">
                             {mt.score_a}
                             <span aria-hidden="true" className="px-1 text-[var(--nata-subtle)]">
@@ -1280,10 +1491,14 @@ function NataHomeCounterInner({
                             <span className="sr-only">{en ? " to " : " lawan "}</span>
                             {mt.score_b}
                           </span>
-                          <span className="truncate text-right text-sm font-bold text-[var(--nata-text)]">{mt.team_b}</span>
+                          <span className="truncate text-right text-sm font-bold text-[var(--nata-text)]">
+                            {mt.team_b}
+                          </span>
                         </div>
                         {mt.match_time_label ? (
-                          <p className="mt-1.5 text-[11px] text-[var(--nata-subtle)]">{mt.match_time_label}</p>
+                          <p className="mt-1.5 text-[11px] text-[var(--nata-subtle)]">
+                            {mt.match_time_label}
+                          </p>
                         ) : null}
                       </li>
                     ))}
@@ -1308,18 +1523,35 @@ function NataHomeCounterInner({
               <ul className="flex flex-wrap items-center gap-2">
                 {realCommunityLinks.map((ch) => (
                   <li key={ch.key}>
-                    <a href={ch.href} target="_blank" rel="noopener noreferrer" className="nata-btn-secondary !min-h-[44px] !px-4 !text-xs">
+                    <a
+                      href={ch.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="nata-btn-secondary !min-h-[44px] !px-4 !text-xs"
+                    >
                       {ch.kind === "wa" ? (
-                        <MessageCircle className="h-3.5 w-3.5 text-[var(--nata-good-ink)]" aria-hidden="true" />
+                        <MessageCircle
+                          className="h-3.5 w-3.5 text-[var(--nata-good-ink)]"
+                          aria-hidden="true"
+                        />
                       ) : ch.kind === "ig" ? (
-                        <Instagram className="h-3.5 w-3.5 text-[var(--nata-rose)]" aria-hidden="true" />
+                        <Instagram
+                          className="h-3.5 w-3.5 text-[var(--nata-rose)]"
+                          aria-hidden="true"
+                        />
                       ) : ch.kind === "dc" ? (
-                        <Users className="h-3.5 w-3.5 text-[var(--nata-gold-text)]" aria-hidden="true" />
+                        <Users
+                          className="h-3.5 w-3.5 text-[var(--nata-gold-text)]"
+                          aria-hidden="true"
+                        />
                       ) : (
                         <Play className="h-3.5 w-3.5" aria-hidden="true" />
                       )}
                       <span>{ch.label}</span>
-                      <ExternalLink className="h-3 w-3 text-[var(--nata-subtle)]" aria-hidden="true" />
+                      <ExternalLink
+                        className="h-3 w-3 text-[var(--nata-subtle)]"
+                        aria-hidden="true"
+                      />
                     </a>
                   </li>
                 ))}
@@ -1364,10 +1596,17 @@ function PromoKiosk({
             Nata Gaming Fest
           </h2>
           <p className="mt-1 text-sm text-[var(--nata-muted)]">
-            {en ? "Special prices on selected packs while quota lasts." : "Harga khusus paket pilihan selama kuota masih ada."}
+            {en
+              ? "Special prices on selected packs while quota lasts."
+              : "Harga khusus paket pilihan selama kuota masih ada."}
           </p>
         </div>
-        <div className="nh-seg" role="tablist" aria-label="Status promo" onKeyDown={handleTablistKeys}>
+        <div
+          className="nh-seg"
+          role="tablist"
+          aria-label="Status promo"
+          onKeyDown={handleTablistKeys}
+        >
           {(["ongoing", "upcoming"] as const).map((t) => {
             const selected = promoTab === t;
             return (
@@ -1389,7 +1628,13 @@ function PromoKiosk({
                   />
                 ) : null}
                 <span className="relative">
-                  {t === "ongoing" ? (en ? "Running" : "Berlangsung") : en ? "Upcoming" : "Akan Datang"}
+                  {t === "ongoing"
+                    ? en
+                      ? "Running"
+                      : "Berlangsung"
+                    : en
+                      ? "Upcoming"
+                      : "Akan Datang"}
                 </span>
               </button>
             );
@@ -1398,8 +1643,17 @@ function PromoKiosk({
       </div>
 
       {promoGameFilterOptions.length > 1 ? (
-        <div className="nata-no-scrollbar mt-4 flex flex-nowrap gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Filter game promo">
-          <button type="button" aria-pressed={promoGameFilter === "all"} onClick={() => setPromoGameFilter("all")} className="nata-filter-pill">
+        <div
+          className="nata-no-scrollbar mt-4 flex flex-nowrap gap-1.5 overflow-x-auto pb-1"
+          role="group"
+          aria-label="Filter game promo"
+        >
+          <button
+            type="button"
+            aria-pressed={promoGameFilter === "all"}
+            onClick={() => setPromoGameFilter("all")}
+            className="nata-filter-pill"
+          >
             {en ? "All" : "Semua"}
           </button>
           {promoGameFilterOptions.map(([slug, name]) => (
@@ -1429,25 +1683,47 @@ function PromoKiosk({
           </div>
         ) : (
           <>
-            <div ref={trackRef} className="nh-stub-track" role="region" aria-label={en ? "Promo packs" : "Paket promo"}>
+            <div
+              ref={trackRef}
+              className="nh-stub-track"
+              role="region"
+              aria-label={en ? "Promo packs" : "Paket promo"}
+            >
               {deals.map((deal, i) => {
-                const remaining = deal.quota_total > 0 ? Math.max(0, deal.quota_total - deal.quota_used) : null;
-                const ratio = deal.quota_total > 0 ? Math.min(1, Math.max(0, remaining! / deal.quota_total)) : null;
-                const cleanTitle = formatNataSkuCardTitle(deal.title, deal.game_name, deal.game_slug);
+                const remaining =
+                  deal.quota_total > 0 ? Math.max(0, deal.quota_total - deal.quota_used) : null;
+                const ratio =
+                  deal.quota_total > 0
+                    ? Math.min(1, Math.max(0, remaining! / deal.quota_total))
+                    : null;
+                const cleanTitle = formatNataSkuCardTitle(
+                  deal.title,
+                  deal.game_name,
+                  deal.game_slug,
+                );
                 return (
                   <a
                     key={deal.id}
-                    href={resolveNataHref(`/topup/${deal.game_slug}?sku=${encodeURIComponent(deal.buyer_sku_code)}`)}
+                    href={resolveNataHref(
+                      `/topup/${deal.game_slug}?sku=${encodeURIComponent(deal.buyer_sku_code)}`,
+                    )}
                     className="nh-stub"
                   >
                     <span className="nh-stub-top">
                       <span className="min-w-0">
-                        <span className="block truncate text-[11px] font-medium text-[var(--nata-muted)]">{deal.game_name}</span>
+                        <span className="block truncate text-[11px] font-medium text-[var(--nata-muted)]">
+                          {deal.game_name}
+                        </span>
                         <span className="mt-1 block line-clamp-2 text-[14px] font-bold leading-snug text-[var(--nata-text)]">
                           {cleanTitle}
                         </span>
                       </span>
-                      <NataItemCurrencyIcon gameSlug={deal.game_slug} skuName={deal.title} alt="" size={30} />
+                      <NataItemCurrencyIcon
+                        gameSlug={deal.game_slug}
+                        skuName={deal.title}
+                        alt=""
+                        size={30}
+                      />
                     </span>
                     <span className="nh-perf nh-perf-tight" aria-hidden="true" />
                     <span className="nh-stub-bottom">
@@ -1455,13 +1731,17 @@ function PromoKiosk({
                         <span className="nata-num text-lg font-extrabold text-[var(--nata-text)]">
                           {formatIdr(deal.promo_price_idr)}
                         </span>
-                        {deal.discount_pct > 0 ? <span className="nh-discount nata-num">-{deal.discount_pct}%</span> : null}
+                        {deal.discount_pct > 0 ? (
+                          <span className="nh-discount nata-num">-{deal.discount_pct}%</span>
+                        ) : null}
                       </span>
                       <span className="mt-1 flex items-center justify-between gap-2 text-[11px] text-[var(--nata-muted)]">
                         {deal.original_price_idr > deal.promo_price_idr ? (
-                          <span className="nata-num text-[var(--nata-subtle)] line-through">{formatIdr(deal.original_price_idr)}</span>
+                          <span className="nata-num text-[var(--nata-subtle)] line-through">
+                            {formatIdr(deal.original_price_idr)}
+                          </span>
                         ) : (
-                          <span>{deal.points_bonus > 0 ? `+${deal.points_bonus} Poin` : "Harga spesial"}</span>
+                          <span>{en ? "Offer" : "Promo"}</span>
                         )}
                         {remaining !== null ? (
                           <span className="nata-num font-semibold text-[var(--nata-warn-ink)]">
@@ -1490,10 +1770,20 @@ function PromoKiosk({
             </div>
             {deals.length > 3 ? (
               <div className="mt-3 hidden justify-end gap-2 sm:flex">
-                <button type="button" onClick={() => onScrollBy(-280)} aria-label="Geser paket promo ke kiri" className="nh-icon-btn">
+                <button
+                  type="button"
+                  onClick={() => onScrollBy(-280)}
+                  aria-label="Geser paket promo ke kiri"
+                  className="nh-icon-btn"
+                >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
-                <button type="button" onClick={() => onScrollBy(280)} aria-label="Geser paket promo ke kanan" className="nh-icon-btn">
+                <button
+                  type="button"
+                  onClick={() => onScrollBy(280)}
+                  aria-label="Geser paket promo ke kanan"
+                  className="nh-icon-btn"
+                >
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
@@ -1505,7 +1795,13 @@ function PromoKiosk({
   );
 }
 
-export function NataHomeCounterView({ embeddedInEbrystore = false }: { embeddedInEbrystore?: boolean }) {
+export function NataHomeCounterView({
+  embeddedInEbrystore = false,
+  initialData,
+}: {
+  embeddedInEbrystore?: boolean;
+  initialData?: Awaited<ReturnType<typeof getNataDiscovery>>;
+}) {
   const [search, setSearch] = useState("");
   const [initialTab, setInitialTab] = useState<TopupTabKey>("voucher_game");
 
@@ -1519,9 +1815,11 @@ export function NataHomeCounterView({ embeddedInEbrystore = false }: { embeddedI
   }, []);
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["nata-home"],
-    queryFn: () => getNataStorefrontHome(),
+    queryKey: ["nata-home", "discovery"],
+    initialData,
+    queryFn: () => getNataDiscovery(),
     staleTime: 25_000,
+    refetchInterval: 60_000,
   });
 
   return (
@@ -1531,6 +1829,7 @@ export function NataHomeCounterView({ embeddedInEbrystore = false }: { embeddedI
       onQuickSearch={setSearch}
       searchValue={search}
       activeNav="topup"
+      homeDiscovery
     >
       <LazyMotion features={domMax}>
         <MotionConfig reducedMotion="user">

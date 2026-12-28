@@ -1,5 +1,11 @@
 # Catatan pembaruan EBRYSTORE
 
+### 28 Desember 2026 | Beranda NataGamestore
+
+- Beranda menampilkan produk, harga awal dan pilihan nominal langsung dari katalog publik pada HTML awal.
+- Pencarian mendukung singkatan, kategori, urutan harga atau nama, serta filter ketersediaan. Promo memerlukan SKU yang tersedia, diskon dan sisa kuota.
+- Beli ulang member meneruskan nomor invoice lewat penyimpanan sesi. ID tujuan dan zona tidak disertakan pada URL dari beranda.
+
 ### 28 Desember 2026 | Rekonsiliasi dan Live Command Center Nata
 
 - Cron membaca lima antrean melalui `nata_queue_snapshot` dalam satu permintaan. Jika RPC gagal, cron menjalankan pembacaan lama. Batas, rotasi dan rentang pemulihan QRIS tetap berlaku.
