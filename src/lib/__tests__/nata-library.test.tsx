@@ -21,7 +21,26 @@ vi.mock("@tanstack/react-start", () => ({
     },
   }),
 }));
-const order = {
+const order: NataGuestOrderView & { dispatched_at: string } = {
+  category: "game",
+  brand: "MLBB",
+  target_user_id: "998877",
+  target_zone_id: "1234",
+  target_combined: "9988771234",
+  target_nickname: null,
+  guest_whatsapp_masked: "08***",
+  base_price_idr: 10000,
+  discount_idr: 0,
+  voucher_code: null,
+  admin_fee_idr: 0,
+  unique_code: 0,
+  payable_amount_idr: 10000,
+  payment_provider: "nata_member_balance",
+  qr_payload: null,
+  payment_issuer: null,
+  provider_sn: null,
+  provider_message: null,
+  expired_at: "2026-12-28T00:15:00Z",
   invoice_number: "NATA-1",
   game_slug: "mlbb",
   game_name: "MLBB",
@@ -48,7 +67,7 @@ describe("Nata member and admin", () => {
     expect(renderToStaticMarkup(<OrderTimeline order={order} />)).toContain("1.00 detik");
   });
   it("only reorders successful transactions without exposing game IDs in links", () => {
-    const data = { ...order, target_user_id: "998877" } as NataGuestOrderView;
+    const data = order;
     const html = renderToStaticMarkup(<Reorder order={data} owner="a" />);
     expect(html).toContain("/topup/mlbb?sku=d1");
     expect(html).not.toContain("998877");
@@ -70,7 +89,7 @@ describe("Nata member and admin", () => {
     });
     const html = renderToStaticMarkup(
       <QueryClientProvider client={qc}>
-        <MemberLibrary owner="a" orders={[order as NataGuestOrderView]} />
+        <MemberLibrary owner="a" orders={[order]} />
         <NataMissions owner="a" />
       </QueryClientProvider>,
     );

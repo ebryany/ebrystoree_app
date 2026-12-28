@@ -214,6 +214,7 @@ export const getNataExecutiveDashboard = createServerFn({ method: "GET" })
     return {
       unauthenticated: false as const,
       forbidden: false as const,
+      canMonitor: admin.role==="owner"||admin.permissions?.all===true||admin.permissions?.orders===true,
       days: data.days,
       triage: {
         failedOrReview,

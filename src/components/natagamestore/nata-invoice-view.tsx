@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
+import {useNataLive} from "./use-nata-live";
 import {
   AlertCircle,
   ArrowLeft,
@@ -412,7 +413,7 @@ export function NataInvoiceView({
   );
 
   const fetchInvoice = useCallback(
-    async (opts?: { manual?: boolean; last4Override?: string; showQrCheckOverlay?: boolean }) => {
+    async (opts?: { manual?: boolean; last4Override?: string; showQrCheckOverlay?: boolean; signalOnly?:boolean }) => {
       if (inFlightRef.current && !opts?.last4Override) return;
       inFlightRef.current = true;
 
@@ -436,7 +437,7 @@ export function NataInvoiceView({
             invoiceNumber,
             ...(token ? { guestToken: token } : {}),
             ...(effectiveLast4 ? { whatsappLast4: effectiveLast4 } : {}),
-            triggerCheck: true,
+            triggerCheck: !opts?.signalOnly,
           },
         });
 
@@ -506,6 +507,22 @@ export function NataInvoiceView({
     [announceLive, invoiceNumber, token, triggerQrisPaidCelebration, verifiedLast4],
   );
 
+  const monitorInvoice = order?.invoice_number === invoiceNumber.toUpperCase() &&
+    order.fulfillment_status !== "succeeded" && order.wallet_refund_state !== "credited" &&
+    (order.payment_status === "paid" || order.payment_status === "waiting_payment" ||
+      (order.payment_status === "expired" && Date.now() - Date.parse(order.expired_at) < 20 * 60_000));
+  const online = useNataLive(monitorInvoice ? {
+    type: "invoice", invoiceNumber: order.invoice_number,
+    guestToken: token || undefined, whatsappLast4: verifiedLast4 || undefined,
+  } : null, () => void fetchInvoice({ signalOnly: true }));
+  useEffect(() => {
+    if (!monitorInvoice || online || order.payment_status === "waiting_payment" ||
+      ["queued","pending","dispatching"].includes(order.fulfillment_status)) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void fetchInvoice({ signalOnly: true });
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [online, monitorInvoice, order, fetchInvoice]);
   useEffect(() => {
     void fetchInvoice();
   }, [fetchInvoice]);

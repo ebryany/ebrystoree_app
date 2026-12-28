@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {useNataLive} from "./use-nata-live";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
@@ -335,6 +336,18 @@ export function NataShell({
   });
 
   const member = memberData?.authenticated ? memberData.member : null;
+  const live = useNataLive(member?{type:"member"}:null,()=>{
+    for(const key of ["nata-member-state","nata-member-wallet","nata-member-rewards","nata-library"])
+      void queryClient.invalidateQueries({queryKey:[key]});
+  },member?.id);
+  useEffect(()=>{
+    if(!member?.id||live)return;
+    const timer=window.setInterval(()=>{
+      if(!document.hidden)for(const key of ["nata-member-state","nata-member-wallet"])
+        void queryClient.invalidateQueries({queryKey:[key]});
+    },30000);
+    return ()=>clearInterval(timer);
+  },[member?.id,live,queryClient]);
   const recentOrders = memberData?.recentOrders ?? [];
 
   const waHref = buildWhatsappUrl(brand.whatsapp_cs, brand.brand_name);

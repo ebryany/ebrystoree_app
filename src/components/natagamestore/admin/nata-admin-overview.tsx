@@ -19,6 +19,7 @@ import { getNataExecutiveDashboard } from "@/lib/natagamestore/admin-suite-ops.f
 import { triggerNataDigiflazzAction } from "@/lib/natagamestore/admin.functions";
 import { formatIdr, resolveNataHref } from "@/lib/natagamestore/types";
 import { NataAdminShell } from "./nata-admin-shell";
+import {LiveCenter} from "./nata-live-center";
 import { NataAdminBanner, NataAdminStateBlock, NataAdminStatusBadge } from "./nata-admin-ui";
 import "./nata-admin-overview.css";
 
@@ -534,6 +535,7 @@ export function NataAdminOverviewView() {
               </NataAdminBanner>
             ) : null}
 
+            {d.canMonitor&&<LiveCenter/>}
             {/* Command Quick-Action Strip */}
             <div className="no-command-strip">
               <div className="flex items-center gap-3">

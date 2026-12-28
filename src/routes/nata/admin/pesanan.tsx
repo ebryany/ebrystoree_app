@@ -8,5 +8,11 @@ export const Route = createFileRoute("/nata/admin/pesanan")({
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),
-  component: () => <NataAdminOrdersView />,
+  validateSearch: (q: Record<string, unknown>) => ({
+    q: typeof q.q === "string" && /^NATA-[A-Z0-9-]{1,35}$/.test(q.q) ? q.q : undefined,
+  }),
+  component: function Orders() {
+    const { q } = Route.useSearch();
+    return <NataAdminOrdersView key={q} initialSearch={q} />;
+  },
 });

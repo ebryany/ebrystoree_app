@@ -1,5 +1,12 @@
 # Catatan pembaruan EBRYSTORE
 
+### 28 Desember 2026 | Rekonsiliasi dan Live Command Center Nata
+
+- Cron membaca lima antrean melalui `nata_queue_snapshot` dalam satu permintaan. Jika RPC gagal, cron menjalankan pembacaan lama. Batas, rotasi dan rentang pemulihan QRIS tetap berlaku.
+- Kanal privat Supabase mengirim sinyal ke VPS. Stream HTTPS memeriksa sesi member, izin Pesanan, atau akses invoice. Klien menerima penanda perubahan dan mengambil ulang data melalui API terotorisasi. Stream diperbarui setiap dua menit, dengan polling cadangan.
+- Beranda admin menampilkan omzet dan laba pesanan terkirim tanpa refund, waktu pengiriman, antrean, refund saldo dan keberhasilan per layanan. Filter monitor berdasarkan waktu pembuatan pesanan (1 jam, 24 jam, 7 hari) serta metode pembayaran. Tautan invoice memfilter halaman Pesanan.
+- Migrasi `20261228140000_nata_live.sql` hanya menambah fungsi dan trigger Nata. Uji SQL: `node scripts/test-nata-live.mjs <direktori paket PGlite>`. Uji akses dan isolasi stream: `src/lib/__tests__/nata-live.test.ts`.
+
 ### 28 Desember 2026 | Aktivitas member dan analisis pengiriman Nata
 
 - Akun game dan nominal favorit tersimpan per member. Beli lagi mengambil tujuan dari riwayat sesi yang sama dan meminta konfirmasi. Jika total berubah, checkout membatalkan klaim promo dan meminta pembeli memeriksa ulang.

@@ -15,6 +15,7 @@ import { escapeCsvFormulaCell } from "@/lib/natagamestore/admin-modules";
 import { formatIdr } from "@/lib/natagamestore/types";
 import { NataNativeDialog } from "../nata-shell";
 import { NataAdminShell } from "./nata-admin-shell";
+import {useNataLive} from "../use-nata-live";
 import {DeliveryChart,OrderTimeline} from "./nata-delivery-chart";
 import {
   NataAdminBanner,
@@ -56,8 +57,8 @@ interface PendingConfirmState {
   danger: boolean;
 }
 
-export function NataAdminOrdersView() {
-  const [search, setSearch] = useState("");
+export function NataAdminOrdersView({initialSearch=""}:{initialSearch?:string}={}) {
+  const [search, setSearch] = useState(initialSearch);
   const [days,setDays]=useState<"all"|"1"|"7"|"30">("all");
   const [product,setProduct]=useState("");
   const [paymentStatus, setPaymentStatus] = useState<PaymentFilter>("all");
@@ -78,7 +79,9 @@ export function NataAdminOrdersView() {
         data: { search, paymentStatus, fulfillmentStatus, limit: 100,days,product:product||undefined },
       }),
     staleTime: 15_000,
+    refetchInterval:30000,
   });
+  useNataLive(data&&!data.unauthenticated?{type:"admin"}:null,()=>void refetch({cancelRefetch:false}));
 
   const rawOrders = data && !data.unauthenticated ? data.orders ?? [] : [];
 

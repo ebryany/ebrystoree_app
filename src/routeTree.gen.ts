@@ -108,6 +108,7 @@ import { Route as AuthenticatedSellerPerformaRouteImport } from './routes/_authe
 import { Route as AuthenticatedSellerPesananRouteImport } from './routes/_authenticated/seller.pesanan'
 import { Route as AuthenticatedSellerProdukRouteImport } from './routes/_authenticated/seller.produk'
 import { Route as ApiAiStreamRouteImport } from './routes/api/ai/stream'
+import { Route as ApiPublicNataLiveRouteImport } from './routes/api/public/nata-live'
 import { Route as AsAiIndexRouteImport } from './routes/as/ai/index'
 import { Route as AsAiAgentsRouteImport } from './routes/as/ai/agents'
 import { Route as AsAiApprovalsRouteImport } from './routes/as/ai/approvals'
@@ -819,6 +820,11 @@ const AuthenticatedSellerProdukRoute =
 const ApiAiStreamRoute = ApiAiStreamRouteImport.update({
   id: '/api/ai/stream',
   path: '/api/ai/stream',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicNataLiveRoute = ApiPublicNataLiveRouteImport.update({
+  id: '/api/public/nata-live',
+  path: '/api/public/nata-live',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AsAiIndexRoute = AsAiIndexRouteImport.update({
@@ -1924,6 +1930,7 @@ export interface FileRoutesByFullPath {
   '/seller/pesanan': typeof AuthenticatedSellerPesananRoute
   '/seller/produk': typeof AuthenticatedSellerProdukRouteWithChildren
   '/api/ai/stream': typeof ApiAiStreamRoute
+  '/api/public/nata-live': typeof ApiPublicNataLiveRoute
   '/as/ai/agents': typeof AsAiAgentsRoute
   '/as/ai/approvals': typeof AsAiApprovalsRoute
   '/as/ai/budget': typeof AsAiBudgetRoute
@@ -2191,6 +2198,7 @@ export interface FileRoutesByTo {
   '/seller/performa': typeof AuthenticatedSellerPerformaRoute
   '/seller/pesanan': typeof AuthenticatedSellerPesananRoute
   '/api/ai/stream': typeof ApiAiStreamRoute
+  '/api/public/nata-live': typeof ApiPublicNataLiveRoute
   '/as/ai/agents': typeof AsAiAgentsRoute
   '/as/ai/approvals': typeof AsAiApprovalsRoute
   '/as/ai/budget': typeof AsAiBudgetRoute
@@ -2476,6 +2484,7 @@ export interface FileRoutesById {
   '/_authenticated/seller/pesanan': typeof AuthenticatedSellerPesananRoute
   '/_authenticated/seller/produk': typeof AuthenticatedSellerProdukRouteWithChildren
   '/api/ai/stream': typeof ApiAiStreamRoute
+  '/api/public/nata-live': typeof ApiPublicNataLiveRoute
   '/as/ai/agents': typeof AsAiAgentsRoute
   '/as/ai/approvals': typeof AsAiApprovalsRoute
   '/as/ai/budget': typeof AsAiBudgetRoute
@@ -2761,6 +2770,7 @@ export interface FileRouteTypes {
     | '/seller/pesanan'
     | '/seller/produk'
     | '/api/ai/stream'
+    | '/api/public/nata-live'
     | '/as/ai/agents'
     | '/as/ai/approvals'
     | '/as/ai/budget'
@@ -3028,6 +3038,7 @@ export interface FileRouteTypes {
     | '/seller/performa'
     | '/seller/pesanan'
     | '/api/ai/stream'
+    | '/api/public/nata-live'
     | '/as/ai/agents'
     | '/as/ai/approvals'
     | '/as/ai/budget'
@@ -3312,6 +3323,7 @@ export interface FileRouteTypes {
     | '/_authenticated/seller/pesanan'
     | '/_authenticated/seller/produk'
     | '/api/ai/stream'
+    | '/api/public/nata-live'
     | '/as/ai/agents'
     | '/as/ai/approvals'
     | '/as/ai/budget'
@@ -3541,6 +3553,7 @@ export interface RootRouteChildren {
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiAiStreamRoute: typeof ApiAiStreamRoute
+  ApiPublicNataLiveRoute: typeof ApiPublicNataLiveRoute
   ApiMobileV1SplatRoute: typeof ApiMobileV1SplatRoute
   ApiPublicAnalyticsTrackRoute: typeof ApiPublicAnalyticsTrackRoute
   ApiPublicAnalyticsVitalsRoute: typeof ApiPublicAnalyticsVitalsRoute
@@ -4271,6 +4284,13 @@ declare module '@tanstack/react-router' {
       path: '/api/ai/stream'
       fullPath: '/api/ai/stream'
       preLoaderRoute: typeof ApiAiStreamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/nata-live': {
+      id: '/api/public/nata-live'
+      path: '/api/public/nata-live'
+      fullPath: '/api/public/nata-live'
+      preLoaderRoute: typeof ApiPublicNataLiveRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/as/ai/': {
@@ -6211,6 +6231,7 @@ const rootRouteChildren: RootRouteChildren = {
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiAiStreamRoute: ApiAiStreamRoute,
+  ApiPublicNataLiveRoute: ApiPublicNataLiveRoute,
   ApiMobileV1SplatRoute: ApiMobileV1SplatRoute,
   ApiPublicAnalyticsTrackRoute: ApiPublicAnalyticsTrackRoute,
   ApiPublicAnalyticsVitalsRoute: ApiPublicAnalyticsVitalsRoute,

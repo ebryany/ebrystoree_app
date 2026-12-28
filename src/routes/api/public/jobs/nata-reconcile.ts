@@ -31,62 +31,80 @@ export const Route = createFileRoute("/api/public/jobs/nata-reconcile")({
 
         const sb = supabaseAdmin as any;
         const startedAt = Date.now();
-        const sinceIso = new Date(Date.now() - 4 * 3600_000).toISOString();
-        const lateWindowIso = new Date(Date.now() - 20 * 60_000).toISOString();
-        const stuckDispatchBeforeIso = new Date(Date.now() - 2 * 60_000).toISOString();
+        const snapshot = await sb.rpc("nata_queue_snapshot");
+        const fallback = async () => {
+          const sinceIso = new Date(Date.now() - 4 * 3600_000).toISOString();
+          const lateWindowIso = new Date(Date.now() - 20 * 60_000).toISOString();
+          const stuckDispatchBeforeIso = new Date(Date.now() - 2 * 60_000).toISOString();
 
-        const [
-          { data: waitingRows },
-          { data: pendingFulfillRows },
-          { data: stuckDispatchRows },
-          { data: pendingTopupRows },
-          { data: lateExpiredRows },
-        ] = await Promise.all([
-          sb
-            .from("nata_orders")
-            .select("id, qr_reservation_id, payable_amount_idr, created_at, expired_at")
-            .eq("payment_status", "waiting_payment")
-            .gte("created_at", sinceIso)
-            .order("updated_at", { ascending: true })
-            .limit(6),
-          sb
-            .from("nata_orders")
-            .select("id, fulfillment_status")
-            .eq("payment_status", "paid")
-            .in("fulfillment_status", ["queued", "pending"])
-            .gte("created_at", sinceIso)
-            .order("updated_at", { ascending: true })
-            .limit(8),
-          sb
-            .from("nata_orders")
-            .select("id, digiflazz_ref_id")
-            .eq("payment_status", "paid")
-            .eq("fulfillment_status", "dispatching")
-            .lt("updated_at", stuckDispatchBeforeIso)
-            .limit(5),
-          sb
-            .from("nata_member_topups")
-            .select("id, payable_amount_idr, created_at, expires_at")
-            .eq("status", "pending")
-            .gte("created_at", sinceIso)
-            .order("updated_at", { ascending: true })
-            .limit(6)
-            .then((r: any) => r)
-            .catch(() => ({ data: [] })),
-          // Deteksi late-payment QRIS: order yang baru kedaluwarsa <=20 menit lalu tanpa mutasi
-          sb
-            .from("nata_orders")
-            .select("id, qr_reservation_id, payable_amount_idr, created_at, expired_at")
-            .eq("payment_status", "expired")
-            .not("qr_reservation_id", "is", null)
-            .is("payment_mutation_id", null)
-            .gte("expired_at", lateWindowIso)
-            .order("updated_at", { ascending: true })
-            .limit(3)
-            .then((r: any) => r)
-            .catch(() => ({ data: [] })),
-        ]);
+          const [
+            { data: waitingRows },
+            { data: pendingFulfillRows },
+            { data: stuckDispatchRows },
+            { data: pendingTopupRows },
+            { data: lateExpiredRows },
+          ] = await Promise.all([
+            sb
+              .from("nata_orders")
+              .select("id, qr_reservation_id, payable_amount_idr, created_at, expired_at")
+              .eq("payment_status", "waiting_payment")
+              .gte("created_at", sinceIso)
+              .order("updated_at", { ascending: true })
+              .limit(6),
+            sb
+              .from("nata_orders")
+              .select("id, fulfillment_status")
+              .eq("payment_status", "paid")
+              .in("fulfillment_status", ["queued", "pending"])
+              .gte("created_at", sinceIso)
+              .order("updated_at", { ascending: true })
+              .limit(8),
+            sb
+              .from("nata_orders")
+              .select("id, digiflazz_ref_id")
+              .eq("payment_status", "paid")
+              .eq("fulfillment_status", "dispatching")
+              .lt("updated_at", stuckDispatchBeforeIso)
+              .limit(5),
+            sb
+              .from("nata_member_topups")
+              .select("id, payable_amount_idr, created_at, expires_at")
+              .eq("status", "pending")
+              .gte("created_at", sinceIso)
+              .order("updated_at", { ascending: true })
+              .limit(6)
+              .then((r: any) => r)
+              .catch(() => ({ data: [] })),
+            // Deteksi late-payment QRIS: order yang baru kedaluwarsa <=20 menit lalu tanpa mutasi
+            sb
+              .from("nata_orders")
+              .select("id, qr_reservation_id, payable_amount_idr, created_at, expired_at")
+              .eq("payment_status", "expired")
+              .not("qr_reservation_id", "is", null)
+              .is("payment_mutation_id", null)
+              .gte("expired_at", lateWindowIso)
+              .order("updated_at", { ascending: true })
+              .limit(3)
+              .then((r: any) => r)
+              .catch(() => ({ data: [] })),
+          ]);
 
+          return {
+            waitingRows,
+            pendingFulfillRows,
+            stuckDispatchRows,
+            pendingTopupRows,
+            lateExpiredRows,
+          };
+        };
+        if (snapshot.error) console.warn("NATA_QUEUE_RPC_FALLBACK", snapshot.error.code);
+        const {
+          waitingRows,
+          pendingFulfillRows,
+          stuckDispatchRows,
+          pendingTopupRows,
+          lateExpiredRows,
+        } = snapshot.data ?? (await fallback());
         const stats = {
           qrisChecked: 0,
           qrisPaid: 0,
@@ -123,7 +141,11 @@ export const Route = createFileRoute("/api/public/jobs/nata-reconcile")({
           if (res.paid) {
             stats.qrisPaid += 1;
             await dfzMod.dispatchNataOrderToDigiflazz(String(row.id));
-          } else if (res.checked && !res.error && Date.parse(String(row.expired_at)) <= Date.now()) {
+          } else if (
+            res.checked &&
+            !res.error &&
+            Date.parse(String(row.expired_at)) <= Date.now()
+          ) {
             await sb
               .from("nata_orders")
               .update({ payment_status: "expired", updated_at: new Date().toISOString() })
@@ -149,7 +171,11 @@ export const Route = createFileRoute("/api/public/jobs/nata-reconcile")({
           });
           if (res.paid) {
             stats.topupsPaid += 1;
-          } else if (res.checked && !res.error && Date.parse(String(row.expires_at)) <= Date.now()) {
+          } else if (
+            res.checked &&
+            !res.error &&
+            Date.parse(String(row.expires_at)) <= Date.now()
+          ) {
             await sb
               .from("nata_member_topups")
               .update({ status: "expired", updated_at: new Date().toISOString() })
@@ -218,8 +244,11 @@ export const Route = createFileRoute("/api/public/jobs/nata-reconcile")({
 
         const watches = await import("@/lib/natagamestore/watch.server")
           .then(({ refreshNataWatches }) => refreshNataWatches())
-          .catch(() => { console.warn("NATA_WATCH_REFRESH_FAILED"); return null; });
-        return json({ ok: true, ...stats, watches });
+          .catch(() => {
+            console.warn("NATA_WATCH_REFRESH_FAILED");
+            return null;
+          });
+        return json({ ok: true, ...stats, watches, snapshot: Boolean(snapshot.data) });
       },
     },
   },
