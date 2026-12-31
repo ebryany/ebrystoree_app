@@ -105,6 +105,7 @@ export function StaffErpShell({
   useEffect(() => {
     const channel = supabase.channel("staff:presence", {
       config: {
+        private: true,
         presence: { key: session.profile.user_id },
       },
     });

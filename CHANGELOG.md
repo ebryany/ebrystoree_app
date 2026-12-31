@@ -1,5 +1,14 @@
 # Catatan pembaruan EBRYSTORE
 
+### 31 Desember 2026 | Realtime privat lintas web dan mobile
+
+- Channel Realtime web, chat mobile, badge, staff presence, dan detail order kini memakai `private: true` dengan topic terikat ke user atau ownership order/inquiry.
+- Menambahkan migration `supabase/migrations/20261231100000_realtime_private_user_channels.sql` untuk policy `realtime.messages`, serta listener detail order mobile untuk `orders`, `payments`, `digital_order_receipts`, dan `order_status_histories`.
+- Alasan: mencegah join anonim atau lintas-user saat UI memperbarui data tanpa refresh.
+- Verifikasi sebelum rilis: policy production terpasang dan terbaca lewat Supabase CLI, test realtime/security 13 file dengan 121 tes lulus, test lifecycle tambahan 18 tes lulus, mobile typecheck lulus, dan `git diff --check` lulus. `npx tsc --noEmit` masih memiliki lima error lama di modul SEO/Digiflazz yang tidak disentuh.
+- Catatan migrasi: `supabase db push` tidak dapat dipakai karena history production memiliki migration remote yang tidak ada di checkout. SQL dijalankan langsung melalui `supabase db query --remote --file`, lalu version `20261231100000` direkam sebagai applied dengan `supabase migration repair`. Tidak ada migration history lama yang diubah.
+- Status deploy: menunggu build, commit, push, dan verifikasi VPS pada rilis ini.
+
 ### 28 Desember 2026 | Beranda NataGamestore
 
 - Beranda menampilkan produk, harga awal dan pilihan nominal langsung dari katalog publik pada HTML awal.

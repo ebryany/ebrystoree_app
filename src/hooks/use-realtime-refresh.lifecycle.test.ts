@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({
   effect: vi.fn(),
   setAuth: vi.fn<() => Promise<void>>(),
+  getSession: vi.fn<() => Promise<{ data: { session: { user: { id: string } } | null } }>>(),
+  channel: vi.fn(),
   subscribe: vi.fn<(callback: (status: string) => void) => void>(),
   on: vi.fn(),
   removeChannel: vi.fn(),
@@ -15,7 +17,11 @@ vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => mock }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     realtime: { setAuth: mock.setAuth },
-    channel: () => ({ on: mock.on, subscribe: mock.subscribe }),
+    auth: { getSession: mock.getSession },
+    channel: (...args: unknown[]) => {
+      mock.channel?.(...args);
+      return { on: mock.on, subscribe: mock.subscribe };
+    },
     removeChannel: mock.removeChannel,
   },
 }));
@@ -32,6 +38,9 @@ describe("Realtime subscription lifecycle with mocked socket", () => {
     vi.stubGlobal("window", new EventTarget());
     mock.effect.mockImplementation((fn: () => () => void) => { dispose = fn(); });
     mock.setAuth.mockResolvedValue(undefined);
+    mock.getSession.mockResolvedValue({
+      data: { session: { user: { id: "00000000-0000-4000-8000-000000000001" } } },
+    });
   });
 
   afterEach(() => {
@@ -50,7 +59,13 @@ describe("Realtime subscription lifecycle with mocked socket", () => {
     expect(mock.subscribe).not.toHaveBeenCalled();
     finishAuth();
     await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
 
+    expect(mock.channel).toHaveBeenCalledWith(
+      expect.stringMatching(/^web:00000000-0000-4000-8000-000000000001:/),
+      { config: { private: true } },
+    );
     const status = mock.subscribe.mock.calls[0][0];
     status("SUBSCRIBED");
     await vi.runAllTimersAsync();
@@ -82,6 +97,16 @@ describe("Realtime subscription lifecycle with mocked socket", () => {
     expect(mock.removeChannel).not.toHaveBeenCalled();
   });
 
+  it("fails closed when the session is missing", async () => {
+    mock.getSession.mockResolvedValueOnce({ data: { session: null } });
+    useRealtimeRefresh({ channel: "threads", tables: ["social_posts"], keys: [] });
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(mock.subscribe).not.toHaveBeenCalled();
+    expect(mock.setQueryData).toHaveBeenCalledWith(["realtime-status", "threads"], "error");
+  });
+
   it("retries failed initial auth on network recovery without joining anonymously", async () => {
     mock.setAuth.mockRejectedValueOnce(new Error("offline"));
     const onResync = vi.fn();
@@ -90,6 +115,8 @@ describe("Realtime subscription lifecycle with mocked socket", () => {
     expect(mock.subscribe).not.toHaveBeenCalled();
     window.dispatchEvent(new Event("offline"));
     window.dispatchEvent(new Event("online"));
+    await Promise.resolve();
+    await Promise.resolve();
     await Promise.resolve();
     expect(mock.subscribe).toHaveBeenCalledTimes(1);
     mock.subscribe.mock.calls[0][0]("SUBSCRIBED");
@@ -101,6 +128,8 @@ describe("Realtime subscription lifecycle with mocked socket", () => {
     const onResync = vi.fn();
     const onEvent = vi.fn();
     useRealtimeRefresh({ channel: "threads", tables: ["social_posts"], keys: [], resyncOnJoin: true, onResync, onEvent });
+    await Promise.resolve();
+    await Promise.resolve();
     await Promise.resolve();
     const first = mock.subscribe.mock.calls[0][0];
     first("SUBSCRIBED");

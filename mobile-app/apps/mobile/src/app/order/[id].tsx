@@ -48,6 +48,7 @@ import {
 } from "@ebrystore/shared";
 
 import { apiRequest } from "../../services/api";
+import { useOrderRealtime } from "../../services/realtime";
 import { supabase } from "../../services/supabase";
 import { hapticLight, hapticSuccess, hapticTick } from "../../services/haptics";
 import { unlockWebAudio } from "../../services/sounds";
@@ -223,6 +224,8 @@ export default function OrderDetailScreen() {
       return sp === "awaiting_approval" || sp === "approved" || sp === "processing" ? 4_000 : false;
     },
   });
+
+  useOrderRealtime(id);
 
   const order = orderQ.data?.order;
   const receipt = orderQ.data?.receipt;

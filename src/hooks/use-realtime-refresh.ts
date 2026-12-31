@@ -35,6 +35,25 @@ export function realtimeStatusKey(channel: string): QueryKey {
   return ["realtime-status", channel];
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Membuat topic yang mengikat channel ke user aktif.
+ * Segment channel dibatasi agar nama yang berasal dari route tidak dapat
+ * mengubah format topic atau melewati policy realtime.messages.
+ */
+export function buildPrivateRealtimeTopic(
+  userId: string,
+  channel: string,
+  instanceId: string,
+  sequence: number,
+): string {
+  if (!UUID_RE.test(userId)) throw new Error("REALTIME_AUTH_REQUIRED");
+  const safeSegment = (value: string, max: number) =>
+    value.replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, max) || "channel";
+  return `web:${userId}:${safeSegment(channel, 80)}:${safeSegment(instanceId, 40)}:${sequence}`;
+}
+
 /** Peta status subscribe supabase-js ke status yang ditampilkan ke UI. */
 export function mapRealtimeStatus(status: string): RealtimeConnectionStatus | null {
   if (status === "SUBSCRIBED") return "subscribed";
@@ -111,7 +130,15 @@ export function useRealtimeRefresh({
       try {
         await supabase.realtime.setAuth();
         if (cancelled) return;
-        const current = supabase.channel(`${channel}:${instanceId}:${channelSequence++}`);
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        const userId = session?.user?.id;
+        if (!userId) throw new Error("REALTIME_AUTH_REQUIRED");
+        const current = supabase.channel(
+          buildPrivateRealtimeTopic(userId, channel, instanceId, channelSequence++),
+          { config: { private: true } },
+        );
         ch = current;
         for (const table of tableSig.split(",")) {
           current.on(

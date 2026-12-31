@@ -66,7 +66,7 @@ export function useChatThreadRealtime(inquiryId: string | null | undefined) {
   useEffect(() => {
     if (!inquiryId) return;
     const channel = supabase
-      .channel(`mobile-chat-${inquiryId}`)
+      .channel(`mobile-chat:${inquiryId}`, { config: { private: true } })
       .on(
         "postgres_changes",
         {
@@ -90,6 +90,64 @@ export function useChatThreadRealtime(inquiryId: string | null | undefined) {
       void supabase.removeChannel(channel);
     };
   }, [inquiryId, queryClient]);
+}
+
+/**
+ * Menyegarkan detail order saat status order, pembayaran, receipt digital,
+ * atau histori status berubah. Polling provider pembayaran tetap dipakai
+ * sebagai fallback provider.
+ */
+export function useOrderRealtime(orderId: string | null | undefined) {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (!orderId) return;
+    const refreshOrder = () => {
+      void queryClient.invalidateQueries({ queryKey: ["order-detail", orderId] });
+      void queryClient.invalidateQueries({ queryKey: ["order-payment", orderId] });
+      void queryClient.invalidateQueries({ queryKey: ["buyer-orders"] });
+      void queryClient.invalidateQueries({ queryKey: ["buyer-entitlements"] });
+      void queryClient.invalidateQueries({ queryKey: ["ppob-history"] });
+      void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
+    };
+    const channel = supabase
+      .channel(`mobile-order:${orderId}`, { config: { private: true } })
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "orders", filter: `id=eq.${orderId}` },
+        refreshOrder,
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "payments", filter: `order_id=eq.${orderId}` },
+        refreshOrder,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "digital_order_receipts",
+          filter: `order_id=eq.${orderId}`,
+        },
+        refreshOrder,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "order_status_histories",
+          filter: `order_id=eq.${orderId}`,
+        },
+        refreshOrder,
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [orderId, queryClient]);
 }
 
 /**
@@ -215,7 +273,7 @@ export function useUserRealtimeBadges(userId: string | null | undefined) {
   useEffect(() => {
     if (!userId) return;
     const channel = supabase
-      .channel(`mobile-badges-${userId}`)
+      .channel(`mobile-badges:${userId}`, { config: { private: true } })
       .on(
         "postgres_changes",
         {

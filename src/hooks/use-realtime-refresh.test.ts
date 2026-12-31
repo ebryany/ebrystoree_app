@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { mapRealtimeStatus, realtimeStatusKey } from "./use-realtime-refresh";
+import { buildPrivateRealtimeTopic, mapRealtimeStatus, realtimeStatusKey } from "./use-realtime-refresh";
 
 const hook = readFileSync("src/hooks/use-realtime-refresh.ts", "utf8");
 
@@ -16,6 +16,19 @@ describe("realtime status mapping", () => {
   it("exposes a stable status query key per channel", () => {
     expect(realtimeStatusKey("seller-orders")).toEqual(["realtime-status", "seller-orders"]);
   });
+  it("binds a private topic to the authenticated user", () => {
+    expect(
+      buildPrivateRealtimeTopic(
+        "00000000-0000-4000-8000-000000000001",
+        "seller:orders",
+        ":r0:",
+        2,
+      ),
+    ).toBe("web:00000000-0000-4000-8000-000000000001:seller-orders:-r0-:2");
+    expect(() => buildPrivateRealtimeTopic("not-a-uuid", "orders", "instance", 0)).toThrow(
+      "REALTIME_AUTH_REQUIRED",
+    );
+  });
 });
 
 describe("realtime hook contract (static source, not websocket execution)", () => {
@@ -28,6 +41,8 @@ describe("realtime hook contract (static source, not websocket execution)", () =
   });
   it("passes filter to postgres_changes only when provided", () => {
     expect(hook).toContain("...(filter ? { filter } : {})");
+    expect(hook).toContain("{ config: { private: true } }");
+    expect(hook).toContain("supabase.auth.getSession()");
   });
 });
 
