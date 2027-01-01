@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build",
+    "build": "node scripts/verify-client-build-env.mjs && vite build",
     "build:dev": "vite build --mode development",
     "build:push-worker": "node scripts/build-push-worker.mjs",
     "build:job-worker": "node scripts/build-job-worker.mjs",

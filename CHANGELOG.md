@@ -1,5 +1,12 @@
 # Catatan pembaruan EBRYSTORE
 
+### 1 Januari 2027 | Guard build env Supabase klien
+
+- Menambahkan `scripts/verify-client-build-env.mjs` dan menjalankannya sebelum `vite build` agar build produksi berhenti ketika `VITE_SUPABASE_URL` atau `VITE_SUPABASE_PUBLISHABLE_KEY` tidak tersedia.
+- Alasan: rilis `ebrystore-20261231-01` dapat mengirim SSR 200, tetapi bundle browser dibangun tanpa env klien sehingga Supabase client melempar error dan halaman masuk ke fallback `Halaman belum dapat dimuat`.
+- Verifikasi yang akan dicatat setelah rebuild: guard env, build node-server, smoke test bundle, browser hydration, dan HTTP live. Tidak ada credential yang ditulis ke source atau changelog.
+- Status deploy: IN PROGRESS.
+
 ### 31 Desember 2026 | Realtime privat lintas web dan mobile
 
 - Channel Realtime web, chat mobile, badge, staff presence, dan detail order kini memakai `private: true` dengan topic terikat ke user atau ownership order/inquiry.
