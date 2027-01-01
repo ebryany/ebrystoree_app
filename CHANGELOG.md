@@ -7,7 +7,7 @@
 - Alasan: mencegah join anonim atau lintas-user saat UI memperbarui data tanpa refresh.
 - Verifikasi sebelum rilis: policy production terpasang dan terbaca lewat Supabase CLI, test realtime/security 13 file dengan 121 tes lulus, test lifecycle tambahan 18 tes lulus, mobile typecheck lulus, dan `git diff --check` lulus. `npx tsc --noEmit` masih memiliki lima error lama di modul SEO/Digiflazz yang tidak disentuh.
 - Catatan migrasi: `supabase db push` tidak dapat dipakai karena history production memiliki migration remote yang tidak ada di checkout. SQL dijalankan langsung melalui `supabase db query --remote --file`, lalu version `20261231100000` direkam sebagai applied dengan `supabase migration repair`. Tidak ada migration history lama yang diubah.
-- Status deploy: menunggu build, commit, push, dan verifikasi VPS pada rilis ini.
+- Status deploy: PASS. Build `node-server` lulus, commit `bbbfa29` sudah di-push ke `origin/main`, migration/policy production terverifikasi, dan VPS aktif pada rilis `ebrystore-20261231-01` dengan HTTP lokal/public `200`.
 
 ### 28 Desember 2026 | Beranda NataGamestore
 
