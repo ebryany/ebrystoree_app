@@ -4,8 +4,8 @@
 
 - Menambahkan `scripts/verify-client-build-env.mjs` dan menjalankannya sebelum `vite build` agar build produksi berhenti ketika `VITE_SUPABASE_URL` atau `VITE_SUPABASE_PUBLISHABLE_KEY` tidak tersedia.
 - Alasan: rilis `ebrystore-20261231-01` dapat mengirim SSR 200, tetapi bundle browser dibangun tanpa env klien sehingga Supabase client melempar error dan halaman masuk ke fallback `Halaman belum dapat dimuat`.
-- Verifikasi yang akan dicatat setelah rebuild: guard env, build node-server, smoke test bundle, browser hydration, dan HTTP live. Tidak ada credential yang ditulis ke source atau changelog.
-- Status deploy: IN PROGRESS.
+- Verifikasi: guard env lulus untuk konfigurasi valid dan menolak konfigurasi kosong dengan exit code 1, build `node-server` lulus, bundle `index-h9KfhZWO.js` memuat URL Supabase produksi dan publishable key tanpa service-role key, browser hydration lulus tanpa fallback atau console error, service VPS aktif, dan HTTP lokal/public `200`.
+- Status deploy: PASS. Commit `2b95cf5` sudah di-push ke `origin/main`; rilis aktif `ebrystore-20270101-01`.
 
 ### 31 Desember 2026 | Realtime privat lintas web dan mobile
 
